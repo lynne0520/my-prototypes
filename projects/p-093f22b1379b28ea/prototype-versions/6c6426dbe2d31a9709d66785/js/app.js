@@ -1007,66 +1007,47 @@ const kpRelations = {
 
 /* ---------------- 图谱诊断补充数据（迁移自校级学情报告平台 · data-kg.js） ---------------- */
 
-// 题库易混关系 + 题目级命中演示记录。真实接入时由作答明细替换 hits；页面不保存表现与建议成品文案。
-// 末条重复记录用于演示「同一学生 × 同一任务 × 同一易混对」只计 1 人次。
-function makeConfusionDemoHits(pairId, total, taskCount, questionType, errorTag, withDirection) {
-    const tasks = periodTasks.slice(0, taskCount);
-    const hits = [];
-    if (!tasks.length || total <= 0) return hits;
-    for (let i = 0; i < total; i++) {
-        const tagged = !!errorTag && i < Math.ceil(total * 0.7);
-        hits.push({
-            pairId,
-            studentId: `demo-s${String(i % 48 + 1).padStart(2, '0')}`,
-            taskId: tasks[i % tasks.length].name,
-            evidence: tagged ? 'error-tag' : (questionType === '选择题' ? 'option-map' : 'rubric-tag'),
-            questionType,
-            errorTag: tagged ? errorTag : '',
-            direction: withDirection && i < Math.ceil(total * 0.5) ? 'A_TO_B' : ''
-        });
-    }
-    if (hits.length) hits.push({ ...hits[0] });
-    return hits;
-}
-
+// 题库易混关系演示：每对仅含同级 A/B 两端点；没有题目级命中、选项映射或阅卷标注数据。
+// 页面只读取双端本周期独立得分率，用于确定辨析优先级，不判定学生已发生混淆。
 const confusionData = [
     {
-        pairId: 'conf-logic-01', a: '充分条件', b: '必要条件', kp: '充分与必要条件',
-        hits: makeConfusionDemoHits('conf-logic-01', 31, 4, '选择题', '混淆充分与必要方向', true)
+        pairId: 'conf-logic-01', level: 'kp', source: 'question-bank-demo',
+        aId: 'c1-2-1', a: '充分与必要条件', bId: 'c1-2-2', b: '全称与存在量词'
     },
     {
-        pairId: 'conf-function-01', a: '指数函数', b: '对数函数', kp: '指数函数',
-        hits: makeConfusionDemoHits('conf-function-01', 28, 3, '选择题', '', false)
+        pairId: 'conf-function-01', level: 'kp', source: 'question-bank-demo',
+        aId: 'c3-1-2', a: '指数函数', bId: 'c3-2-2', b: '对数函数'
     },
     {
-        pairId: 'conf-sequence-01', a: '等差数列', b: '等比数列', kp: '等比数列性质应用',
-        hits: makeConfusionDemoHits('conf-sequence-01', 25, 3, '解答题', '', false)
+        pairId: 'conf-sequence-01', level: 'kp', source: 'question-bank-demo',
+        aId: 'c6-2', a: '等差数列', bId: 'c6-3', b: '等比数列'
     },
     {
-        // 未学内容仅保留预防性辨析关系，无本周期命中，不进入正式诊断清单。
-        pairId: 'conf-conic-01', a: '椭圆', b: '双曲线', kp: '双曲线', hits: []
+        pairId: 'conf-conic-01', level: 'kp', source: 'question-bank-demo',
+        aId: 'c9-3-1', a: '椭圆', bId: 'c9-3-2', b: '双曲线'
     },
     {
-        pairId: 'conf-probability-01', a: '互斥事件', b: '独立事件', kp: '事件关系与独立性',
-        hits: makeConfusionDemoHits('conf-probability-01', 20, 2, '选择题', '混淆互斥与独立事件', false)
+        pairId: 'conf-probability-01', level: 'kp', source: 'question-bank-demo',
+        aId: 'c10-2-2', a: '古典概型', bId: 'c10-2-3', b: '事件关系与独立性'
     },
     {
-        pairId: 'conf-trigonometry-01', a: '正弦函数图像', b: '余弦函数图像', kp: '余弦函数图像与性质',
-        hits: makeConfusionDemoHits('conf-trigonometry-01', 18, 2, '选择题', '', false)
+        pairId: 'conf-trigonometry-01', level: 'kp', source: 'question-bank-demo',
+        aId: 'c4-3-1', a: '正弦函数图像与性质', bId: 'c4-3-2', b: '余弦函数图像与性质'
     }
 ];
 
-// 题型 × 易错点 命中情况（本周期，关系 10）：cls=全班命中人次，tot=参与人数，kp=主要关联知识点
-const pitfallHitData = [
-    { qt: '解答题', pit: '分类讨论遗漏', cls: 26, tot: 48, kp: '恒成立与零点' },
-    { qt: '填空题', pit: '运算符号错误', cls: 24, tot: 48, kp: '诱导公式' },
-    { qt: '选择题', pit: '忽略定义域限制', cls: 22, tot: 48, kp: '单调性' },
-    { qt: '解答题', pit: '焦点位置漏讨论', cls: 19, tot: 48, kp: '椭圆' },
-    { qt: '选择题', pit: '混淆充分与必要方向', cls: 18, tot: 48, kp: '充分与必要条件' },
-    { qt: '填空题', pit: '忽略取等条件', cls: 15, tot: 48, kp: '均值不等式应用' },
-    { qt: '解答题', pit: '链式求导漏层', cls: 14, tot: 48, kp: '复合函数求导' },
-    { qt: '选择题', pit: '弧度与角度混用', cls: 12, tot: 48, kp: '象限角判断' },
-    { qt: '填空题', pit: '区间端点取舍错误', cls: 11, tot: 48, kp: '一元二次不等式解法' }
+// 题库易错关系演示：易错点使用自身 ID 与本周期独立得分率，不含命中人次或命中率。
+// qts 只描述关系的主要题型情境，不参与出卡、归一、计数或排序。
+const pitfallRelationData = [
+    { pitId: 'pit-case-discussion', kp: '恒成立与零点', pit: '分类讨论遗漏', pitRate: 46, qts: ['解答题', '填空题'] },
+    { pitId: 'pit-operator-sign', kp: '诱导公式', pit: '运算符号错误', pitRate: 52, qts: ['填空题'] },
+    { pitId: 'pit-domain', kp: '单调性', pit: '忽略定义域限制', pitRate: 38, qts: ['选择题'] },
+    { pitId: 'pit-focus-position', kp: '椭圆', pit: '焦点位置漏讨论', pitRate: 44, qts: ['解答题'] },
+    { pitId: 'pit-condition-direction', kp: '充分与必要条件', pit: '混淆充分与必要方向', pitRate: 35, qts: ['选择题'] },
+    { pitId: 'pit-equality-condition', kp: '均值不等式应用', pit: '忽略取等条件', pitRate: 48, qts: ['填空题'] },
+    { pitId: 'pit-chain-rule', kp: '复合函数求导', pit: '链式求导漏层', pitRate: 50, qts: ['解答题'] },
+    { pitId: 'pit-angle-unit', kp: '象限角判断', pit: '弧度与角度混用', pitRate: 55, qts: ['选择题'] },
+    { pitId: 'pit-interval-endpoint', kp: '一元二次不等式解法', pit: '区间端点取舍错误', pitRate: 42, qts: ['填空题'] }
 ];
 
 /* ---------------- 前序/后序关联诊断与分目的加练（F14 · 同步自讲评试卷3.0方案，适配周期汇总数据源）
@@ -3157,7 +3138,7 @@ function renderCauseFindings() {
 }
 
 /* ---------------- 知识图谱诊断（迁移自校级学情报告平台） ----------------
-   6 个子模块：顽固薄弱 / 前序断层归因（F14 证据化）/ 易混淆 / 题型×易错点 / 前后序证据总览 / 已达标
+   5 个子模块：顽固薄弱 / 前序断层归因（F14 证据化）/ 易混淆 / 易错点 / 已达标
    ------------------------------------------------------------- */
 
 // 前序/后序证据状态（F14）：period 周期内考查 / history 周期外历史 / none 暂无证据 / unlearned 未学
@@ -3423,15 +3404,21 @@ function kgPathologyOf(type, reason, evidence) {
     return { type: type, label: def.label, cls: def.cls, action: def.action, tip: def.tip, reason: reason, evidence: evidence || null };
 }
 
-// 易混淆分级严格使用 A、B 两侧证据；任一侧未知即不分级，不用关联知识点顶替。
+// 名称 → 本周期独立得分率：历史、暂无证据和未学均返回 null，不参与正式易混淆判断
+function kgPeriodRateOfName(name) {
+    const info = kgIndex.byName[name];
+    if (!info || evidenceStateOf(name).state !== 'period') return null;
+    return Math.round(masteryOf(info.node));
+}
+
+// 易混淆分级严格使用 A、B 两侧得分率；任一侧未知即不分级，不用关联知识点顶替。
 function kgConfPairLevel(pair, rateOf) {
-    const read = rateOf || kgMasteryOfName;
+    const read = rateOf || kgPeriodRateOfName;
     const thr = unmasteredThreshold();
     const line = reachLine();
     const ma = read(pair.a);
     const mb = read(pair.b);
     if (ma === null || ma === undefined || mb === null || mb === undefined) return null;
-    if (ma >= line && mb >= line) return '双强';
     if ((ma < thr && mb >= line) || (mb < thr && ma >= line)) return '单弱';
     if (ma < line && mb < line && (ma < thr || mb < thr)) return '双弱';
     return null;
@@ -3442,74 +3429,42 @@ function kgConfAdviceOf(pair, rateOf) {
     if (pair.reviewStatus === 'approved' && pair.reviewedAdvice) {
         return { label: '教研辨析建议', text: pair.reviewedAdvice };
     }
-    const read = rateOf || kgMasteryOfName;
+    const read = rateOf || kgPeriodRateOfName;
     let text;
     if (pair.level === '双弱') {
         text = `分别回顾 ${pair.a} 与 ${pair.b} 的适用条件，各选 1 道本周期代表错题，按「判断对象—适用条件—结论」进行对比，再由学生互讲差异。`;
     } else if (pair.level === '单弱') {
         const weakSide = read(pair.a) < unmasteredThreshold() ? pair.a : pair.b;
         text = `以 ${weakSide} 为重点，选取同时涉及 ${pair.a} 与 ${pair.b} 的错题，按「判断对象—适用条件—结论」逐项对比，再完成 1 道变式复测。`;
-    } else if (pair.level === '双强') {
-        text = '更换题目情境进行成对复测，重点检查是否只在特定题型或审题条件下发生混淆。';
     } else {
         text = '先基于本周期错题让教师与学生说明判断依据，再确定需要补概念、补方法还是纠正审题。';
     }
     return { label: '通用辨析建议', text };
 }
 
-// 无序对归一 → 显式证据过滤 → pairId + studentId + taskId 去重 → 出卡门槛 → 分级与排序。
+// 同级双端点校验 → 按端点 ID 无序归一 → 双端周期得分率过滤 → 分级与排序。
 function kgBuildConfusions() {
     if (!Array.isArray(confusionData)) return [];
     const pairMap = new Map();
     confusionData.forEach(raw => {
-        if (!raw || !raw.a || !raw.b) return;
-        const normalizedNames = [raw.a, raw.b].slice().sort((a, b) => a.localeCompare(b, 'zh-CN'));
-        const pairKey = normalizedNames.join('::');
-        const pairId = raw.pairId || `pair:${pairKey}`;
-        if (!pairMap.has(pairKey)) pairMap.set(pairKey, { ...raw, pairId, rawHits: [] });
-        const pair = pairMap.get(pairKey);
-        const reversed = pair.a !== raw.a;
-        (raw.hits || []).forEach(hit => {
-            let direction = hit.direction || '';
-            if (reversed && direction === 'A_TO_B') direction = 'B_TO_A';
-            else if (reversed && direction === 'B_TO_A') direction = 'A_TO_B';
-            pair.rawHits.push({ ...hit, pairId: pair.pairId, direction });
-        });
+        if (!raw || !raw.pairId || !raw.level || !raw.source || !raw.aId || !raw.bId || !raw.a || !raw.b || raw.aId === raw.bId) return;
+        const normalizedIds = [raw.aId, raw.bId].slice().sort();
+        const pairKey = `${raw.level}::${normalizedIds.join('::')}`;
+        if (!pairMap.has(pairKey)) pairMap.set(pairKey, { ...raw, pairKey });
     });
-    const countBy = (rows, keyOf) => {
-        const counts = new Map();
-        rows.forEach(row => {
-            const key = keyOf(row);
-            if (key) counts.set(key, (counts.get(key) || 0) + 1);
-        });
-        return [...counts.entries()].map(([label, count]) => ({ label, count }))
-            .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'zh-CN'));
-    };
-    return [...pairMap.values()].map(pair => {
-        const uniqueHits = new Map();
-        pair.rawHits.forEach(hit => {
-            if (!hit || !hit.studentId || !hit.taskId) return;
-            if (!['option-map', 'rubric-tag', 'error-tag'].includes(hit.evidence)) return;
-            const key = `${pair.pairId}::${hit.studentId}::${hit.taskId}`;
-            if (!uniqueHits.has(key)) uniqueHits.set(key, hit);
-        });
-        const hits = [...uniqueHits.values()];
-        const taskStats = countBy(hits, h => h.taskId);
-        const typeStats = countBy(hits, h => h.questionType);
-        const errorTags = countBy(hits, h => h.errorTag).slice(0, 3);
-        const directions = countBy(hits, h => h.direction);
-        const mainPlace = typeStats.length ? typeStats[0].label : (taskStats.length ? taskStats[0].label : '—');
-        const cls = hits.length;
-        const level = kgConfPairLevel(pair);
-        let expr = `本周期该易混对命中 ${cls} 人次，覆盖 ${taskStats.length} 次任务，主要集中在 ${mainPlace}；暂无可定位到具体概念步骤的作答明细。`;
-        if (errorTags.length) {
-            expr = `高频错误为 ${errorTags.map(t => `${t.label}（${t.count} 人次）`).join('、')}；主要出现在 ${mainPlace}。`;
-            const ab = directions.find(d => d.label === 'A_TO_B');
-            if (ab) expr += `${pair.a}→${pair.b} 方向 ${ab.count} 人次。`;
-        }
-        return { ...pair, cls, taskCount: taskStats.length, errorTags, level, expr };
-    }).filter(pair => pair.cls >= 5)
-        .sort((a, b) => b.cls - a.cls || b.taskCount - a.taskCount || a.pairId.localeCompare(b.pairId));
+    const thr = unmasteredThreshold();
+    const rank = pair => pair.level === '双弱' ? 0 : pair.level === '单弱' ? 1 : 2;
+    return [...pairMap.values()].map(pair => ({
+        ...pair,
+        aRate: kgPeriodRateOfName(pair.a),
+        bRate: kgPeriodRateOfName(pair.b)
+    })).filter(pair => pair.aRate !== null && pair.bRate !== null && Math.min(pair.aRate, pair.bRate) < thr)
+        .map(pair => ({
+            ...pair,
+            minRate: Math.min(pair.aRate, pair.bRate),
+            level: kgConfPairLevel(pair, name => name === pair.a ? pair.aRate : pair.bRate)
+        }))
+        .sort((a, b) => rank(a) - rank(b) || a.minRate - b.minRate || a.pairId.localeCompare(b.pairId));
 }
 
 // 「顽固 ∪ 断层」坏点集合：方法型判定的输入（规则 6 的「顽固或断层占比」），一次构建供全部条目复用
@@ -3538,30 +3493,20 @@ function kgClassifyPathology(kpName, opts) {
     const thr = unmasteredThreshold();
     const line = reachLine();
 
-    // ① 概念型：落在已命中的易混淆对上，且该对为双弱或单弱
-    const confHits = [];
-    kgBuildConfusions().forEach(pair => {
-        if (pair.kp !== kpName && pair.a !== kpName && pair.b !== kpName) return;
-        const lv = kgConfPairLevel(pair, read);
-        if (lv === '双弱' || lv === '单弱') confHits.push({ a: pair.a, b: pair.b, cls: pair.cls, level: lv, src: '题目级作答' });
-    });
-    // 题库易混淆关系同样计入（无序对归一，避免与教研标注的同名对重复）
+    // ① 概念型：题库易混淆关系 + 双端得分率；只确定辨析优先级，不判定实际混淆事件
+    const confPairs = [];
     (rel.confusable || []).forEach(other => {
         if (!exists(other)) return;
         const ma = read(kpName);
         const mb = read(other);
-        if (ma === null || mb === null) return;
-        const weakA = ma < thr, weakB = mb < thr;
-        let lv = null;
-        if (weakA && weakB) lv = '双弱';
-        else if (weakA || weakB) lv = Math.max(ma, mb) >= line ? '单弱' : '双弱';
+        if (ma === null || ma === undefined || mb === null || mb === undefined) return;
+        const lv = kgConfPairLevel({ a: kpName, b: other }, read);
         if (lv !== '双弱' && lv !== '单弱') return;
-        if (confHits.some(x => x.a === other || x.b === other)) return;
-        confHits.push({ a: kpName, b: other, cls: null, level: lv, src: '题库关系' });
+        confPairs.push({ a: kpName, b: other, level: lv, minRate: Math.min(ma, mb) });
     });
-    if (confHits.length) {
-        const top = confHits.slice().sort((a, b) => (b.cls || 0) - (a.cls || 0))[0];
-        return kgPathologyOf('concept', '易混淆对「' + top.a + ' vs ' + top.b + '」判定为' + top.level + '（' + top.src + '）', { confHits: confHits });
+    if (confPairs.length) {
+        const top = confPairs.slice().sort((a, b) => a.minRate - b.minRate)[0];
+        return kgPathologyOf('concept', '题库易混淆对「' + top.a + ' vs ' + top.b + '」按双端得分率判定为' + top.level, { confPairs: confPairs });
     }
 
     // ② 基础型：近端前置 ≤2 层存在 <70% 节点（无证据前置不参与比较，但仍继续向下探查）
@@ -3679,6 +3624,10 @@ function renderKgFaultList() {
     const cntEl = document.getElementById('kgFaultCount');
     if (!box) return;
     const faults = kgCollectFaults();
+    const gapCount = faults.filter(x => !x.tr.noRel && !x.tr.rootCause && x.tr.breaks.length).length;
+    const noteEl = document.getElementById('kgFaultNote');
+    if (noteEl) noteEl.innerText = '按目标知识点掌握度升序 · 回溯前置链，判定根因层' +
+        (gapCount ? ` · ${gapCount} 个断层因前置暂无证据暂不能归因，请查看对应卡片安排前置诊断` : '');
     const rootCnt = faults.filter(x => x.tr.rootCause).length;
     if (cntEl) cntEl.innerText = `${rootCnt}/${faults.length}`;
     if (!faults.length) {
@@ -3742,7 +3691,7 @@ function renderKgFaultList() {
     });
 }
 
-// 子模块 3：易混淆知识点（真实命中 ≥5 人次，取命中人次 TOP 3）
+// 子模块 3：易混淆知识点（题库双端关系 + 双方周期得分率，取优先级 TOP 3）
 function renderKgConfList() {
     const box = document.getElementById('kgConfList');
     const cntEl = document.getElementById('kgConfCount');
@@ -3754,129 +3703,93 @@ function renderKgConfList() {
         return;
     }
     if (!all.length) {
-        box.innerHTML = '<div class="kg-diag-empty">本周期暂无达到出卡门槛的易混淆对</div>';
+        box.innerHTML = '<div class="kg-diag-empty">本周期暂无符合双端得分率条件的易混淆对</div>';
         return;
     }
     const top = all.slice(0, 3);
     box.innerHTML = top.map(c => {
         const advice = kgConfAdviceOf(c);
-        const bodyLabel = c.errorTags.length ? '典型混淆表现' : '作答证据';
-        const levelTag = c.level ? `<span class="kg-tag kg-tag-orange">${c.level}</span>` : '';
+        const levelTag = c.level ? `<span class="kg-tag kg-tag-orange">${c.level} · 优先辨析</span>` : '';
+        const endpointHtml = (name, rate) => `<span class="kg-conf-endpoint" style="color:${kpHexOf(name)}" title="${escapeHTML(name)}：本周期独立得分率 ${rate}%">${escapeHTML(name)}<em>${rate}%</em></span>`;
         return `<div class="kg-conf-pair">
         <div class="kg-conf-hd">
-            <span class="kg-conf-vs"><span>${escapeHTML(c.a)}</span><i>易混</i><span>${escapeHTML(c.b)}</span></span>
-            <span class="kg-conf-hits">
-                ${levelTag}
-                <span class="kg-tag kg-tag-red">全班 ${c.cls} 人次</span>
-                <span class="kg-tag" style="color:${kpHexOf(c.kp)};background:${kpHexOf(c.kp)}14" title="知识点颜色 = 掌握情况">关联：${escapeHTML(c.kp)}</span>
-            </span>
+            <span class="kg-conf-vs">${endpointHtml(c.a, c.aRate)}<i>易混</i>${endpointHtml(c.b, c.bRate)}</span>
+            <span class="kg-conf-level">${levelTag}</span>
         </div>
-        <div class="kg-conf-body"><b>${bodyLabel}：</b>${escapeHTML(c.expr)}</div>
+        <div class="kg-conf-body"><b>判断依据：</b>题库易混关系 + 双端本周期独立得分率；仅用于确定辨析优先级，不代表学生已发生概念混淆。</div>
         <div class="kg-conf-fix"><i class="fas fa-check"></i> ${advice.label}：${escapeHTML(advice.text)}</div>
     </div>`;
     }).join('');
 }
 
-// 子模块 4：题型 × 易错点（按全班命中人次降序 TOP 7）
+// 易错点按「知识点 × 易错点」归一；双端均有周期得分率且均低于未掌握线才进入正式清单。
+function kgBuildPitfalls() {
+    if (!Array.isArray(pitfallRelationData)) return [];
+    const relationMap = new Map();
+    pitfallRelationData.filter(p => p && p.kp && p.pit && p.pitId && Number.isFinite(p.pitRate)).forEach(p => {
+        const key = JSON.stringify([p.kp, p.pit]);
+        if (!relationMap.has(key)) relationMap.set(key, { kp: p.kp, pit: p.pit, pitId: p.pitId, pitRate: p.pitRate, qts: [] });
+        const relation = relationMap.get(key);
+        const qts = Array.isArray(p.qts) ? p.qts : [p.qt];
+        qts.filter(Boolean).forEach(qt => {
+            if (!relation.qts.includes(qt)) relation.qts.push(qt);
+        });
+    });
+    const thr = unmasteredThreshold();
+    return Array.from(relationMap.values()).map(p => ({
+        ...p,
+        kpRate: kgPeriodRateOfName(p.kp)
+    })).filter(p => p.kpRate !== null && p.kpRate < thr && p.pitRate < thr)
+        .sort((a, b) => a.pitRate - b.pitRate || a.kpRate - b.kpRate || a.pitId.localeCompare(b.pitId));
+}
+
+// 子模块 4：易错点（双端独立得分率，题型仅作辅助情境）
 function renderKgPitList() {
     const box = document.getElementById('kgPitList');
     const cntEl = document.getElementById('kgPitCount');
     if (!box) return;
-    if (!Array.isArray(pitfallHitData)) {
+    if (!Array.isArray(pitfallRelationData)) {
         if (cntEl) cntEl.innerText = 0;
-        box.innerHTML = '<div class="kg-diag-empty"><i class="fas fa-circle-info"></i> 阅卷标注或客观题规则未接入，暂无法生成易错点诊断</div>';
+        box.innerHTML = '<div class="kg-diag-empty"><i class="fas fa-circle-info"></i> 题库易错点关联关系未接入，暂无法生成易错点诊断</div>';
         return;
     }
-    const all = pitfallHitData.filter(p => p && p.cls > 0 && p.tot > 0);
+    const all = kgBuildPitfalls();
     if (cntEl) cntEl.innerText = all.length;
     if (!all.length) {
-        box.innerHTML = '<div class="kg-diag-empty">本周期暂无已命中的易错点</div>';
+        box.innerHTML = `<div class="kg-diag-empty">${pitfallRelationData.length ? '本周期暂无符合双端得分率条件的易错点' : '题库易错点关联关系未接入，暂无法生成易错点诊断'}</div>`;
         return;
     }
     const pitKps = {};
     all.forEach(p => (pitKps[p.pit] = pitKps[p.pit] || new Set()).add(p.kp));
-    const top = all.slice().sort((a, b) => b.cls - a.cls).slice(0, 7);
-    box.innerHTML = top.map(p => {
-        const pct = Math.round(p.cls / p.tot * 100);
-        const tone = pct >= 40 ? 'hi' : pct >= 25 ? 'mid' : 'lo';
+    box.innerHTML = all.slice(0, 7).map(p => {
         const cross = pitKps[p.pit].size >= 3;
+        const primaryQt = p.qts[0];
+        const meta = [];
+        if (primaryQt) meta.push(`主要出现：${escapeHTML(primaryQt)}${p.qts.length > 1 ? `（共 ${p.qts.length} 类题型）` : ''}`);
+        if (cross) meta.push('<b>跨点习惯性错误</b> · 建议开展审题或书写规范训练');
         return `<div class="kg-pit-row">
-            <span class="kg-pit-qt">${escapeHTML(p.qt)}</span>
-            <span class="kg-pit-name" title="关联知识点：${escapeHTML(p.kp)}">${escapeHTML(p.pit)}</span>
-            <span class="kg-pit-hit ${tone}">${p.cls}/${p.tot} 人</span>
-            <span class="kg-pit-pct ${tone}">${pct}%</span>
-            <span class="kg-pit-track"><i class="${tone}" style="width:${Math.min(100, pct)}%"></i></span>
-            <span class="kg-pit-kp">关联：<b style="color:${kpHexOf(p.kp)}">${escapeHTML(p.kp)}</b>${cross ? ' · <b>跨点习惯性错误</b>，建议开展审题或书写规范训练' : ''}</span>
+            <div class="kg-pit-relation">
+                <div class="kg-pit-end kg-pit-source">
+                    <span class="kg-pit-role">知识点</span>
+                    <span class="kg-pit-kp-name" style="color:${kpHexOf(p.kp)}" title="知识点：${escapeHTML(p.kp)}">${escapeHTML(p.kp)}</span>
+                    <span class="kg-pit-end-rate">知识点得分率 <strong>${p.kpRate}%</strong></span>
+                </div>
+                <div class="kg-pit-link" aria-label="常见易错关系">
+                    <span class="kg-pit-link-line" aria-hidden="true"></span>
+                    <span class="kg-pit-link-label">常见易错</span>
+                </div>
+                <div class="kg-pit-end kg-pit-target">
+                    <span class="kg-pit-role">易错点</span>
+                    <span class="kg-pit-name" title="易错点：${escapeHTML(p.pit)}">${escapeHTML(p.pit)}</span>
+                    <span class="kg-pit-end-rate">易错点得分率 <strong>${p.pitRate}%</strong></span>
+                </div>
+            </div>
+            ${meta.length ? `<div class="kg-pit-meta">${meta.join(' · ')}</div>` : ''}
         </div>`;
     }).join('');
 }
 
-// 子模块 5：前序 / 后序证据总览（两个一级类型；历史与未学只作暂无证据的补充原因）
-function renderKgEvidenceOverview() {
-    const chipsEl = document.getElementById('kgEvidenceChips');
-    const listEl = document.getElementById('kgEvidenceList');
-    const cntEl = document.getElementById('kgEvidenceCount');
-    if (!chipsEl || !listEl) return;
-    const evMap = new Map(kgIndex.list.map(n => [n.name, evidenceStateOf(n.name)]));
-    const isPeriod = n => {
-        const ev = evMap.get(n.name);
-        return ev.state === 'period' && (ev.count || 0) > 0;
-    };
-    const periodNodes = kgIndex.list.filter(isPeriod);
-    const noPeriodNodes = kgIndex.list.filter(n => !isPeriod(n));
-    const noPeriodSet = new Set(noPeriodNodes.map(n => n.name));
-    if (cntEl) cntEl.innerText = noPeriodNodes.length;
-    chipsEl.innerHTML = [
-        ['period', `周期内考查 ${periodNodes.length}`],
-        ['none', `暂无证据 ${noPeriodNodes.length}`]
-    ].map(([k, label]) => `<span class="kg-ev-chip ${REL_EVIDENCE_DEFS[k].cls}"><i style="background:${REL_EVIDENCE_DEFS[k].color}"></i>${label}</span>`).join('');
-
-    // 只把薄弱目标的直接前置列入待诊断；其余暂无证据点仅在底部计数，不制造问题清单。
-    const refs = {};
-    kgCollectFaults().forEach(f => {
-        const target = f.node.name;
-        ((kpRelations[target] && kpRelations[target].prerequisite) || []).forEach(p => {
-            if (noPeriodSet.has(p)) (refs[p] = refs[p] || []).push(target);
-        });
-    });
-    const linked = noPeriodNodes.filter(n => refs[n.name]);
-    const orphans = noPeriodNodes.length - linked.length;
-    let html = linked.length ? `<div class="kg-ev-group-title">暂无证据 · 薄弱目标前置 ${linked.length} 个</div>` : '';
-    html += linked.map(n => {
-        const ev = evMap.get(n.name);
-        const interactive = ev.state !== 'unlearned';
-        let reason = '本周期未独立考查，先诊断再判断';
-        if (ev.state === 'history') reason += `；历史 ${ev.source || '历史任务'} 为 ${ev.rate}%，仅作参考`;
-        if (!interactive) reason = '本周期未独立考查；未学内容仅衔接，不诊断、不加练';
-        const attrs = interactive
-            ? ` data-kp="${escapeHTML(refs[n.name][0])}" data-focus="${escapeHTML(n.name)}" role="button" tabindex="0" title="查看「${escapeHTML(refs[n.name][0])}」的关联诊断，并高亮该断点"`
-            : '';
-        return `<div class="kg-ev-item${interactive ? '' : ' is-static'}"${attrs}>
-        <span class="kg-ev-badge ev-none">暂无证据</span>
-        <b>${escapeHTML(n.name)}</b>
-        <span class="kg-ev-ref">「${escapeHTML(refs[n.name].join('、'))}」的前置 · ${escapeHTML(reason)}</span>
-        ${interactive ? '<i class="fas fa-chevron-right"></i>' : ''}
-    </div>`;
-    }).join('');
-    html += `<div class="kg-ev-note">另有 ${orphans} 个暂无证据知识点未被薄弱目标前置引用，暂不进入待诊断清单</div>`;
-    if (periodNodes.length) {
-        const periodRows = periodNodes.map(n => {
-            const ev = evMap.get(n.name);
-            return `<div class="kg-ev-item is-static">
-                <span class="kg-ev-badge ev-period">周期内考查</span>
-                <b>${escapeHTML(n.name)}</b>
-                <span class="kg-ev-ref">本周期独立考查 ${ev.count} 场 · 汇总掌握度 ${ev.rate}%</span>
-            </div>`;
-        }).join('');
-        html += `<details class="kg-ev-period-details"><summary>周期内考查 ${periodNodes.length} 个 · 展开明细</summary><div class="kg-ev-period-list">${periodRows}</div></details>`;
-    }
-    listEl.innerHTML = html;
-    listEl.querySelectorAll('.kg-ev-item[data-kp]').forEach(item => {
-        item.onclick = () => openRelDiagDrawer(item.dataset.kp, item.dataset.focus);
-    });
-}
-
-// 子模块 6：已达标与进步（正向展示——存量认可 + 增量可见；达标线随「设置掌握程度」档位联动，统计为全量不受目录筛选影响）
+// 子模块 5：已达标与进步（正向展示——存量认可 + 增量可见；达标线随「设置掌握程度」档位联动，统计为全量不受目录筛选影响）
 const KG_ACH_RISE_PP = 8;   // 明显进步判定：首末有效场次得分率提升阈值（个百分点）
 const KG_ACH_MIN_SCENE = 3; // 判达标最小有效场次（与 XK-07 已达标、CALC-01 §3 判达标场次门槛同口径）
 
@@ -3991,7 +3904,7 @@ function renderKgAch() {
     setText('kgAchPassedCnt', passed.length ? `${passed.length} 个` : '');
 }
 
-// 总入口：一次性渲染 6 个子模块（知识点 / 能力维度下均展示，功能一致）
+// 总入口：一次性渲染 5 个子模块（知识点 / 能力维度下均展示，功能一致）
 function renderKgDiagnosis() {
     const section = document.getElementById('kgDiagnosisSection');
     if (!section) return;
@@ -4000,7 +3913,6 @@ function renderKgDiagnosis() {
     renderKgFaultList();
     renderKgConfList();
     renderKgPitList();
-    renderKgEvidenceOverview();
     renderKgAch();
     updateKgDiagTabStates();
     renderTeachAdvice();
@@ -4035,7 +3947,7 @@ const TEACH_ADVICE_RULES = [
         when: c => c.confusions.length > 0,
         why: c => {
             const top = c.confusions[0];
-            return `${c.confusions.length} 对易混淆，最高「<b>${escapeHTML(top.a)} vs ${escapeHTML(top.b)}</b>」全班 ${top.cls} 人次。建议 10 分钟辨析课 + 学生互讲差异，替代无效刷题。`;
+            return `${c.confusions.length} 对易混淆需优先辨析，优先「<b>${escapeHTML(top.a)} vs ${escapeHTML(top.b)}</b>」（较低侧 ${top.minRate}%）。建议 10 分钟辨析课 + 学生互讲差异，替代无效刷题。`;
         },
         actions: [{ label: '查看易混淆', ghost: true, run: () => gotoDiagTab('conf') }]
     },
@@ -4106,7 +4018,7 @@ function renderTeachAdvice() {
                 `<button type="button" class="advice-btn${a.ghost ? ' ghost' : ''}" data-adv="${r.id}" data-act="${i}">${a.label}</button>`).join('')}
             </div>
         </div>`).join('')
-        : '<div class="kg-diag-empty"><i class="fas fa-circle-check"></i> 本周期各项诊断均无异常，按既有教学节奏推进即可</div>';
+        : '<div class="kg-diag-empty"><i class="fas fa-circle-check"></i> 本周期未生成需要处置的诊断项；未考查内容不作掌握结论</div>';
     box.querySelectorAll('.advice-btn').forEach(b => {
         b.onclick = () => {
             const rule = TEACH_ADVICE_RULES.find(r => r.id === b.dataset.adv);
@@ -4310,13 +4222,12 @@ function gotoCauseSection() {
 
 /* ---------------- 图谱诊断：标签切换与状态同步/* ---------------- 图谱诊断：标签切换与状态同步 ---------------- */
 
-// 6 类诊断标签的计数读取口径（fault 计数为「根因数/断层总数」格式，断层总数取第二段）
+// 5 类诊断标签的计数读取口径（fault 计数为「根因数/断层总数」格式，断层总数取第二段）
 const KG_DIAG_TAB_DEFS = [
     { key: 'stub', countId: 'kgStubCount', label: '顽固' },
     { key: 'fault', countId: 'kgFaultCount', label: '断层', parse: v => v.split('/')[1] },
     { key: 'conf', countId: 'kgConfCount', label: '混淆' },
     { key: 'pit', countId: 'kgPitCount', label: '易错' },
-    { key: 'evidence', countId: 'kgEvidenceCount', label: '待诊断' },
     { key: 'ach', countId: 'kgAchCount', label: '已达标' }
 ];
 
@@ -4458,7 +4369,7 @@ function renderRelDiagBody(name) {
     const groups = groupsOf(name);
     const drillSecs = drillSectionsOf(name).secs;
     const availablePurposes = new Set(drillSecs.map(sec => sec.key));
-    const confHits = kgBuildConfusions().filter(c => c.kp === name || c.a === name || c.b === name);
+    const confPairs = kgBuildConfusions().filter(c => c.a === name || c.b === name);
     const genBtn = document.getElementById('relDiagGenDrill');
     if (genBtn) genBtn.hidden = !drillSecs.length;
 
@@ -4488,12 +4399,12 @@ function renderRelDiagBody(name) {
     const confKeys = Object.keys(entry.confusable || {});
     const confRows = confKeys.map(t => {
         const evT = evidenceStateOf(t);
-        const hit = confHits.find(c => c.a === t || c.b === t);
-        const hitHtml = hit ? `<span class="rd-conf-hits">全班 ${hit.cls} 人次命中</span>` : '';
+        const pair = confPairs.find(c => c.a === t || c.b === t);
+        const pairHtml = pair ? `<span class="rd-conf-level">${pair.level} · 优先辨析</span>` : '';
         return `<div class="rd-rel-row" data-kp="${escapeHTML(t)}">
             <span class="rd-rel-name" style="color:${kpHexOf(t)}">${escapeHTML(t)}</span>
             ${evBadgeHtml(evT)}
-            ${hitHtml}
+            ${pairHtml}
             <span class="rd-rel-act">${availablePurposes.has('confuse') ? `<button type="button" class="rd-mini-btn rd-btn-confuse" data-act="confuse" data-kp="${escapeHTML(t)}">查看分组建议</button>` : ''}</span>
         </div>`;
     }).join('');
@@ -4626,7 +4537,7 @@ function drillSectionsOf(name) {
     };
     const entry = kgEntryOf(name);
     const confKeys = Object.keys(entry.confusable || {});
-    const confHits = kgBuildConfusions().filter(c => c.kp === name || c.a === name || c.b === name);
+    const confPairs = kgBuildConfusions().filter(c => c.a === name || c.b === name);
 
     const targetEv = evidenceStateOf(name);
     const secs = [];
@@ -4641,11 +4552,10 @@ function drillSectionsOf(name) {
         secs.push({ key: 'pre', students: groups.pre.students, basis: groups.pre.reason, scopeKps: preScope });
     }
     if (targetEv.state !== 'unlearned' && confKeys.length) {
-        const diagnosticHits = confHits.filter(h => h.cls >= 5);
-        const hitTxt = diagnosticHits.length
-            ? `；${diagnosticHits.length} 个易混对达到 5 人次诊断门槛`
-            : '；未达到 5 人次诊断门槛，仅作预防性辨析';
-        secs.push({ key: 'confuse', students: null, scope: 'class', basis: `教研标注易混淆：${confKeys.join('、')}${hitTxt}；成对对比替代无效刷题`, scopeKps: drillSecScope(name, 'confuse') });
+        const pairTxt = confPairs.length
+            ? `；${confPairs.length} 个易混对按双端得分率需优先辨析`
+            : '；双端得分率未形成优先辨析条件，仅作预防性辨析';
+        secs.push({ key: 'confuse', students: null, scope: 'class', basis: `教研标注易混淆：${confKeys.join('、')}${pairTxt}；成对对比替代无效刷题`, scopeKps: drillSecScope(name, 'confuse') });
     }
     if (canGroup && groups.solid.students.length) {
         secs.push({ key: 'solid', students: groups.solid.students, basis: `${groups.solid.reason}；目标班级周期汇总 ${Math.round(m)}% <80%`, scopeKps: drillSecScope(name, 'solid') });
@@ -7179,29 +7089,28 @@ init();
         {
             id: 'XK-07', group: 'XK', title: '知识图谱诊断',
             body: [
-                '> 本节只说明六类标签的**判断口径、排序计数、文案模板与降级规则**。关系清单见 XK-06、XK-12.3，阈值唯一定义见 CALC-01；原子章节已合并，避免重复维护。',
+                '> 本节只说明五类标签的**判断口径、排序计数、文案模板与降级规则**。关系清单见 XK-06、XK-12.3，阈值唯一定义见 CALC-01；原子章节已合并，避免重复维护。',
                 '',
                 '### 1. 通用规则',
                 '',
                 '- **数据范围**：当前学科、班级、周期与维度；失分率 = 100% − 得分率，掌握度按 CALC-01 计算。',
-                '- **六标签独立判断**：同一知识点可同时进入顽固、断层、混淆等标签，不强制合并成唯一主因；教学建议在 XK-09 统一汇总。',
+                '- **五标签独立判断**：同一知识点可同时进入顽固、断层、混淆等标签，不强制合并成唯一主因；教学建议在 XK-09 统一汇总。',
                 '- **两类文案**：标签顶部说明与底部教学提示是固定文案；列表、计数、数据依据和建议由「固定模板 + 数据字段」生成，不依赖大模型。',
                 '- **无证据不作结论**：暂无证据不等于 0 分、未掌握或未达标；缺关系与无问题必须分开描述。',
                 '- **空态分开**：有数据但未命中显示「本周期暂无……」；所需关系或作答数据未接入显示「暂无法诊断」及缺失原因，不显示「本班无问题」。',
-                '- **标签摘要**：固定拼接为「N 顽固 · N 断层 · N 混淆 · N 易错 · N 待诊断 · N 已达标」；计数为 0 的标签灰显但可点击。',
+                '- **标签摘要**：固定拼接为「N 顽固 · N 断层 · N 混淆 · N 易错 · N 已达标」；计数为 0 的标签灰显但可点击。',
                 '- **配色**：知识点名称按掌握度档位取色，无证据恒灰；动作与状态徽章按语义色，不按模块或关系类型取色。',
                 '',
-                '> 实现边界：六类标签已按本章同步页面。易混淆使用题库关系与题目级命中的内置演示记录，在页面执行无序对归一、学生 × 任务去重、≥5 人次出卡、分级排序和证据化文案；易错点仍读取 `pitfallHitData` 演示汇总。上述数据均非真实题库或阅卷接入。',
+                '> 实现边界：五类标签已按本章同步页面。证据四态继续用于图谱、断层回溯和关联诊断，但不作为独立诊断标签。易混淆使用当前演示知识树中实际存在的同级节点及双方本周期独立得分率，在页面执行双端点 ID 无序归一、双端周期数据过滤、至少一侧低于未掌握线出卡、分级排序和固定依据文案；易错点使用 `pitfallRelationData` 演示关系及易错点 ID、独立得分率，页面执行双未掌握过滤、易错点得分率排序和双端展示。演示关系与得分率均非真实题库或阅卷接入。',
                 '',
-                '### 2. 六类标签总览',
+                '### 2. 五类标签总览',
                 '',
                 '| 标签 | 回答的问题 | 进入清单的核心条件 | 排序与计数 |',
                 '| --- | --- | --- | --- |',
                 '| 顽固 | 哪些错反复出现 | 同一考核项 ≥3 次不同任务失分率 ≥40% | 累计失分率降序，列表最多 5 项；徽标与当前列表同源 |',
                 '| 断层 | 薄弱是否卡在前序 | 目标掌握度 <60%，有周期或历史证据，并进入前置回溯 | 目标掌握度升序，最多 5 项；徽标为「有根因数/断层数」 |',
-                '| 混淆 | 哪两个已标注知识点在作答中发生混淆 | 有题库易混关系，且本周期真实命中 ≥5 人次 | 命中人次降序，列表前 3 对；徽标为全部命中对数 |',
-                '| 易错 | 学生在哪一步出错 | 有阅卷标注或客观题规则命中的易错点记录 | 命中人数降序，列表前 7 项；徽标为全部记录数 |',
-                '| 前后序证据 | 关联点有没有本周期作答依据 | 全量知识点按本周期是否有独立作答证据二分 | 徽标为暂无证据数；清单优先展示被薄弱目标引用的前置 |',
+                '| 混淆 | 哪对题库易混关系需要优先辨析 | A/B 均有本周期独立得分率，且至少一侧低于未掌握线 | 双弱优先，再按较低侧得分率升序，列表前 3 对；徽标为全部符合条件对数 |',
+                '| 易错 | 哪个知识点关联的哪一步需要优先巩固 | 题库已维护易错关系；当前点与易错点均有本周期独立得分率，且均低于未掌握线 | 易错点得分率升序，再按知识点得分率升序，列表前 7 项；徽标为全部符合条件关系数 |',
                 '| 已达标 | 哪些内容可减量维持 | 末级挂接单元掌握度 ≥ 达标线，且有效场次 ≥3 场 | 掌握度降序；徽标为已达标数 |',
                 '',
                 '### 3. 顽固',
@@ -7246,7 +7155,9 @@ init();
                 '| 前置暂无证据 | `根因未知 · 前置暂无证据` +「前置诊断」 | `处置：前置「{断点列表}」暂无作答证据，先诊断再归因，不得直接判定为基础不牢。` |',
                 '| 前序已达标 | `前序已达标 · 本点自身问题` +「同点巩固」 | `处置：可直接针对 {当前点} 做专项，前置节点均已达标。` |',
                 '',
-                '**联动文案**：点击卡片打开关联诊断抽屉；教学建议「前序补偿」依次使用有根因、有断点、关系未建三分支，完整模板见 XK-09。关系覆盖度只用于降级提示，不是第七种诊断标签。',
+                '**联动文案**：点击卡片打开关联诊断抽屉；教学建议「前序补偿」依次使用有根因、有断点、关系未建三分支，完整模板见 XK-09。关系覆盖度只用于降级提示，不是独立诊断标签。',
+                '',
+                '**证据断点汇总**：断层区顶部固定显示回溯说明；存在「根因未知且至少一个前置暂无证据」的断层时，追加「N 个断层因前置暂无证据暂不能归因，请查看对应卡片安排前置诊断」。断点继续显示在对应卡片和关联诊断抽屉，不再另设全量证据 Tab、周期内考查清单或待诊断计数。',
                 '',
                 '**空态**：「本班无掌握度 <60% 且有作答证据的知识点，无需前序回溯」。',
                 '',
@@ -7254,22 +7165,23 @@ init();
                 '',
                 '#### 5.1 出卡与分级',
                 '',
-                '- **候选来源**：只使用题库已维护的易混淆关系；A→B 与 B→A 先按无序对归一去重。只有共同低分、共同失分或名称相似，不得自动创建易混对。',
-                '- **命中识别**：题库先维护 `pairId + A + B` 即可，无需定义或口诀。客观题仅在选择项 / 干扰项已映射到另一端知识点时记命中；主观题仅在阅卷标注或易错点标签已绑定该易混对时记命中。只有同题出现、共同低分或共同错误，不算命中。',
-                '- **聚合计数**：按 `pairId + studentId + taskId` 去重，同一学生在同一任务中命中同一易混对只计 1 人次；`cls` 为去重后人次，`taskCount` 为不同任务数。题型、任务、方向、错误标签作为可选证据字段保留。',
-                '- **出卡门槛**：该对在本周期有真实作答命中，且累计 ≥5 人次；有关系但无命中，只能作预防性辨析，不写成「学生已经混淆」。',
-                '- **分级**：双弱 = 两侧均未达标且至少一侧低于未掌握线；单弱 = 一侧低于未掌握线、另一侧达标；双强 = 两侧均达标但仍达到出卡门槛。其余组合或证据不足时不分级，只展示事实。',
-                '- **展示**：按命中人次降序取前 3 对，人次相同按覆盖任务数降序；标题为 `{A} 易混 {B}`，并显示「全班 {cls} 人次」「关联：{kp}」。',
+                '- **候选来源**：只使用题库已维护的易混淆关系；每对仅含同级 A/B 两端点，知识点、题点、微题点不得跨级混组。A→B 与 B→A 按端点 ID 无序归一去重；只有共同低分、共同失分或名称相似，不得自动创建易混对。同一节点内部的概念方向混淆记为该节点的易错点标签，不创建易混对。',
+                '- **关系数据**：题库只维护 `pairId + level + aId/A + bId/B + source`，无需定义、口诀或第三关联知识点；本模块不使用题目级命中、选项映射、阅卷标注或学生 × 任务记录，也不生成命中人次、覆盖任务数、混淆方向等统计。',
+                '- **周期得分率**：A/B 分别读取自身本周期独立得分率。历史证据、暂无证据和未学均视为未知；不得用当前点、关联点均分或历史得分率补位。',
+                '- **出卡条件**：A/B 均有本周期独立得分率，且至少一侧低于未掌握线（默认 60%）。任一侧未知时不进入正式清单、Tab 徽标、排序或综合教学建议。',
+                '- **分级**：双弱 = 两侧均未达标且至少一侧低于未掌握线；单弱 = 一侧低于未掌握线、另一侧达标。两侧均达标时不进入正式清单。',
+                '- **排序与展示**：双弱优先、单弱其次；同级按较低侧得分率升序，再按 `pairId` 稳定排序，列表取前 3 对，徽标为全部符合条件对数。标题为 `{A} 易混 {B}`，A/B 分别显示自身周期得分率，右侧显示「{双弱或单弱} · 优先辨析」。',
+                '- **结论边界**：得分率只用于确定题库中哪些易混关系需要优先辨析，不能证明学生已发生混淆，也不能识别混淆方向或具体概念错误。',
                 '',
-                '#### 5.2 典型表现：按证据等级生成，不依赖定义或口诀',
+                '#### 5.2 卡片依据与数据降级',
                 '',
-                '| 可用证据 | 栏目名与生成模板 | 禁止事项 |',
+                '| 双端数据状态 | 正式清单 | 关联抽屉与加练 |',
                 '| --- | --- | --- |',
-                '| 有易错点、阅卷标注或干扰项知识点映射 | **典型混淆表现**：`高频错误为 {错误标签}（{N} 人次）；主要出现在 {题型或任务}。` 有明确方向映射时可追加 `{A}→{B} 方向 {N} 人次` | 不得把未提供的干扰项方向、概念差异补写出来 |',
-                '| 只有易混关系、命中人次、题型与任务统计 | **作答证据**：`本周期该易混对命中 {cls} 人次，覆盖 {taskCount} 次任务，主要集中在 {题型或任务}；暂无可定位到具体概念步骤的作答明细。` | 不生成「把定义记反」「把公式混用」等具体学科解释 |',
-                '| 只有关系，无有效作答明细 | **作答证据**：`暂无典型作答明细，需补充题目级作答记录。` | 不出诊断性表现，不进入正式命中清单 |',
+                '| 双端均有周期得分率，且至少一侧低于未掌握线 | 进入清单，显示双端得分率及分级 | 关系行显示「{分级} · 优先辨析」；加练依据显示符合优先辨析条件的对数 |',
+                '| 任一端暂无周期得分率 | 不进入，未知不等于未掌握 | 保留关系及各自证据状态，不显示优先辨析；当前点非未学时可作预防性辨析 |',
+                '| 双端均有周期得分率，但均不低于未掌握线 | 不进入 | 当前点非未学时可作预防性辨析，不生成正式诊断结论 |',
                 '',
-                '多项错误标签按人次降序最多列 3 项；所有任务名、题型、方向与错误标签必须能追溯到题目级作答记录。',
+                '卡片固定显示「**判断依据：**题库易混关系 + 双端本周期独立得分率；仅用于确定辨析优先级，不代表学生已发生概念混淆」。不设置典型混淆表现、作答明细或题型统计栏目，不生成「把定义记反」「把公式混用」等具体学科解释。',
                 '',
                 '#### 5.3 辨析建议：先生成教学动作，不生成知识内容',
                 '',
@@ -7277,51 +7189,57 @@ init();
                 '| --- | --- |',
                 '| 双弱 | `分别回顾 {A} 与 {B} 的适用条件，各选 1 道本周期代表错题，按「判断对象—适用条件—结论」进行对比，再由学生互讲差异。` |',
                 '| 单弱 | `以 {较弱一侧} 为重点，选取同时涉及 {A} 与 {B} 的错题，按「判断对象—适用条件—结论」逐项对比，再完成 1 道变式复测。` |',
-                '| 双强 | `更换题目情境进行成对复测，重点检查是否只在特定题型或审题条件下发生混淆。` |',
-                '| 未分级 | `先基于本周期错题让教师与学生说明判断依据，再确定需要补概念、补方法还是纠正审题。` |',
                 '',
                 '题库没有定义、口诀、公式或概念对比内容时，上述栏目标为「**通用辨析建议**」，只描述教学步骤。教师或教研后续可维护「对比要点、辨析建议、代表例题、审核状态」；审核通过后才展示为「教研辨析建议」，系统不得自动编造口诀或学科结论。',
                 '',
                 '默认采用确定性模板即可，不需要调用大模型。若后续使用大模型润色，只能重组已提供的结构化证据和教研内容，不得新增定义、公式、口诀、错误方向或例题答案；新增学科内容必须经教研审核。',
                 '',
-                '**教学建议**：「N 对易混淆，最高「{A} vs {B}」全班 {X} 人次。建议 10 分钟辨析课 + 学生互讲差异，替代无效刷题。」',
+                '**教学建议**：「N 对易混淆需优先辨析，优先「{A} vs {B}」（较低侧 {X}%）。建议 10 分钟辨析课 + 学生互讲差异，替代无效刷题。」',
                 '',
-                '**空态**：有关系但未达门槛时显示「本周期暂无达到出卡门槛的易混淆对」；关系未接入时显示「题库尚未提供易混淆关系，暂无法生成此类诊断」。',
+                '**空态**：有关系但双端得分率未满足出卡条件时显示「本周期暂无符合双端得分率条件的易混淆对」；关系未接入时显示「题库尚未提供易混淆关系，暂无法生成此类诊断」。',
                 '',
                 '### 6. 易错',
                 '',
-                '**判断口径**：真实接入时来自阅卷标注与客观题规则匹配，统计单元为「题型 × 易错点 × 关联知识点」；只有关系、没有命中不生成。当前原型读取 `pitfallHitData` 演示数据。',
+                '**判断口径**：易错点是题库维护的关联关系，不是阅卷标注或客观题现象。统计单元为「知识点 × 易错点」；同一关系的跨题型来源先归一，只生成一张卡、只计一次。诊断只使用双端本周期独立得分率，不使用命中人次、参与人次或命中率。当前原型读取 `pitfallRelationData` 演示关系。',
+                '',
+                '**出卡条件（双未掌握）**：同时满足以下条件才生成正式易错点诊断：①当前知识点有本周期独立得分率且低于未掌握线（默认 60%）；②题库已维护易错关联关系；③易错点有自身本周期独立得分率且低于同一未掌握线。关系是否成立由题库维护，得分率只决定是否进入诊断清单，不反向创建或修改关系。',
+                '',
+                '| 当前知识点 | 易错点 | 处理 |',
+                '| --- | --- | --- |',
+                '| 周期得分率 <未掌握线 | 独立周期得分率 <未掌握线 | 生成正式易错点诊断 |',
+                '| 周期得分率 <未掌握线 | 独立周期得分率 ≥未掌握线 | 不生成易错点诊断，易错点不得描述为薄弱 |',
+                '| 周期得分率 <未掌握线 | 暂无本周期独立得分率 | 不生成正式诊断，不计数、不排序、不生成教学建议 |',
+                '| 当前知识点暂无本周期独立得分率 | 任意 | 不判断，不得以易错点得分率代替 |',
+                '| 当前知识点周期得分率 ≥未掌握线 | 任意 | 不生成易错点诊断 |',
+                '',
+                '**易错点得分率**：每条易错关系至少提供「易错点 ID（`pitId`）」与可空的「易错点本周期独立得分率（`pitRate`）」。数值只读该易错点自身周期聚合结果；`null` 表示暂无数据，不等于 0 分，也不等于未掌握。不得以当前知识点得分率、关联均分或历史得分率替代。同一关系的多条来源记录必须返回同一 `pitId` 与 `pitRate`，不得按题型拆分或平均。',
+                '',
+                '**暂无数据展示**：易错点暂无周期数据只在关联关系详情中灰色显示「易错点暂无本周期独立得分率，暂不能判断是否共同未掌握」；不进入易错点清单和 Tab 徽标，不另设待诊断汇总。',
+                '',
+                '**实现边界**：当前原型已提供演示 `pitId + pitRate` 并启用双未掌握过滤；真实接入后按同一字段契约替换演示值，不再增加命中统计作为补充条件。',
+                '',
+                '**题型边界**：题型不参与出卡条件、关系归一、计数和排序，只作为题库关系的辅助情境。`qts` 首项为主要出现题型，卡片显示「主要出现：{题型}」，存在多类题型时追加类型数；未提供题型时隐藏该说明。',
+                '',
+                '**排序与计数**：正式清单按易错点得分率升序，再按知识点得分率升序，最后按 `pitId` 稳定排序；列表取前 7 项，Tab 徽标为全部符合条件的关系数。',
                 '',
                 '**卡片文案与样式**',
                 '',
                 '| 位置 | 生成规则 |',
                 '| --- | --- |',
-                '| 行内容 | `{题型}` + `{易错点}` + `{cls}/{tot} 人` + `{pct}%` + `关联：{kp}` |',
-                '| 命中率 | `pct = round(cls ÷ tot × 100)` |',
-                '| 强度色 | `pct ≥40%` 为高，`25% ≤pct <40%` 为中，其余为低；只表示命中强度，不表示错误严重程度 |',
-                '| 易错点悬停 | 固定 `关联知识点：{kp}` |',
-                '| 跨点提示 | 同一易错点在 ≥3 个知识点真实命中时，才追加「跨点习惯性错误」及审题或书写规范建议 |',
+                '| 关系结构 | 左侧「知识点：{kp}」→ 中间「常见易错」→ 右侧「易错点：{pit}」；两端使用独立底色与角色标签，不得仅以「关联：{kp}」表达 |',
+                '| 关系语义 | 中间方向只区分关系两端，不表示前序、因果或掌握度传导；知识点与易错点名称均完整可读 |',
+                '| 知识点指标 | 左侧名称下显示 `知识点得分率 {kpRate}%`，只取当前知识点本周期独立得分率 |',
+                '| 易错点指标 | 右侧名称下显示 `易错点得分率 {pitRate}%`，只取该易错点自身本周期独立得分率 |',
+                '| 指标边界 | 不显示人次、命中率或命中率轨道；双端得分率不得互相推算，也不合并成单一分数 |',
+                '| 名称悬停 | 知识点固定 `知识点：{kp}`，易错点固定 `易错点：{pit}` |',
+                '| 题型情境 | 取 `qts` 首项作为主要出现题型，放在底部辅助信息；不参与关系计数与排序 |',
+                '| 跨点提示 | 同一易错点在 ≥3 个知识点的双未掌握关系中出现时，才在底部追加「跨点习惯性错误」及审题或书写规范建议 |',
                 '',
-                '本标签不直接生成独立教学建议卡；底部「错因说明为什么错，易错点说明在哪一步错」为固定说明。',
+                '本标签不直接生成独立教学建议卡；底部固定说明为「易错点是题库维护的一种关联关系，不是阅卷标注或客观题现象；卡片分别展示知识点与易错点自身的本周期独立得分率，双端均低于未掌握线才进入清单；任一端暂无周期数据时不进入正式清单」。',
                 '',
-                '**空态**：有关系但无命中时显示「本周期暂无已命中的易错点」；标注数据未接入时显示「阅卷标注或客观题规则未接入，暂无法生成易错点诊断」。',
+                '**空态**：有关系但双端得分率未满足条件时显示「本周期暂无符合双端得分率条件的易错点」；关系未接入时显示「题库易错点关联关系未接入，暂无法生成易错点诊断」。',
                 '',
-                '### 7. 前后序证据',
-                '',
-                '**只保留两个一级类型**：周期内考查、暂无证据。历史证据与未学不再作为第三、第四类型，而是「暂无证据」的补充原因，避免改变未知不等于薄弱的红线。',
-                '',
-                '| 类型 | 判断口径 | 顶部计数 | 列表文案模板 |',
-                '| --- | --- | --- | --- |',
-                '| 周期内考查 | 本周期至少 1 次独立题目挂接与作答记录 | `周期内考查 {N}` | `{知识点}：本周期独立考查 {count} 场 · 汇总掌握度 {rate}%` |',
-                '| 暂无证据 | 本周期没有独立题目挂接与作答记录 | `暂无证据 {N}` | `{知识点}：「{引用它的知识点列表}」的前置 · 本周期未独立考查，先诊断再判断` |',
-                '',
-                '- 有历史证据时，在暂无证据行补充「历史 {source} 为 {rate}%，仅作参考」，不得写成「周期内与历史均无证据」。',
-                '- 未学内容补充「未学内容仅衔接，不诊断、不加练」，不生成掌握度。',
-                '- 只有被薄弱目标前置引用的暂无证据点进入待诊断清单；底部补充「另有 {N} 个暂无证据知识点未被薄弱目标前置引用，暂不进入待诊断清单」。',
-                '- 周期内考查明细默认折叠，展开后按知识树顺序展示；暂无证据的待诊断行直接展示并置于前方。',
-                '- 本标签不直接生成教学建议卡；点击暂无证据行打开引用者的关联诊断抽屉并高亮断点。',
-                '',
-                '### 8. 已达标',
+                '### 7. 已达标',
                 '',
                 '**判断口径**：统计当前维度题目挂接的末级单元；掌握度 ≥ 达标线且有效场次 ≥3 场进入已达标。达标线为「掌握」档下限，默认 80%；熟练线 = `max(90%, 达标线)`。1～2 场标「待确认」，不计入已达标数。',
                 '',
@@ -7429,7 +7347,7 @@ init();
                 '| 上升错因 | 错因末次任务占比 − 首次任务占比 ≥3 个百分点；按差值降序 |',
                 '| 前置关系覆盖度 | 有作答证据且已建前置关系的知识点数 ÷ 有作答证据的知识点数 ×100%，四舍五入取整；能力维度或完全无证据时无值 |',
                 '| 无关系薄弱点 | 顽固名单与断层清单取并集去重，保留无前置关系标注者；按失分热度降序（顽固项取平均失分率，断层项取 100 − 掌握度） |',
-                '| 易混淆对数据 | 易混淆对记录是否为空；为空时关系建设引导追加同步补充提示 |',
+                '| 易混淆对数据 | 双端均有本周期独立得分率且至少一侧低于未掌握线的易混对；按双弱优先、较低侧得分率升序；原始关系为空时关系建设引导追加同步补充提示 |',
                 '| 已达标数 | 掌握度 ≥ 80% 且有效场次 ≥3 场的末级节点数（3 档与 4 档相同，90% 是 4 档「优秀」下限、不作达标线；1~2 场标「待确认」不计入，见 CALC-01 §3） |',
                 '',
                 '**六类建议（一期实际产出 6 条；文案中的维度名随当前「知识点 / 能力」维度）**',
@@ -7438,14 +7356,14 @@ init();
                 '| --- | --- | --- | --- |',
                 '| 专项突破 #EF4444 | 顽固薄弱名单非空 | 「N 个{维度}命中顽固薄弱（≥3 次失分率 ≥40%）：名单。统一建议：先复盘该考核项各次失分题、归类错因，再用同知识点变式题连续 2 次复测，失分率降到 40% 以下即退出顽固名单；重复讲题对结构性问题无效，建议安排专项课时。」 | 「查看顽固薄弱」→ 诊断区「顽固」标签 |',
                 '| 前序补偿 #F97316 | 前序断层清单非空 | 按下表三分支取文案 | 「查看断层归因」→ 诊断区「断层」标签 |',
-                '| 成对辨析 #F59E0B | 易混淆对非空 | 「N 对易混淆，最高「A vs B」全班 X 人次（取人次最高的一对）。建议 10 分钟辨析课 + 学生互讲差异，替代无效刷题。」 | 「查看易混淆」→ 诊断区「混淆」标签 |',
+                '| 成对辨析 #F59E0B | 符合双端得分率条件的易混淆对非空 | 「N 对易混淆需优先辨析，优先「A vs B」（较低侧 X%）。建议 10 分钟辨析课 + 学生互讲差异，替代无效刷题。」 | 「查看易混淆」→ 诊断区「混淆」标签 |',
                 '| 限时短训 #EF4444 | 上升错因非空 | 「错因迁移：错因名 +Δ%，最多列 3 项、超出追加「等 N 项」，占比持续上升。建议安排短时、高频率的针对性讲练，并优先讲解对应错因。」 | 「查看错因分析」→ 错因分析区 |',
                 '| 减量维持 #10B981 | 已达标数 >0 | 「N 个{维度}已达掌握线（≥80%，3 档与 4 档相同）。建议转为每周 1 次滚动复测防回退，把课时让给薄弱项。」 | 「查看已达标」→ 诊断区「已达标」标签 |',
                 '| 关系建设引导 #64748B | 无关系薄弱点非空 | 「N 个薄弱{维度}尚无前置关系标注，前序归因能力受限。建议题库优先标注：失分热度前 3 名；易混淆数据为空时追加「易混淆对数据为空，建议同步补充」。」 | 「查看断层归因」→ 诊断区「断层」标签 |',
                 '| 空态·疑似优先 | 六类全不命中，但折叠带存在 ≥1 条 B 级疑似（疑似短板或其他仅 1~2 场命中的结论） | 「本周期 N 个{维度}仅 1~2 场证据，暂判疑似（如「疑似短板」），不出教学动作；补测 ≥1 场后自动重判。」N = 折叠带疑似条目去重数 | 「查看疑似」→ 诊断区折叠带 |',
-                '| 空态·全无 | 六类全不命中、折叠带无 B 级疑似，且无 C / D 级待诊断条目 | 「本周期各项诊断均无异常，按既有教学节奏推进即可」 | 无按钮 |',
+                '| 空态·全无 | 六类建议全不命中，折叠带无 B 级疑似 | 「本周期未生成需要处置的诊断项；未考查内容不作掌握结论」 | 无按钮 |',
                 '',
-                '**空态判定顺序（不得跳步）**：① 折叠带内有 B 级疑似 → 用「疑似优先」，**不得说「无异常」**；② 无疑似但存在 C 级（仅有历史证据）或 D 级（无作答证据）条目 → 按 XK-07「前后序证据」归入「待诊断 / 补测」清单展示，同样不作「无异常」结论；③ 两者皆无 → 才用「全无」。全模块不可诊断时的页面级文案见 XK-13，不叠用本表。',
+                '**空态判定顺序（不得跳步）**：① 折叠带内有 B 级疑似 → 用「疑似优先」，**不得说「无异常」**；② 无疑似且六类建议均无命中 → 用「全无」，文案不得扩张为「所有知识点均正常」。与当前诊断无关的未考节点不阻止空态；全模块不可诊断时的页面级文案见 XK-13，不叠用本表。',
                 '',
                 '**前序补偿的三分支文案（按序判定，取第一个命中）**',
                 '',
@@ -7475,7 +7393,7 @@ init();
                 '| --- | --- | --- |',
                 '| 前序补偿 | 根因名单；无根因时退化为断层点名单 | 新课前 10 分钟前置补偿 |',
                 '| 专项突破 | 顽固薄弱名单 | 专项课时（连排 2 课时） |',
-                '| 成对辨析 | 人次最高的前 3 对，按「A vs B」展示 | 课中 10 分钟辨析 + 学生互讲 |',
+                '| 成对辨析 | 双弱优先的前 3 对；同级按较低侧得分率升序，按「A vs B」展示 | 课中 10 分钟辨析 + 学生互讲 |',
                 '| 限时短训 | 差值 ≥3 个百分点的上升错因名 | 课后短时针对性讲练（隔天 1 次） |',
                 '| 减量维持 | 已达标名单 | 每周 1 次滚动复测（防回退） |',
                 '| 差距补齐（二期预留） | 低于班级 10% 的差距项 | 优先补齐低于班级 10% 的差距项 |',
@@ -7526,7 +7444,7 @@ init();
                 '',
                 '### XK-12.1 关联诊断：证据、显示与生成总规则',
                 '',
-                '所有说明、分组原因和建议均由关系、证据状态、周期得分率与场次、学生名单、易混命中人次和关注范围实时生成，不按知识点名称匹配固定话术。【演示】名单与掌握度为模拟结果；真实接入后按学生作答重算，显隐规则不变。',
+                '所有说明、分组原因和建议均由关系、证据状态、周期得分率与场次、学生名单、易混双端得分率和关注范围实时生成，不按知识点名称匹配固定话术。【演示】名单与掌握度为模拟结果；真实接入后按学生作答重算，显隐规则不变。',
                 '',
                 '| 证据状态 | 显示内容与样式 | 建议规则 |',
                 '| --- | --- | --- |',
@@ -7561,7 +7479,7 @@ init();
                 '| 关联点暂无证据，或当前点非周期证据 | 动作区留空 | 不输出动作说明 |',
                 '| 关联点未学 | 显示「未学：不触发练习」 | 不生成该关联点动作 |',
                 '',
-                '**易混淆知识点**：有教研关系才显示关系行；有命中记录才显示全班人次。有关系即可生成全班概念辨析，范围为当前点加全部易混关联点；命中 <5 人次或无命中时仅作预防性辨析，命中 ≥5 人次才作为诊断依据。不得把「有关系」写成「学生已混淆」。',
+                '**易混淆知识点**：有教研关系才显示关系行，每行保留关联点自身证据状态；仅当该对符合 XK-07 双端得分率条件时显示「双弱 / 单弱 · 优先辨析」。当前点非未学且存在易混关系即可生成全班概念辨析，范围为当前点加全部易混关联点；未形成优先辨析条件时仅作预防性辨析。得分率只确定辨析优先级，不判定学生已混淆。',
                 '',
                 '> **数值与按钮分离**：前置、后续统一用「N% + 阈值比较 + 建议练习 / 不触发练习」。百分比按原值判断、最多显示 1 位小数；临界值不得因四舍五入与比较符矛盾。达到阈值不代表一定有按钮，按钮只随实际建议区出现。',
                 '',
@@ -7573,9 +7491,9 @@ init();
                 '| --- | --- | --- |',
                 '| 前置：知识 2、题点 10、微题点 17 | 同级关系与证据齐备后：暂无证据 → 前置诊断；周期 <70% → 前置补练；周期 ≥70% 不补练；历史仅参考；未学不生成 | 题点还须具备题点与知识点映射；三级证据不得互借。无关系不显示前序区，不推断「前置已达标」 |',
                 '| 后续：知识 3、题点 11、微题点 18 | 知识点 / 微题点当前周期 ≥80%；题点当前有周期证据且个人达标；同时名单与后续范围非空才生成后续应用 | 后续由前置关系反向推导，不重复维护；不得借用其他层级的掌握度 |',
-                '| 易混淆：知识 4、题点 12、微题点 19 | 有同级关系即可生成预防性辨析；同级真实命中 ≥5 人次才进入诊断 | 题点须先做无序对归一；命中识别、去重计数、双弱 / 单弱 / 双强分级及无内容降级统一见 XK-07「混淆」 |',
+                '| 易混淆：知识 4、题点 12、微题点 19 | 每对仅含同级 A/B 两端点；A/B 均有本周期独立得分率且至少一侧低于未掌握线才进入正式诊断；当前点非未学时有关系即可生成预防性辨析 | 不设第三关联知识点；同点内部方向混淆记为该点易错点；按端点 ID 无序归一，双端得分率读取、出卡、分级及无内容降级统一见 XK-07「混淆」 |',
                 '| 解题方法：知识 7、题点 13、微题点 20 | 本期停用，不生成任何建议卡；关系只在详情清单展示；题库未回传 methods 标签时该维度显示「-」，不得用关联点均分顶替 | 不做路径回溯，不推断学习先后或前置链；ID 7 本期不参与后台计算，也不出建议 |',
-                '| 常见易错：知识 8、题点 14、微题点 21 | 有同级阅卷标注或客观题规则命中才生成讲评落点；同一易错覆盖 ≥3 个知识点 / 题点时，升级为跨点 / 跨题点习惯错误 | 只有关系、没有命中不生成；微题点不得由知识点易错记录下放推断 |',
+                '| 常见易错：知识 8、题点 14、微题点 21 | 题库已维护同级常见易错关联关系，当前点与易错点均有自身本周期独立得分率且均低于未掌握线才生成讲评落点；跨题型来源先按同级当前点 × 易错点归一；同一易错点在 ≥3 个知识点 / 题点的双未掌握关系中出现时，升级为跨点 / 跨题点习惯错误 | 易错点暂无周期数据只在关系详情提示，不出诊断卡；不得以当前点得分率或关联均分替代易错点独立得分率；题型不参与出卡条件、关系计数和排序；阅卷标注或客观题现象本身不构成易错点关系；微题点不得由知识点易错记录下放推断 |',
                 '| 考查能力：知识 5、题点 15、微题点 22 | 按同级真实作答聚合；该能力自身周期得分率 <未掌握阈值且证据等级 A 才输出「能力短板」，B 级只出「疑似短板」并进折叠带；关联项 ≥8 只作覆盖度提示 | 未达条件不生成，不进入前后序抽屉，不生成前后序建议 |',
                 '| 依赖能力：知识 9、题点 16、微题点 23 | 与考查能力同口径：只取该能力自身周期得分率判定，不计算依赖侧薄弱点占比；本周期无作答证据时只输出「待补测」 | 不直接判能力薄弱，不生成分组补练或补练名单；依赖边只表达先修要求，不提供作答证据 |',
                 '',
@@ -7587,7 +7505,7 @@ init();
                 '| --- | --- | --- |',
                 '| 前置诊断 | 当前点为周期证据且班级 <80%；名单非空；至少一个直接前置暂无证据 | 对象为名单学生；范围为全部暂无证据的直接前置；依据显示人数、前置名称及「先诊断，不把未知判为薄弱」。历史、未学不进入范围 |',
                 '| 前置补练 | 当前点为周期证据且班级 <80%；名单非空；至少一个直接前置周期 <70% | 对象为名单学生；范围按得分率升序；依据显示人数、最弱前置、周期场次、得分率与 70% 阈值。其他状态及 ≥70% 不进入范围 |',
-                '| 概念辨析 | 当前点非未学，且存在易混淆关系；不要求班级 <80% 或学生名单 | 固定全班；范围为当前点加全部易混点；依据显示教研关系、命中情况及是否达到 5 人次诊断门槛 |',
+                '| 概念辨析 | 当前点非未学，且存在易混淆关系；不要求班级 <80% 或学生名单 | 固定全班；范围为当前点加全部易混点；依据显示教研关系、符合优先辨析条件的对数；未形成条件时显示预防性辨析说明 |',
                 '| 同点巩固 | 当前点为周期证据且班级 <80%，名单非空；个人入组条件见 XK-12.4.1 | 对象为名单学生；范围为当前点加全部直接子点；依据显示人数、个人入组条件、当前点和班级周期汇总 |',
                 '| 后续应用 | 当前点为周期证据，名单与后续范围均非空；不要求班级 ≥80% | 对象为个人当前点 ≥80% 的名单学生；范围为后续关联点；班级 <80% 时追加黄色整体先巩固提示 |',
                 '| 效果验证 | 上述五类建议至少存在一类即显示；不要求已补练或已取得复测证据 | 只提示结合后续课堂反馈或既有任务验证；原题订正只记完成，不直接计为掌握，不生成复测题 |',
@@ -7614,7 +7532,7 @@ init();
                 '| --- | --- | --- |',
                 '| 前置诊断 | #F59E0B | 随前置诊断区生成 |',
                 '| 前置补练 | #0891B2 | 随前置补练区生成 |',
-                '| 概念辨析 | #EC4899 | 命中人次只改变依据，不是标签显示门槛 |',
+                '| 概念辨析 | #EC4899 | 双端得分率只改变优先级与依据；有关系且当前点非未学即可随建议区显示 |',
                 '| 同点巩固 | #3B82F6 | 不随掌握档位、人数或知识点类型改变 |',
                 '| 后续应用 | #22C55E | 班级 <80% 时仍可显示，但须保留整体先巩固提示 |',
                 '| 效果验证 | #8B5CF6 | 关闭后标签仍在，整卡不透明度 55% |',
@@ -7626,7 +7544,7 @@ init();
                 '- 每条关系说明、分组卡、建议区、空态和底部按钮都必须能对应 XK-12.1～XK-12.4 的条件；无法对应的文案或建议删除。',
                 '- 前置改为历史证据后不得出现补练按钮；改为暂无证据后只能出现前置诊断，名单或范围为空时按钮也隐藏。',
                 '- 清空分组名单后，对应分组卡和建议区同时消失；全部建议为空时只显示统一空态，不得声称「前置均达标」或「周期汇总 ≥80%」。',
-                '- 删除易混命中记录后，只保留教研关系触发的预防性辨析，不显示命中人次或「学生已混淆」。',
+                '- 将任一易混端点改为暂无周期数据后，该对不得进入正式清单或显示优先辨析；保留关系，并在当前点非未学时只生成预防性辨析，不判定实际混淆。',
                 '- 未覆盖的题点、微题点、方法、能力和易错关系不得伪造演示结论，也不得从 21 类矩阵删除；真实数据接入后按 XK-12.3 生成。'
             ].join('\n')
         },
@@ -7660,7 +7578,7 @@ init();
                 '| 周期结论（班级） | E | E | E | E | N | N | N |',
                 '| 摘要卡（5 张） | H | H | H | H | E | N | N |',
                 '| 目录 + 树 / 热力 / 表格 / 图谱 | H | H | H | E | E | N | N |',
-                '| 诊断 6 标签 | H | H | H | H | H | N | N |',
+                '| 诊断 5 标签 | H | H | H | H | H | N | N |',
                 '| 错因结构 | H | H | H | H | H | E | N |',
                 '| 教学建议 | H | E | E | E | E | N | N |',
                 '| 明细页「查看详情」 | H | N | N | N | N | N | N |',
@@ -7737,8 +7655,8 @@ init();
                 '| 顽固：次数与失分率 | ≥3 次且失分率 ≥40% | XK-04 卡4、XK-05 卡6、XK-06 热力与底部结论、XK-07 |',
                 '| 顽固强度分档 | ≥5 次结构性 / 3~4 次疑似（无观察档） | XK-07 顽固薄弱 |',
                 '| 断层：前置阈值与回溯层数 | <70% / ≤8 层 | XK-07 前序断层 |',
-                '| 易混出卡与链长 | ≥5 人次 / ≤3 | XK-07 易混淆 |',
-                '| 跨点习惯错误 | 同一易错点在 ≥3 个知识点命中 | XK-07 易错点 |',
+                '| 易混出卡与展示 | 双端均有本周期独立得分率，且至少一侧 <未掌握线；列表前 3 对 | XK-07 易混淆 |',
+                '| 跨点习惯错误 | 同一易错点在 ≥3 个知识点的双未掌握关系中出现 | XK-07 易错点 |',
                 '| 能力聚合 | 能力自身得分率 <60%（随档位联动）；证据 A 判短板、B 出疑似；考查与依赖同口径，不算依赖侧占比 | XK-06 能力详情、XK-09 教学建议 |',
                 '| 热力单元格五档 | <20 / 20~40 / 40~60 / 60~75 / ≥75，固定五档，不随掌握档位切换（另设 0% 无失分、未考查两态） | XK-06 热力演进 |',
                 '| 行尾趋势与错因迁移 | 前后两半均值差 ±5 / 首末占比差 ±3 | XK-06 行尾判定章、XK-08 |',
@@ -7783,7 +7701,7 @@ init();
                 '| 证据等级 A / B / C / D | 周期内直接考查场次：≥3 / 1~2 / 仅历史证据 / 无 | XK-07 六个标签 |',
                 '| 前序断层 | 目标掌握度低于未掌握线，且祖先链存在 <70% 节点（回溯 ≤8 层） | XK-07「断层」 |',
                 '| 可诊断覆盖率 | 可诊断 N ÷ 应诊断 M（%） | XK-07 模块底部、XK-09、导出 CSV |',
-                '| 易混淆分级与命中人次 | 无序对归一后按显式作答证据识别命中，按「学生 × 任务 × 易混对」去重，再判双弱 / 单弱 / 双强 | XK-07「混淆」 |',
+                '| 易混淆分级与优先级 | 无序对归一后读取 A/B 本周期独立得分率；至少一侧 <未掌握线出卡，判双弱 / 单弱，再按双弱优先、较低侧得分率升序排列 | XK-07「混淆」 |',
                 '| 能力掌握度 | 能力维度的自身周期得分率（按能力标签挂接题目分值加权，时间衰减同知识点），不借用关联知识点均分 | XK-06 能力详情、CALC-01「能力聚合」 |',
                 '| 错因占比迁移 | 末次占比 − 首次占比，绝对值 ≥3 为显著迁移 | XK-08 关键发现 |',
                 '| 建议触发条件 | XK-09 规则表的 when 条件 | XK-09 教学建议 |',
@@ -7834,6 +7752,51 @@ init();
             id: 'CHG-01', group: 'CHG', title: '更新记录',
             body: [
                 '**用途**：登记 PRD 口径的每次修订（时间、涉及章节、改了什么），供评审与二次开发核对；只记变更，不重复正文。历史条目中的旧子章节编号只用于追溯当时改动，不代表现行目录仍保留这些章节；当前口径以 XK-07 为准。',
+                '',
+                '**2026-11-30 · XK-07、XK-12.3、CALC-01 易错点独立得分率口径**',
+                '',
+                '- 易错点卡片删除命中人次、参与人次、命中率及轨道，改为在双端分别展示知识点与易错点自身的本周期独立得分率。',
+                '- 演示关系补充 `pitId + pitRate`，正式启用双未掌握出卡；任一端暂无周期数据不进入清单、徽标或排序，不以另一端得分率或关联均分替代。',
+                '- 排序改为易错点得分率升序、知识点得分率升序；题型只读取题库提供的主要情境，跨点提示只统计双未掌握关系。',
+                '',
+                '**2026-11-30 · XK-07、XK-09、XK-12、CALC-01 易混淆双端得分率口径**',
+                '',
+                '- 易混淆正式诊断只读取题库同级 A/B 关系与双方本周期独立得分率；双端均有数据且至少一侧低于未掌握线才出卡，任一端未知不进入清单、徽标、排序或综合教学建议。',
+                '- 分级与排序统一为双弱优先、单弱其次，再按较低侧得分率升序；卡片展示双端得分率和固定判断依据，不再生成作答命中统计或典型混淆表现。',
+                '- 得分率只确定辨析优先级，不能证明学生已发生混淆；未达正式条件的关系在当前点非未学时仍可作全班预防性辨析。教学建议、关联抽屉、加练依据和全局指标口径同步更新。',
+                '',
+                '**2026-11-30 · XK-07 易错点卡片双端关系展示**',
+                '',
+                '- 卡片由「易错点 + 关联知识点」改为「知识点 → 常见易错 → 易错点」双端结构，左右分别标注角色，避免“关联”语义不明。',
+                '- 命中人次、命中率、主要题型与跨点提示下沉为辅助信息；中间方向不表示前序或因果。',
+                '',
+                '**2026-11-30 · XK-07、XK-12.3 易错点双未掌握与暂无数据口径**',
+                '',
+                '- 补充目标出卡条件：当前点与关联对象均须有本周期独立得分率且低于未掌握线，同时存在题库易错关系和本周期作答命中。',
+                '- 关联对象暂无周期数据时保持未知，只在关联关系详情提示，不进入易错点清单、徽标、排序或教学建议，不按 0 分或未掌握处理。',
+                '- 明确关联对象 ID 与可空独立得分率的数据要求；禁止用命中率、当前点得分率、关联均分或历史得分率替代。当前原型尚未接入该数据链路。',
+                '',
+                '**2026-11-30 · XK-07、XK-12.3 易错点取消题型一级维度**',
+                '',
+                '- 标签由「题型易错点」改为「易错点」，统计单元收敛为「关联知识点 × 易错点」；跨题型记录先归一，再汇总命中与参与人次，徽标只计关系数。',
+                '- 题型不再参与出卡条件、关系归一、计数和排序，仅显示命中人次最多的主要题型；无可靠题型挂接时隐藏。',
+                '- 双未掌握门槛尚未启用，关联对象独立得分率未接入前不得以命中率替代掌握度。',
+                '',
+                '**2026-11-30 · XK-07、XK-12.3 易错点关系定义修正**',
+                '',
+                '- 易错点明确为题库维护的关联关系，不是阅卷标注或客观题现象；作答命中只决定是否在诊断区出卡，不反向创建关系。',
+                '- 页面底部说明、未接入空态和常见易错关系生成条件同步修正。',
+                '',
+                '**2026-11-30 · XK-07、XK-09 取消前后序证据 Tab**',
+                '',
+                '- 诊断区收敛为顽固、断层、混淆、易错、已达标五类；删除全量证据计数、周期内考查清单与「待诊断」摘要。',
+                '- 证据四态及无证据红线继续服务图谱、断层回溯与关联诊断；断层顶部按实际证据断点汇总暂不能归因数量，处置仍从对应卡片进入。',
+                '- 教学建议空态不再被无关未考节点阻断，文案改为「本周期未生成需要处置的诊断项；未考查内容不作掌握结论」。',
+                '',
+                '**2026-11-30 · XK-07、XK-12.3 易混淆双端点修正**',
+                '',
+                '- 易混淆关系只含同级 A/B 两端点，删除第三「关联知识点」字段及卡片标签；A/B 名称按各自掌握情况着色，无证据恒灰。',
+                '- 演示关系改用当前知识树中实际存在的同级节点 ID；同点内部方向混淆按易错点标签记录。分级、关联诊断和加练范围只读取 A/B，不再由第三知识点补位。',
                 '',
                 '**2026-11-30 · XK-07 知识图谱诊断规则重构**',
                 '',

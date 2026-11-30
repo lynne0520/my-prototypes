@@ -708,14 +708,14 @@
                         
                         
                         <!-- KG Diagnosis Section（迁移自校级学情报告平台 · 班级周期分析报告）
-                             含 6 个子模块：顽固薄弱 / 前序断层 / 易混淆 / 题型易错点 / 前后序证据 / 已达标 -->
+                             含 5 个子模块：顽固薄弱 / 前序断层 / 易混淆 / 易错点 / 已达标 -->
                         <section class="section-container" id="kgDiagnosisSection">
                             <div class="section-header">
                                 <div class="section-title">
                                     知识图谱诊断<span class="prd-badge" data-prd="XK-07" title="查看 PRD XK-07：知识图谱诊断">XK-07</span>
                                 </div>
                                 <div class="header-actions">
-                                    <span class="section-hint" style="font-weight: 400;">基于图谱关系聚合 · 顽固薄弱 / 前序断层 / 易混淆 / 题型易错点 / 前后序证据 / 已达标与分组教学建议</span>
+                                    <span class="section-hint" style="font-weight: 400;">基于知识图谱关系的聚合诊断</span>
                                 </div>
                             </div>
 
@@ -738,13 +738,8 @@
                                 </button>
                                 <button type="button" class="kg-diag-tab" data-diag="pit" role="tab"
                                     aria-selected="false">
-                                    题型易错点
+                                    易错点
                                     <span class="kg-diag-count" id="kgPitCount">0</span>
-                                </button>
-                                <button type="button" class="kg-diag-tab" data-diag="evidence" role="tab"
-                                    aria-selected="false">
-                                    前后序证据
-                                    <span class="kg-diag-count" id="kgEvidenceCount">0</span>
                                 </button>
                                 <button type="button" class="kg-diag-tab" data-diag="ach" role="tab"
                                     aria-selected="false">
@@ -764,40 +759,26 @@
 
                                 <!-- 2. 前序断层归因 TOP -->
                                 <div class="kg-diag-panel" data-diag="fault" role="tabpanel">
-                                    <div class="kg-diag-note">按目标知识点掌握度升序 · 回溯前置链，判定根因层</div>
+                                    <div class="kg-diag-note" id="kgFaultNote">按目标知识点掌握度升序 · 回溯前置链，判定根因层</div>
                                     <div class="kg-diag-bd" id="kgFaultList"></div>
                                     <div class="kg-diag-foot">判定规则：目标知识点掌握度 &lt;60%，沿掌握度最低的有证据前置回溯；前置 ≥70% 停止，最多 8 层并做环路保护。链上存在 &lt;70% 前置 → 根因在前序；暂无证据前置只记断点，不判薄弱。<b>已定位前序根因时，先补前序再讲当前点。</b></div>
                                 </div>
 
                                 <!-- 3. 易混淆知识点 -->
                                 <div class="kg-diag-panel" data-diag="conf" role="tabpanel">
-                                    <div class="kg-diag-note">题库易混关系 + 显式作答命中 · 按学生 × 任务去重 · 本周期 ≥5 人次出卡，展示前 3 对</div>
+                                    <div class="kg-diag-note">题库易混关系 + 双端本周期独立得分率 · 至少一侧 &lt;60% 出卡 · 双弱优先，展示前 3 对</div>
                                     <div class="kg-diag-bd" id="kgConfList"></div>
-                                    <div class="kg-diag-foot">典型表现只来自可追溯的错误标签、阅卷标注或干扰项映射；证据不足时只展示命中人次、覆盖任务与主要题型。题库无定义、口诀等内容时，仅提供<b>通用辨析步骤</b>，不自动生成学科结论。</div>
+                                    <div class="kg-diag-foot">每对仅含同级 A/B 两端点，分别展示本周期独立得分率，不另设第三关联知识点；同点内部方向混淆记为该点易错点。没有客观题选项、主观题标注或人次命中数据；得分率只用于确定<b>辨析优先级</b>，不代表学生已发生概念混淆。任一端暂无周期数据时不进入正式清单。题库无定义、口诀等内容时，仅提供<b>通用辨析步骤</b>，不自动生成学科结论。</div>
                                 </div>
 
-                                <!-- 4. 题型 × 易错点 -->
+                                <!-- 4. 易错点 -->
                                 <div class="kg-diag-panel" data-diag="pit" role="tabpanel">
-                                    <div class="kg-diag-note">讲评落点，可直接写进讲评稿</div>
+                                    <div class="kg-diag-note">题库易错关系 + 双端本周期独立得分率 · 双端均 &lt;60% 出卡 · 易错点得分率升序，展示前 7 项</div>
                                     <div class="kg-diag-bd" id="kgPitList"></div>
-                                    <div class="kg-diag-foot">易错点比「错因」更细：错因说明<b>为什么错</b>，易错点说明<b>在哪一步错</b>。命中判定来自阅卷标注 + 客观题规则匹配。</div>
+                                    <div class="kg-diag-foot">易错点是题库维护的一种<b>关联关系</b>，说明某个知识点、题点或微题点容易在哪一步出错，不是阅卷标注或客观题现象。卡片分别展示<b>知识点</b>与<b>易错点自身</b>的本周期独立得分率，双端均低于未掌握线才进入清单；不使用命中人次或命中率，任一端暂无周期数据时不进入正式清单。题型仅作辅助情境，不参与出卡、计数或排序。</div>
                                 </div>
 
-                                <!-- 5. 前序 / 后序证据总览（同步自讲评试卷 3.0 方案 · 周期汇总版） -->
-                                <div class="kg-diag-panel" data-diag="evidence" role="tabpanel">
-                                    <div class="kg-diag-note">一级类型仅保留「周期内考查 / 暂无证据」；历史证据与未学作为暂无证据的补充原因</div>
-                                    <div class="kg-diag-bd">
-                                        <div class="kg-ev-chips" id="kgEvidenceChips">
-                                            <!-- Injected by JS -->
-                                        </div>
-                                        <div class="kg-ev-list" id="kgEvidenceList">
-                                            <!-- Injected by JS -->
-                                        </div>
-                                    </div>
-                                    <div class="kg-diag-foot">判断红线：<b>无作答证据 = 未知</b>，先诊断再下结论，不得标为未掌握；<b>未学内容仅衔接</b>不布置加练；<b>班级均值 ≠ 人人有问题</b>，补练按学生分组证据处理。证据与分组均为原型模拟。</div>
-                                </div>
-
-                                <!-- 6. 已达标与进步（正向展示：存量认可 + 增量可见，增强成就感） -->
+                                <!-- 5. 已达标与进步（正向展示：存量认可 + 增量可见，增强成就感） -->
                                 <div class="kg-diag-panel" data-diag="ach" role="tabpanel">
                                     <div class="kg-diag-note" id="kgAchNote">达标线 ≥80%（随「设置掌握程度」档位联动）</div>
                                     <div class="kg-diag-bd">
