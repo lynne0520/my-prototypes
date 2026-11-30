@@ -708,14 +708,14 @@
                         
                         
                         <!-- KG Diagnosis Section（迁移自校级学情报告平台 · 班级周期分析报告）
-                             含 4 个子模块：顽固薄弱知识点 / 前序断层归因 TOP / 易混淆知识点 / 题型 × 易错点 -->
+                             含 6 个子模块：顽固薄弱 / 前序断层 / 易混淆 / 题型易错点 / 前后序证据 / 已达标 -->
                         <section class="section-container" id="kgDiagnosisSection">
                             <div class="section-header">
                                 <div class="section-title">
-                                    知识图谱诊断<span class="prd-badge" data-prd="XK-07" title="查看 PRD XK-07：知识图谱诊断">XK-07</span><span class="prd-badge" data-prd="XK-07A" title="查看 PRD XK-07A：诊断关系体系与画布边界">规则</span>
+                                    知识图谱诊断<span class="prd-badge" data-prd="XK-07" title="查看 PRD XK-07：知识图谱诊断">XK-07</span>
                                 </div>
                                 <div class="header-actions">
-                                    <span class="section-hint" style="font-weight: 400;">基于图谱关系聚合 · 顽固薄弱 / 前序断层 / 易混淆 / 题型易错点 / 前后序证据与分组教学建议</span>
+                                    <span class="section-hint" style="font-weight: 400;">基于图谱关系聚合 · 顽固薄弱 / 前序断层 / 易混淆 / 题型易错点 / 前后序证据 / 已达标与分组教学建议</span>
                                 </div>
                             </div>
 
@@ -766,14 +766,14 @@
                                 <div class="kg-diag-panel" data-diag="fault" role="tabpanel">
                                     <div class="kg-diag-note">按目标知识点掌握度升序 · 回溯前置链，判定根因层</div>
                                     <div class="kg-diag-bd" id="kgFaultList"></div>
-                                    <div class="kg-diag-foot">判定规则：目标知识点掌握度 &lt;60%，且其前置中存在 &lt;70% 的节点 → 根因在前序，沿最弱前置回溯（最多 5 层、跨一级模块停止、环路跳过）至达标节点为止；近 5 层无 &lt;70% 前置则改判本点自身问题。<b>直接讲薄弱点会无效，需先补前序。</b></div>
+                                    <div class="kg-diag-foot">判定规则：目标知识点掌握度 &lt;60%，沿掌握度最低的有证据前置回溯；前置 ≥70% 停止，最多 8 层并做环路保护。链上存在 &lt;70% 前置 → 根因在前序；暂无证据前置只记断点，不判薄弱。<b>已定位前序根因时，先补前序再讲当前点。</b></div>
                                 </div>
 
                                 <!-- 3. 易混淆知识点 -->
                                 <div class="kg-diag-panel" data-diag="conf" role="tabpanel">
-                                    <div class="kg-diag-note">成对辨析清单，替代无效刷题</div>
+                                    <div class="kg-diag-note">题库易混关系 + 显式作答命中 · 按学生 × 任务去重 · 本周期 ≥5 人次出卡，展示前 3 对</div>
                                     <div class="kg-diag-bd" id="kgConfList"></div>
-                                    <div class="kg-diag-foot">易混淆错误的特征是：<b>学生不是不会，而是把两个概念用反了</b>。这类错误刷题收益很低，正确做法是成对辨析 + 让学生自己讲出差别。</div>
+                                    <div class="kg-diag-foot">每对仅含同级 A/B 两端点，名称按各自掌握情况着色，不另设关联知识点；同点内部方向混淆记为该点易错点。典型表现只来自可追溯的错误标签、阅卷标注或干扰项映射；证据不足时只展示命中人次、覆盖任务与主要题型。题库无定义、口诀等内容时，仅提供<b>通用辨析步骤</b>，不自动生成学科结论。</div>
                                 </div>
 
                                 <!-- 4. 题型 × 易错点 -->
@@ -785,7 +785,7 @@
 
                                 <!-- 5. 前序 / 后序证据总览（同步自讲评试卷 3.0 方案 · 周期汇总版） -->
                                 <div class="kg-diag-panel" data-diag="evidence" role="tabpanel">
-                                    <div class="kg-diag-note">单次作业无法获取前后序作答数据，本模块基于周期内多任务汇总证据</div>
+                                    <div class="kg-diag-note">一级类型仅保留「周期内考查 / 暂无证据」；历史证据与未学作为暂无证据的补充原因</div>
                                     <div class="kg-diag-bd">
                                         <div class="kg-ev-chips" id="kgEvidenceChips">
                                             <!-- Injected by JS -->
@@ -817,7 +817,7 @@
                                             <span class="kg-ach-more" id="kgAchPassedMore" hidden></span>
                                         </div>
                                     </div>
-                                    <div class="kg-diag-foot">进步判定：首末有效场次得分率提升 ≥8%（得分率 = 100% − 失分率，仅统计周期内考查行）。已达标内容建议转为「减量维持」：每周 1 次滚动复测防回退；<b>新晋达标项建议换情境再测一次</b>确认稳定后，再移出重点清单。</div>
+                                    <div class="kg-diag-foot">进步判定：首末有效场次得分率提升 ≥8 个百分点（得分率 = 100% − 失分率，仅统计周期内考查行）。已达标内容建议转为「减量维持」：每周 1 次滚动复测防回退；<b>新晋达标项建议换情境再测一次</b>确认稳定后，再移出重点清单。</div>
                                 </div>
                             </div>
                         </section>

@@ -5772,6 +5772,46 @@ body {
     border-radius: 6px;
 }
 
+.kg-ev-group-title {
+    padding: 2px 2px 4px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.kg-ev-item.is-static {
+    cursor: default;
+}
+
+.kg-ev-item.is-static:hover {
+    border-color: var(--border-color);
+    box-shadow: none;
+    transform: none;
+}
+
+.kg-ev-period-details {
+    margin-top: 4px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: #f8fafc;
+}
+
+.kg-ev-period-details > summary {
+    padding: 9px 12px;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+}
+
+.kg-ev-period-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 8px 8px;
+}
+
 /* ── F14：关联诊断 / 分目的加练抽屉（右侧滑入，无全屏遮罩） ── */
 .rel-diag-overlay {
     position: fixed;
@@ -9246,6 +9286,17 @@ body.prd-resizing {
 /* 空态处置矩阵 8 列，给一个最小宽度让列不被压到 30px，窄抽屉下横向滚动查看 */
 #prd-sec-XK-13 .prd-table-scroll table {
     min-width: 560px;
+}
+
+/* XK-07 标签规则表：固定布局，窄抽屉横向滚动，避免模板列逐字换行 */
+#prd-sec-XK-07 .prd-table-scroll table {
+    min-width: 560px;
+    table-layout: fixed;
+}
+
+#prd-sec-XK-07 .prd-table-scroll th:first-child,
+#prd-sec-XK-07 .prd-table-scroll td:first-child {
+    width: 96px;
 }
 
 /* XK-12 弹窗与抽屉：固定首列宽度，窄抽屉横向滚动，避免长表格压窄表头 */
