@@ -752,35 +752,26 @@
                             <div class="kg-diag-panels">
                                 <!-- 1. 顽固薄弱知识点 -->
                                 <div class="kg-diag-panel active" data-diag="stub" role="tabpanel">
-                                    <div class="kg-diag-note">判定：同一知识点在 ≥3 次不同任务中失分率 ≥40%</div>
                                     <div class="kg-diag-bd" id="kgStubList"></div>
-                                    <div class="kg-diag-foot">与单次分析的区别：单次看「这次哪里错」，周期看「哪些错一直没解决」。<b>同点巩固 + 变式复测</b>——先复盘各次失分题、归类错因，再用同知识点变式题连续 2 次复测，失分率降到 40% 以下即退出顽固名单；顽固点应安排<b>专项课</b>而非重复讲题。</div>
                                 </div>
 
                                 <!-- 2. 前序断层归因 TOP -->
                                 <div class="kg-diag-panel" data-diag="fault" role="tabpanel">
-                                    <div class="kg-diag-note" id="kgFaultNote">按目标知识点掌握度升序 · 回溯前置链，判定根因层</div>
                                     <div class="kg-diag-bd" id="kgFaultList"></div>
-                                    <div class="kg-diag-foot">判定规则：目标知识点掌握度 &lt;60%，沿掌握度最低的有证据前置回溯；前置 ≥70% 停止，最多 8 层并做环路保护。链上存在 &lt;70% 前置 → 根因在前序；暂无证据前置只记断点，不判薄弱。<b>已定位前序根因时，先补前序再讲当前点。</b></div>
                                 </div>
 
                                 <!-- 3. 易混淆知识点 -->
                                 <div class="kg-diag-panel" data-diag="conf" role="tabpanel">
-                                    <div class="kg-diag-note">题库易混关系 + 双端本周期独立得分率 · 至少一侧 &lt;60% 出卡 · 双弱优先，展示前 3 对</div>
                                     <div class="kg-diag-bd" id="kgConfList"></div>
-                                    <div class="kg-diag-foot">每对仅含同级 A/B 两端点，分别展示本周期独立得分率，不另设第三关联知识点；同点内部方向混淆记为该点易错点。没有客观题选项、主观题标注或人次命中数据；得分率只用于确定<b>辨析优先级</b>，不代表学生已发生概念混淆。任一端暂无周期数据时不进入正式清单。题库无定义、口诀等内容时，仅提供<b>通用辨析步骤</b>，不自动生成学科结论。</div>
                                 </div>
 
                                 <!-- 4. 易错点 -->
                                 <div class="kg-diag-panel" data-diag="pit" role="tabpanel">
-                                    <div class="kg-diag-note">题库易错关系 + 双端本周期独立得分率 · 双端均 &lt;60% 出卡 · 易错点得分率升序，展示前 7 项</div>
                                     <div class="kg-diag-bd" id="kgPitList"></div>
-                                    <div class="kg-diag-foot">易错点是题库维护的一种<b>关联关系</b>，说明某个知识点、题点或微题点容易在哪一步出错，不是阅卷标注或客观题现象。卡片分别展示<b>知识点</b>与<b>易错点自身</b>的本周期独立得分率，双端均低于未掌握线才进入清单；不使用命中人次或命中率，任一端暂无周期数据时不进入正式清单。题型仅作辅助情境，不参与出卡、计数或排序。</div>
                                 </div>
 
                                 <!-- 5. 已达标与进步（正向展示：存量认可 + 增量可见，增强成就感） -->
                                 <div class="kg-diag-panel" data-diag="ach" role="tabpanel">
-                                    <div class="kg-diag-note" id="kgAchNote">达标线 ≥80%（随「设置掌握程度」档位联动）</div>
                                     <div class="kg-diag-bd">
                                         <div class="kg-ach-summary" id="kgAchSummary"></div>
                                         <div class="kg-ach-group">
@@ -798,7 +789,6 @@
                                             <span class="kg-ach-more" id="kgAchPassedMore" hidden></span>
                                         </div>
                                     </div>
-                                    <div class="kg-diag-foot">进步判定：首末有效场次得分率提升 ≥8 个百分点（得分率 = 100% − 失分率，仅统计周期内考查行）。已达标内容建议转为「减量维持」：每周 1 次滚动复测防回退；<b>新晋达标项建议换情境再测一次</b>确认稳定后，再移出重点清单。</div>
                                 </div>
                             </div>
                         </section>

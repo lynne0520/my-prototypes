@@ -897,7 +897,7 @@ const kpRelations = {
     '对应关系与解析式': { prerequisite: ['函数的概念'], examAbility: ['数学运算'], questionType: ['填空题'], methods: ['待定系数法'] },
     '分段函数': { prerequisite: ['函数的概念', '对应关系与解析式'], examAbility: ['数学运算', '逻辑推理'], questionType: ['选择题', '填空题'], methods: ['分类讨论'], errorPoints: ['分类讨论遗漏'] },
     '函数性质': { prerequisite: ['函数的概念'], requireAbility: ['逻辑推理', '直观想象'] },
-    '单调性': { prerequisite: ['函数的概念'], examAbility: ['逻辑推理'], requireAbility: ['直观想象'], questionType: ['选择题', '解答题'], methods: ['数形结合'], errorPoints: ['忽略定义域限制'] },
+    '单调性': { prerequisite: ['函数的概念'], examAbility: ['逻辑推理'], requireAbility: ['直观想象'], questionType: ['选择题', '解答题'], methods: ['数形结合'], errorPoints: ['忽略定义域限制', '分类讨论遗漏'] },
     '奇偶性': { prerequisite: ['函数的概念'], examAbility: ['逻辑推理', '直观想象'], questionType: ['选择题', '填空题'], methods: ['数形结合'] },
     '最值': { prerequisite: ['单调性'], examAbility: ['数学运算'], questionType: ['填空题', '解答题'], methods: ['数形结合', '分类讨论'], errorPoints: ['忽略定义域限制'] },
 
@@ -1037,9 +1037,11 @@ const confusionData = [
 ];
 
 // 题库易错关系演示：易错点使用自身 ID 与本周期独立得分率，不含命中人次或命中率。
+// 同一知识点可关联多个易错点：每条「知识点 × 易错点」关系独立记录，页面过滤后按知识点合并为一卡。
 // qts 只描述关系的主要题型情境，不参与出卡、归一、计数或排序。
 const pitfallRelationData = [
     { pitId: 'pit-case-discussion', kp: '恒成立与零点', pit: '分类讨论遗漏', pitRate: 46, qts: ['解答题', '填空题'] },
+    { pitId: 'pit-case-discussion', kp: '单调性', pit: '分类讨论遗漏', pitRate: 46, qts: ['解答题'] },
     { pitId: 'pit-operator-sign', kp: '诱导公式', pit: '运算符号错误', pitRate: 52, qts: ['填空题'] },
     { pitId: 'pit-domain', kp: '单调性', pit: '忽略定义域限制', pitRate: 38, qts: ['选择题'] },
     { pitId: 'pit-focus-position', kp: '椭圆', pit: '焦点位置漏讨论', pitRate: 44, qts: ['解答题'] },
@@ -3624,10 +3626,6 @@ function renderKgFaultList() {
     const cntEl = document.getElementById('kgFaultCount');
     if (!box) return;
     const faults = kgCollectFaults();
-    const gapCount = faults.filter(x => !x.tr.noRel && !x.tr.rootCause && x.tr.breaks.length).length;
-    const noteEl = document.getElementById('kgFaultNote');
-    if (noteEl) noteEl.innerText = '按目标知识点掌握度升序 · 回溯前置链，判定根因层' +
-        (gapCount ? ` · ${gapCount} 个断层因前置暂无证据暂不能归因，请查看对应卡片安排前置诊断` : '');
     const rootCnt = faults.filter(x => x.tr.rootCause).length;
     if (cntEl) cntEl.innerText = `${rootCnt}/${faults.length}`;
     if (!faults.length) {
@@ -3722,7 +3720,8 @@ function renderKgConfList() {
     }).join('');
 }
 
-// 易错点按「知识点 × 易错点」归一；双端均有周期得分率且均低于未掌握线才进入正式清单。
+// 易错点先按「知识点 × 易错点」归一并做双未掌握过滤（关系级口径不变）；
+// 再按知识点合并为卡片单元：当前知识点关联的多个符合条件易错点同卡列出，各带自身周期得分率，不做均分。
 function kgBuildPitfalls() {
     if (!Array.isArray(pitfallRelationData)) return [];
     const relationMap = new Map();
@@ -3736,11 +3735,21 @@ function kgBuildPitfalls() {
         });
     });
     const thr = unmasteredThreshold();
-    return Array.from(relationMap.values()).map(p => ({
+    const qualified = Array.from(relationMap.values()).map(p => ({
         ...p,
         kpRate: kgPeriodRateOfName(p.kp)
-    })).filter(p => p.kpRate !== null && p.kpRate < thr && p.pitRate < thr)
-        .sort((a, b) => a.pitRate - b.pitRate || a.kpRate - b.kpRate || a.pitId.localeCompare(b.pitId));
+    })).filter(p => p.kpRate !== null && p.kpRate < thr && p.pitRate < thr);
+    const kpMap = new Map();
+    qualified.forEach(r => {
+        if (!kpMap.has(r.kp)) kpMap.set(r.kp, { kp: r.kp, kpRate: r.kpRate, pits: [], qts: [] });
+        const g = kpMap.get(r.kp);
+        g.pits.push({ pitId: r.pitId, name: r.pit, rate: r.pitRate });
+        r.qts.forEach(qt => { if (!g.qts.includes(qt)) g.qts.push(qt); });
+    });
+    return Array.from(kpMap.values()).map(g => ({
+        ...g,
+        pits: g.pits.sort((a, b) => a.rate - b.rate || a.pitId.localeCompare(b.pitId))
+    })).sort((a, b) => a.kpRate - b.kpRate || a.pits[0].rate - b.pits[0].rate || a.kp.localeCompare(b.kp));
 }
 
 // 子模块 4：易错点（双端独立得分率，题型仅作辅助情境）
@@ -3759,14 +3768,24 @@ function renderKgPitList() {
         box.innerHTML = `<div class="kg-diag-empty">${pitfallRelationData.length ? '本周期暂无符合双端得分率条件的易错点' : '题库易错点关联关系未接入，暂无法生成易错点诊断'}</div>`;
         return;
     }
-    const pitKps = {};
-    all.forEach(p => (pitKps[p.pit] = pitKps[p.pit] || new Set()).add(p.kp));
+    // 跨点口径不变：同一易错点在 ≥3 个知识点的双未掌握关系中出现才提示（按全量符合条件关系统计，不受前 7 项截断影响）
+    const pitKpCnt = {};
+    all.forEach(g => g.pits.forEach(t => { pitKpCnt[t.name] = (pitKpCnt[t.name] || 0) + 1; }));
     box.innerHTML = all.slice(0, 7).map(p => {
-        const cross = pitKps[p.pit].size >= 3;
+        const cross = p.pits.some(t => pitKpCnt[t.name] >= 3);
+        const multi = p.pits.length > 1;
         const primaryQt = p.qts[0];
         const meta = [];
         if (primaryQt) meta.push(`主要出现：${escapeHTML(primaryQt)}${p.qts.length > 1 ? `（共 ${p.qts.length} 类题型）` : ''}`);
         if (cross) meta.push('<b>跨点习惯性错误</b> · 建议开展审题或书写规范训练');
+        // 单易错点沿用原块状展示；多易错点逐行列出「名称 + 自身得分率」，不做均分
+        const pitHtml = multi
+            ? `<div class="kg-pit-target-list">${p.pits.map(t => `<div class="kg-pit-target-item">
+                    <span class="kg-pit-name" title="易错点：${escapeHTML(t.name)}">${escapeHTML(t.name)}</span>
+                    <span class="kg-pit-end-rate">得分率 <strong>${t.rate}%</strong></span>
+                </div>`).join('')}</div>`
+            : `<span class="kg-pit-name" title="易错点：${escapeHTML(p.pits[0].name)}">${escapeHTML(p.pits[0].name)}</span>
+                    <span class="kg-pit-end-rate">易错点得分率 <strong>${p.pits[0].rate}%</strong></span>`;
         return `<div class="kg-pit-row">
             <div class="kg-pit-relation">
                 <div class="kg-pit-end kg-pit-source">
@@ -3779,9 +3798,8 @@ function renderKgPitList() {
                     <span class="kg-pit-link-label">常见易错</span>
                 </div>
                 <div class="kg-pit-end kg-pit-target">
-                    <span class="kg-pit-role">易错点</span>
-                    <span class="kg-pit-name" title="易错点：${escapeHTML(p.pit)}">${escapeHTML(p.pit)}</span>
-                    <span class="kg-pit-end-rate">易错点得分率 <strong>${p.pitRate}%</strong></span>
+                    <span class="kg-pit-role">易错点${multi ? `<em>× ${p.pits.length}</em>` : ''}</span>
+                    ${pitHtml}
                 </div>
             </div>
             ${meta.length ? `<div class="kg-pit-meta">${meta.join(' · ')}</div>` : ''}
@@ -3816,7 +3834,7 @@ function kgAchSummary() {
 function renderKgAch() {
     const sumEl = document.getElementById('kgAchSummary');
     if (!sumEl) return;
-    const { line, evid, judgeable, good, pending } = kgAchSummary();
+    const { line, judgeable, good } = kgAchSummary();
     const skilledLine = Math.max(90, line);       // 熟练线（默认 90）
     const skilled = good.filter(n => masteryOf(n) >= skilledLine);
     const passed = good.filter(n => masteryOf(n) < skilledLine);
@@ -3825,8 +3843,6 @@ function renderKgAch() {
     const cntEl = document.getElementById('kgAchCount');
     if (cntEl) cntEl.innerText = good.length;
 
-    const noteEl = document.getElementById('kgAchNote');
-    if (noteEl) noteEl.innerText = `达标线 ≥${line}%（随「设置掌握程度」档位联动）· 统计范围 = 本周期题目挂接的${dimensionLabel()} ${evid.length} 个，其中有效场次 ≥${KG_ACH_MIN_SCENE} 场可判达标 ${judgeable.length} 个${pending ? `（另 ${pending} 个仅 1~2 场，标「待确认」不计入）` : ''}；与顶部达标率卡同一批单元但另加此门槛，两数不可互推，不受左侧目录筛选影响`;
     sumEl.innerHTML = [
         `<b>${good.length}</b> 个已达标`,
         `占可判达标 ${judgeable.length} 个的 <b>${judgeable.length ? Math.round(good.length / judgeable.length * 100) : 0}%</b>`,
@@ -7101,7 +7117,7 @@ init();
                 '- **标签摘要**：固定拼接为「N 顽固 · N 断层 · N 混淆 · N 易错 · N 已达标」；计数为 0 的标签灰显但可点击。',
                 '- **配色**：知识点名称按掌握度档位取色，无证据恒灰；动作与状态徽章按语义色，不按模块或关系类型取色。',
                 '',
-                '> 实现边界：五类标签已按本章同步页面。证据四态继续用于图谱、断层回溯和关联诊断，但不作为独立诊断标签。易混淆使用当前演示知识树中实际存在的同级节点及双方本周期独立得分率，在页面执行双端点 ID 无序归一、双端周期数据过滤、至少一侧低于未掌握线出卡、分级排序和固定依据文案；易错点使用 `pitfallRelationData` 演示关系及易错点 ID、独立得分率，页面执行双未掌握过滤、易错点得分率排序和双端展示。演示关系与得分率均非真实题库或阅卷接入。',
+                '> 实现边界：五类标签已按本章同步页面。证据四态继续用于图谱、断层回溯和关联诊断，但不作为独立诊断标签。易混淆使用当前演示知识树中实际存在的同级节点及双方本周期独立得分率，在页面执行双端点 ID 无序归一、双端周期数据过滤、至少一侧低于未掌握线出卡、分级排序和固定依据文案；易错点使用 `pitfallRelationData` 演示关系及易错点 ID、独立得分率，页面执行双未掌握过滤、同一知识点合并多易错点、易错点得分率排序和双端展示。演示关系与得分率均非真实题库或阅卷接入。',
                 '',
                 '### 2. 五类标签总览',
                 '',
@@ -7200,7 +7216,7 @@ init();
                 '',
                 '### 6. 易错',
                 '',
-                '**判断口径**：易错点是题库维护的关联关系，不是阅卷标注或客观题现象。统计单元为「知识点 × 易错点」；同一关系的跨题型来源先归一，只生成一张卡、只计一次。诊断只使用双端本周期独立得分率，不使用命中人次、参与人次或命中率。当前原型读取 `pitfallRelationData` 演示关系。',
+                '**判断口径**：易错点是题库维护的关联关系，不是阅卷标注或客观题现象。关系归一与双未掌握过滤以「知识点 × 易错点」为单元，同一关系的跨题型来源先归一；卡片展示以知识点为单元，同一知识点的多条符合条件关系合并为一张卡，右侧列出全部符合条件的关联易错点。诊断只使用双端本周期独立得分率，不使用命中人次、参与人次或命中率。当前原型读取 `pitfallRelationData` 演示关系。',
                 '',
                 '**出卡条件（双未掌握）**：同时满足以下条件才生成正式易错点诊断：①当前知识点有本周期独立得分率且低于未掌握线（默认 60%）；②题库已维护易错关联关系；③易错点有自身本周期独立得分率且低于同一未掌握线。关系是否成立由题库维护，得分率只决定是否进入诊断清单，不反向创建或修改关系。',
                 '',
@@ -7218,24 +7234,24 @@ init();
                 '',
                 '**实现边界**：当前原型已提供演示 `pitId + pitRate` 并启用双未掌握过滤；真实接入后按同一字段契约替换演示值，不再增加命中统计作为补充条件。',
                 '',
-                '**题型边界**：题型不参与出卡条件、关系归一、计数和排序，只作为题库关系的辅助情境。`qts` 首项为主要出现题型，卡片显示「主要出现：{题型}」，存在多类题型时追加类型数；未提供题型时隐藏该说明。',
+                '**题型边界**：题型不参与出卡条件、关系归一、计数和排序，只作为题库关系的辅助情境。同一知识点合并关系后 `qts` 的首项为主要出现题型，卡片显示「主要出现：{题型}」，存在多类题型时追加类型数；未提供题型时隐藏该说明。',
                 '',
-                '**排序与计数**：正式清单按易错点得分率升序，再按知识点得分率升序，最后按 `pitId` 稳定排序；列表取前 7 项，Tab 徽标为全部符合条件的关系数。',
+                '**排序与计数**：正式清单按知识点得分率升序，再按最低关联易错点得分率升序，最后按知识点名称稳定排序；卡内易错点按自身得分率升序排列，同分按 `pitId`。列表取前 7 项，Tab 徽标为合并后符合条件的知识点数。',
                 '',
                 '**卡片文案与样式**',
                 '',
                 '| 位置 | 生成规则 |',
                 '| --- | --- |',
-                '| 关系结构 | 左侧「知识点：{kp}」→ 中间「常见易错」→ 右侧「易错点：{pit}」；两端使用独立底色与角色标签，不得仅以「关联：{kp}」表达 |',
+                '| 关系结构 | 左侧「知识点：{kp}」→ 中间「常见易错」→ 右侧「易错点：{pit}」；多个符合条件关联易错点时右侧角色标签显示「易错点 × N」并逐行列出；两端使用独立底色与角色标签，不得仅以「关联：{kp}」表达 |',
                 '| 关系语义 | 中间方向只区分关系两端，不表示前序、因果或掌握度传导；知识点与易错点名称均完整可读 |',
                 '| 知识点指标 | 左侧名称下显示 `知识点得分率 {kpRate}%`，只取当前知识点本周期独立得分率 |',
-                '| 易错点指标 | 右侧名称下显示 `易错点得分率 {pitRate}%`，只取该易错点自身本周期独立得分率 |',
+                '| 易错点指标 | 单易错点在名称下显示 `易错点得分率 {pitRate}%`；多易错点每行行尾显示 `得分率 {pitRate}%`，均只取该易错点自身本周期独立得分率，不做均分 |',
                 '| 指标边界 | 不显示人次、命中率或命中率轨道；双端得分率不得互相推算，也不合并成单一分数 |',
                 '| 名称悬停 | 知识点固定 `知识点：{kp}`，易错点固定 `易错点：{pit}` |',
-                '| 题型情境 | 取 `qts` 首项作为主要出现题型，放在底部辅助信息；不参与关系计数与排序 |',
+                '| 题型情境 | 取合并后 `qts` 首项作为主要出现题型，放在底部辅助信息；不参与关系计数与排序 |',
                 '| 跨点提示 | 同一易错点在 ≥3 个知识点的双未掌握关系中出现时，才在底部追加「跨点习惯性错误」及审题或书写规范建议 |',
                 '',
-                '本标签不直接生成独立教学建议卡；底部固定说明为「易错点是题库维护的一种关联关系，不是阅卷标注或客观题现象；卡片分别展示知识点与易错点自身的本周期独立得分率，双端均低于未掌握线才进入清单；任一端暂无周期数据时不进入正式清单」。',
+                '本标签不直接生成独立教学建议卡；面板不显示顶部判定注释与底部固定说明，口径统一以本 PRD 为准，页面只保留清单与卡片本身。',
                 '',
                 '**空态**：有关系但双端得分率未满足条件时显示「本周期暂无符合双端得分率条件的易错点」；关系未接入时显示「题库易错点关联关系未接入，暂无法生成易错点诊断」。',
                 '',
@@ -7752,6 +7768,18 @@ init();
             id: 'CHG-01', group: 'CHG', title: '更新记录',
             body: [
                 '**用途**：登记 PRD 口径的每次修订（时间、涉及章节、改了什么），供评审与二次开发核对；只记变更，不重复正文。历史条目中的旧子章节编号只用于追溯当时改动，不代表现行目录仍保留这些章节；当前口径以 XK-07 为准。',
+                '',
+                '**2026-11-30 · XK-07 取消诊断面板注释说明**',
+                '',
+                '- 顽固薄弱、前序断层、易混淆、易错点、已达标五个标签的顶部判定注释与底部说明全部移除，页面只保留清单与卡片；卡片自带的判断依据（如易混淆「判断依据」、易错点跨点提示）不受影响。',
+                '- 随元素下线的动态说明：断层「暂不能归因」断点汇总、已达标「达标线与统计范围」说明；判定规则本身不变，仅不再在页面重复展示。',
+                '- XK-07 §6 删除底部固定说明引用，口径说明统一收敛到 PRD。',
+                '',
+                '**2026-11-30 · XK-07 知识点多关联易错点合并展示**',
+                '',
+                '- 同一知识点可关联多个易错点：关系归一与双未掌握过滤口径不变，符合条件关系按知识点合并为一卡，右侧逐行列出各关联易错点及其自身本周期独立得分率，不做均分。',
+                '- 排序改为知识点得分率升序、最低关联易错点得分率升序、知识点名称；Tab 徽标改计合并后的知识点数；题型情境取合并后 `qts` 首项。',
+                '- 演示关系为「单调性」补充第二个易错点「分类讨论遗漏」；跨点提示仍只统计 ≥3 个知识点的双未掌握关系。',
                 '',
                 '**2026-11-30 · XK-07、XK-12.3、CALC-01 易错点独立得分率口径**',
                 '',
