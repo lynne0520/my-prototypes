@@ -383,6 +383,7 @@
   <!-- ============ 讲评课件 ============ -->
   <section class="card">
     <div class="card-head">
+      <span class="prd-badge prd-badge-r" data-prd="JP-04" title="查看 PRD JP-04：【导出智批报告】入口">JP-04</span>
       <div class="card-title">
         <b>讲评课件</b>
         <span class="muted">小提示：点击题目区域可以查看答案和解析</span>
@@ -418,6 +419,7 @@
     <div class="dlg-body">
       <!-- 1 题目 -->
       <div class="field">
+        <span class="prd-badge" data-prd="WD-01" title="查看 PRD WD-01：导出题目">WD-01</span>
         <div class="field-label">导出题目 <span class="field-tip">多题将按学生合并，同一学生多篇报告装进同一份 Word</span></div>
         <div class="q-chips" id="qChips"></div>
       </div>
@@ -436,6 +438,7 @@
 
       <!-- 3 文件组织 -->
       <div class="field">
+        <span class="prd-badge" data-prd="WD-03" title="查看 PRD WD-03：文件组织与合订选项">WD-03</span>
         <div class="field-label">文件组织方式</div>
         <div class="org-cards" id="orgCards">
           <label class="org-card on" data-org="per-student">
@@ -468,6 +471,7 @@
 
       <!-- 4 内容模块 -->
       <div class="field">
+        <span class="prd-badge" data-prd="WD-04" title="查看 PRD WD-04：内容模块">WD-04</span>
         <div class="field-label">内容模块 <span class="field-tip">取消勾选即从 Word 中略去对应章节</span></div>
         <div class="mod-grid" id="modGrid"></div>
       </div>
@@ -528,6 +532,7 @@
     <!-- 顶栏 -->
     <div class="rv-bar">
       <div class="rv-bar-l">
+        <span class="prd-badge prd-badge-r" data-prd="RP-01" title="查看 PRD RP-01：报告预览与作文题号切换">RP-01</span>
         <span class="rv-doc-ico">📄</span>
         <span class="rv-bar-title">英语作文智批报告</span>
         <span class="rv-bar-select">英语作文 <i>▾</i></span>
@@ -607,6 +612,7 @@
       </div>
       <!-- ★ 新增：导出作文题号（仅多题作业显示，默认全选） -->
       <div class="exp-item" id="expQItem" hidden>
+        <span class="prd-badge" data-prd="RP-03" title="查看 PRD RP-03：作文题号（当前隐藏）">RP-03</span>
         <div class="exp-label">作文题号</div>
         <div class="exp-ctrl exp-qctrl">
           <div class="exp-qhead">
@@ -616,7 +622,8 @@
           <div class="exp-qlist" id="expQList"></div>
         </div>
       </div>
-      <div class="exp-item">
+      <div class="exp-item" id="expFormatItem">
+        <span class="prd-badge" data-prd="RP-04" title="查看 PRD RP-04：导出格式与作答原图">RP-04</span>
         <div class="exp-label">导出格式</div>
         <div class="exp-ctrl">
           <label class="exp-radio"><input type="radio" name="expFormat" value="word" /><span class="dot"></span><span class="txt">Word 文档（.docx）</span></label>
@@ -624,11 +631,11 @@
         </div>
       </div>
       <!-- ★ 新增：导出内容（对齐线上 ant-modal） -->
-      <div class="exp-item exp-item-content">
+      <div class="exp-item exp-item-content" id="expContentItem">
+        <span class="prd-badge" data-prd="RP-05" title="查看 PRD RP-05：导出内容与模块锁定">RP-05</span>
         <div class="exp-label">导出内容</div>
         <div class="exp-ctrl exp-content">
-          <!-- 图与得分：常显，不参与收起 -->
-          <div class="exp-group-title">图与得分</div>
+          <!-- 图与得分：常显（已取消「图与得分」分组标题，节省纵向空间） -->
           <div class="exp-cb-row">
             <label class="exp-cb"><input type="checkbox" name="expImg" checked /><span class="box"></span><span class="txt">作答原图</span></label>
             <div class="exp-sub">
@@ -644,7 +651,7 @@
               <label class="exp-radio"><input type="radio" name="expScoreMode" value="hide" checked /><span class="dot"></span><span class="txt">不显示班级均分+最高分</span></label>
             </div>
           </div>
-          <!-- 内容模块：副标题 + 计数 + 全选复选框 + 展开按钮同行；仅选项网格参与收起 -->
+          <!-- 内容模块：副标题 + 计数 + 全选复选框同行；选项网格常显（已取消展开 / 收起） -->
           <div class="exp-group-head">
             <div class="exp-group-label">
               <span class="exp-group-title">内容模块</span>
@@ -653,13 +660,13 @@
                 <input type="checkbox" id="expModAll" checked /><span class="box"></span><span class="txt">全选</span>
               </label>
             </div>
-            <button class="exp-more-btn" id="expMoreBtn" aria-expanded="false"><span id="expMoreTxt">展开</span> <i>▸</i></button>
           </div>
           <!-- PDF + 显示旁批：作文修订 / 纠错详情 互斥置灰时的说明（收起态也可见） -->
           <div class="exp-mod-note" id="expModNote" role="status" hidden>
             <i class="ico">i</i>
             <span>已选择“显示旁批”，修订及纠错信息将以旁批形式展示</span>
           </div>
+          <!-- 选项网格：常显，不再参与收起 -->
           <div class="exp-content-panel" id="expContentPanel">
             <div class="exp-cb-grid">
               <label class="exp-cb"><input type="checkbox" name="expMod" value="dims" checked /><span class="box"></span><span class="txt">评分维度</span></label>
@@ -708,6 +715,31 @@
   </div>
 </div>
 
+<!-- ============ PRD 查看器（浮动入口 + 右侧抽屉，无遮罩；徽章点击定位） ============ -->
+<button type="button" class="prd-fab" id="prdFab" title="查看产品需求文档（PRD）· 可拖动，松手自动吸边"><span class="prd-fab-ico">📖</span><span>PRD</span></button>
+<aside class="prd-drawer" id="prdDrawer" aria-label="PRD 查看器">
+  <div class="prd-resize" id="prdResize" title="拖动调节抽屉宽度"></div>
+  <div class="prd-drawer-head">
+    <div class="prd-drawer-title"><span class="prd-title-ico">📖</span> 产品需求文档（PRD）<span class="prd-drawer-sub">智批报告 Word 导出 · v1.0</span></div>
+    <span class="prd-head-btn" id="prdExport" title="导出 PRD 为 Markdown 文档（含全部本地修改）">⬇</span>
+    <span class="prd-head-btn" id="prdImport" title="导入 PRD Markdown 文档（按「## 编号」覆盖本地修改）">⬆</span>
+    <span class="prd-drawer-close" id="prdClose" title="关闭">✕</span>
+  </div>
+  <div class="prd-search-wrap">
+    <div class="prd-search">
+      <span class="prd-search-ico">🔍</span>
+      <input type="search" id="prdSearch" class="prd-search-input" aria-label="搜索 PRD 标题或正文关键词"
+        placeholder="搜索标题或正文关键词（空格分词；↑↓ 切换，回车定位，Esc 收起）" autocomplete="off" spellcheck="false">
+      <span class="prd-search-clear" id="prdSearchClear" title="清空搜索">✕</span>
+    </div>
+    <div class="prd-search-res" id="prdSearchRes" hidden></div>
+  </div>
+  <div class="prd-drawer-body">
+    <nav class="prd-toc" id="prdToc"></nav>
+    <div class="prd-content" id="prdContent"></div>
+  </div>
+</aside>
+
 <div class="toast" id="toast"></div>
 
 <script src="data.js"></script>
@@ -734,13 +766,30 @@
         const color = String(note?.color || '').toLowerCase();
         return PIN_COLORS.some(([hex]) => hex === color) || LEGACY_PIN_COLORS.includes(color) ? color : DEFAULT_PIN;
     }
-    function applyPin(element, note) {
-        const color = pinColor(note), custom = color !== DEFAULT_PIN;
-        element.style.setProperty('--pin-fill', color);
-        element.style.setProperty('--pin-ink', custom ? INK : ON_BLUE);
-        element.style.setProperty('--pin-stroke', custom ? STROKE : ON_BLUE);
+    function pinStyle(value) {
+        const style = value && typeof value === 'object' ? value : {};
+        return { size: Number.isInteger(style.size) && style.size >= 24 && style.size <= 56 ? style.size : 36,
+            ...(/^#[0-9a-f]{6}$/i.test(style.color || '') ? { color: style.color.toLowerCase() } : {}) };
     }
-    window.ProtoAppearance = { TEXT_COLORS, PIN_COLORS, DEFAULT_PIN, pinColor, applyPin };
+    function applyPin(element, note, value) {
+        const global = pinStyle(value), color = global.color || pinColor(note), custom = color !== DEFAULT_PIN;
+        let ink = custom ? INK : ON_BLUE, stroke = custom ? STROKE : ON_BLUE;
+        if (global.color) {
+            const rgb = [1,3,5].map(i => parseInt(color.slice(i,i+2),16)/255).map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4);
+            const lum = rgb[0]*.2126 + rgb[1]*.7152 + rgb[2]*.0722;
+            ink = lum > .179 ? '#000000' : '#ffffff'; stroke = ink;
+        }
+        element.style.setProperty('--pin-fill', color);
+        element.style.setProperty('--pin-ink', ink);
+        element.style.setProperty('--pin-stroke', stroke);
+    }
+    function applyPinSize(element, value) {
+        const {size} = pinStyle(value);
+        element.style.setProperty('--pin-size', size + 'px');
+        element.style.setProperty('--pin-font', Math.round(size*13/36) + 'px');
+        element.style.setProperty('--pin-padding', Math.round(size*8/36) + 'px');
+    }
+    window.ProtoAppearance = { TEXT_COLORS, PIN_COLORS, DEFAULT_PIN, pinColor, pinStyle, applyPin, applyPinSize };
 })();
 
 </script>
@@ -1693,6 +1742,7 @@
                 window.ProtoHotspots?.hide();
                 document.documentElement.dataset.protoHost = 'review';
                 window.__REVIEW__.notes = Array.isArray(m.notes) ? m.notes : [];
+                window.__REVIEW__.pinStyle = m.pinStyle;
                 window.__REVIEW__.selectedNoteId = m.selectedNoteId || null;
                 window.__reviewSelectNote?.(window.__REVIEW__.selectedNoteId);
                 asideOpen = m.asideOpen !== false;
@@ -1749,7 +1799,7 @@
     const style = document.createElement('style');
     style.setAttribute('data-prototype-owned', '');
     style.textContent = `
-.__review_pin{position:absolute;display:grid;place-items:center;min-width:36px;height:36px;padding:0 8px;border:3px solid #fff;border-radius:50% 50% 50% 2px;background:#2563eb;color:#fff;font:600 13px/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 8px 24px rgba(16,24,40,.24);transform:translateY(-100%);cursor:pointer;pointer-events:auto;}
+.__review_pin{position:absolute;box-sizing:border-box;display:grid;place-items:center;min-width:var(--pin-size,36px);height:var(--pin-size,36px);padding:0 var(--pin-padding,8px);border:3px solid #fff;border-radius:50% 50% 50% 2px;background:#2563eb;color:#fff;font:600 var(--pin-font,13px)/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 8px 24px rgba(16,24,40,.24);transform:translateY(-100%);cursor:pointer;pointer-events:auto;}
 .__review_pin:hover{background:#1d4ed8;}
 .__review_pin:not(.__stale){background:var(--pin-fill);color:var(--pin-ink);border-color:var(--pin-stroke);}
 .__review_pin:not(.__stale):hover{background:var(--pin-fill);filter:brightness(.96);}
@@ -1773,6 +1823,8 @@
 .__review_pop p{margin:0 0 10px;overflow-wrap:anywhere;}
 .__review_pop img{display:block;max-width:100%;height:auto;margin:8px 0;border-radius:6px;}
 .__review_pop h1{font-size:18px;}.__review_pop h2{font-size:16px;}.__review_pop h3,.__review_pop h4{font-size:14px;}
+.__review_pop ol{list-style-type:decimal;}.__review_pop ol ol{list-style-type:lower-alpha;}.__review_pop ol ol ol{list-style-type:lower-roman;}
+.__review_pop_title{display:block;font-weight:700;margin:0 0 8px;overflow-wrap:anywhere;}
 .__review_pop ul,.__review_pop ol{padding-left:20px;margin:6px 0 10px;}.__review_pop li.task{list-style:none;margin-left:-18px;}
 .__review_pop code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;}
 .__review_pop pre{background:rgba(127,127,127,.14);padding:10px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;}.__review_pop pre code{background:none;padding:0;}
@@ -1955,6 +2007,7 @@
         popNoteId = note.id;
         pin.setAttribute('aria-expanded', 'true');
         popBody.innerHTML = R.renderBody ? R.renderBody(note) : (note.body || '');
+        if (note.title) { const title = document.createElement('strong'); title.className = '__review_pop_title'; title.textContent = note.title; popBody.prepend(title); }
         popBody.scrollTop = 0;
         pop.style.display = 'block';
         pop.style.visibility = 'hidden';
@@ -2023,11 +2076,12 @@
                 pinsById.set(n.id, pin);
                 layer.appendChild(pin);
             }
-            window.ProtoAppearance?.applyPin(pin, n);
+            window.ProtoAppearance?.applyPin(pin, n, R.pinStyle);
+            window.ProtoAppearance?.applyPinSize?.(pin, R.pinStyle);
             pin.classList.toggle('__review_selected', n.id === selectedNoteId);
             pin.setAttribute('aria-current', String(n.id === selectedNoteId));
             if (pin.textContent !== String(n.displayNumber)) pin.textContent = n.displayNumber;
-            pin.setAttribute('aria-label', `标注 ${n.displayNumber}`);
+            pin.setAttribute('aria-label', `标注 ${n.displayNumber}${n.title ? '：' + n.title : ''}`);
             pin.setAttribute('aria-haspopup', 'dialog');
             pin.setAttribute('aria-controls', '__review_popover');
             pin.setAttribute('aria-expanded', String(popNoteId === n.id && pop?.style.display === 'block'));
