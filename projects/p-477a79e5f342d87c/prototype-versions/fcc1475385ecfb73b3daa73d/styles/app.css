@@ -1373,6 +1373,32 @@ button {
   gap: var(--pr-space-4);
 }
 
+/* 学生热力表两个「只看」开关：并排，人数作次要信息跟在名称后，窄屏换行不挤压按钮 */
+.focus-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--pr-space-4);
+}
+
+.checkbox__num {
+  margin-left: 2px;
+  font-style: normal;
+  font-size: var(--pr-fs-sm);
+  color: var(--color-text-muted);
+}
+
+/* 关注名单为空时「只看关注学生」不可勾选，避免点了只能得到空表 */
+.checkbox.is-disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.checkbox input:disabled + .checkbox__box {
+  background: var(--pr-gray-100);
+  border-color: var(--color-border-default);
+}
+
 .focus-section__foot {
   margin: var(--pr-space-3) 0 0;
   font-size: var(--pr-fs-sm);
