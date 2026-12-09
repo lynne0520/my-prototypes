@@ -321,7 +321,7 @@ const mockAbilityRawData = {
     ]
 };
 
-// 筛选列表（作业 / 考试）
+// 筛选列表（作业 / 考试）——内容随学科切换，见下方 SUBJECT_SOURCE_POOLS
 const ModalData = {
     assignments: [
         { id: 'a1', name: '2025年09月09日数学作业', date: '2025-09-09', checked: true },
@@ -352,6 +352,32 @@ const ModalData = {
         { id: 'e12', name: '九月名校联考(3)', date: '2025-09-24', checked: true }
     ]
 };
+
+// 学情来源按学科分池：切学科时只把 ModalData 的两栏重新挂到该学科的池上，
+// 勾选 / 配额 / 列表渲染 / 已选份数回显一行不用改。三学科刻意给不同的量，对应三级空态里的两种：
+//   数学 24 份（默认最近 20 份）　→ 正常出图
+//   语文  2 份（有任务、有批改，但题库未接入其知识体系）→ 无知识点 E1
+//   英语  0 份（时间范围内没有任何作业或考试）→ 无数据 E0
+// 池子各自独立持有勾选状态，切回来仍是上次的选法，不互相污染
+const MATH_SOURCE_POOL = { assignments: ModalData.assignments, exams: ModalData.exams };
+const SUBJECT_SOURCE_POOLS = {
+    语文: {
+        assignments: [
+            { id: 'c-a1', name: '语文同步作业(一)', date: '2025-10-11', checked: true }
+        ],
+        exams: [
+            { id: 'c-e1', name: '语文学科周测', date: '2025-10-25', checked: true }
+        ]
+    },
+    英语: { assignments: [], exams: [] }
+};
+
+// 切换学科时重挂学情来源（数学没有独立池，回到它自己的两份数组）
+function bindSourcePool(subject) {
+    const pool = SUBJECT_SOURCE_POOLS[subject] || MATH_SOURCE_POOL;
+    ModalData.assignments = pool.assignments;
+    ModalData.exams = pool.exams;
+}
 
 // 统计份数上限：作业 + 考试合计最多 20 份（两栏共用一个配额，不是每栏 20）。
 // 默认选中「最近 20 份」：两栏合并后按日期从新到旧取前 20，同日按列表原序（作业列在前，稳定排序）
@@ -413,6 +439,7 @@ const kpTagColors = {
 // 纳入统计的任务序列（时间正序，名称与学情来源 / 明细数据保持一致）
 // chapter/score/submitted 为任务清单演示字段（已交口径与顶部提交率 288/276 自洽）；
 // 「首要薄弱点」不在此预置：由该场题目挂接的末级知识点得分率派生（见 periodTaskWeakAtoms）
+// classRate 为 null = 本班无成绩（未批改 / 缺考 / 本班未参加），不画点、不进均分（见 taskHasClassScore）
 const periodTasks = [
     { name: '第一次月考', full: '2025-26学年第一次月考', date: '2025-09-28', type: 'exam', classRate: 72.4, gradeRate: 70.2, chapter: '集合与逻辑', score: 100, submitted: 48 },
     { name: '同步作业(三)', full: '高中数学必修一同步作业 (三)', date: '2025-10-09', type: 'assignment', classRate: 68.1, gradeRate: 66.8, chapter: '函数基础', score: 50, submitted: 46 },
@@ -421,6 +448,21 @@ const periodTasks = [
     { name: '同步作业(七)', full: '高中数学必修一同步作业 (七)', date: '2025-11-20', type: 'assignment', classRate: 71.3, gradeRate: 69.8, chapter: '指数与对数', score: 50, submitted: 45 },
     { name: '冲刺卷(一)', full: '期末模拟冲刺卷 (一)', date: '2025-12-11', type: 'exam', classRate: 76.8, gradeRate: 75.4, chapter: '综合测试', score: 100, submitted: 45 }
 ];
+
+/* 本班「有成绩」判定与任务集合筛选（口径唯一出处）
+   无成绩：得分率不是有效数字（null / undefined / 非数字），或实交 0 人（本班未参加 / 全班未交）。
+   这类场次不得当作 0 分画点，也不得进入均值 / 极值 / 趋势判定 / 年级对比——
+   否则一条空线会把整段结论拉偏，且在图上看起来像「本班考了 0 分」。 */
+function taskHasClassScore(t) {
+    return !!t && typeof t.classRate === 'number' && isFinite(t.classRate)
+        && (t.submitted === undefined || t.submitted === null || t.submitted > 0);
+}
+
+// 「本班得分率」口径的唯一任务来源：趋势图 / 均值 / 极值 / 趋势判定 / 年级对比全部取此集合，
+// 无成绩场次整场剔除（x 轴不占位）——各处必须同源，否则图上 5 点、卡片写 6 次均值，同一屏自相矛盾
+function periodScoredTasks() {
+    return periodTasks.filter(taskHasClassScore);
+}
 
 // 错因体系（仅名称 + 配色；干预文案不在此预置，统一走 causeAdviceOf 的通用指标模板，
 // 保证错因种类随学科扩展时无需逐名补文案）
@@ -736,8 +778,14 @@ function buildPeriodModel() {
     PERIOD_MODEL.built = true;
 
     const dates = periodTasks.map(t => t.date);
-    const anchor = new Date(dates[dates.length - 1] + 'T00:00:00');
-    const tasks = periodTasks.map((t, i) => calibrateLoss(PERIOD_QUESTION_BANK[i] || [], Math.round((100 - t.classRate) * 10) / 10));
+    // 锚点取「最后一个本班有成绩的场次」：末尾若挂了未出分的任务，不能把整段半衰权重一并推远
+    const scoredDates = periodScoredTasks().map(t => t.date);
+    const anchor = new Date((scoredDates[scoredDates.length - 1] || dates[dates.length - 1]) + 'T00:00:00');
+    // 无本班成绩的场次不建题目：calibrateLoss 拿不到有效目标得分率（100 − null = 100），
+    // 会把该场每道题的失分率都拉到 96% 灌进热力矩阵
+    const tasks = periodTasks.map((t, i) => taskHasClassScore(t)
+        ? calibrateLoss(PERIOD_QUESTION_BANK[i] || [], Math.round((100 - t.classRate) * 10) / 10)
+        : []);
     PERIOD_MODEL.tasks = tasks;
 
     /* ① 末级知识点：题目挂接即证据；未挂接的本期无数据，不给掌握度 */
@@ -1153,6 +1201,9 @@ const MASTERY_PRESETS = {
 
 let currentDimension = 'kp';   // kp | ability
 let currentMainTab = 'summary'; // 主页签：summary 学情汇总（默认） | analysis 知识点分析
+// 无知识点态（PRD XK-13 的 E1）：只让位「知识点分析」页签，「学情汇总」照常有数据。
+// 置位期间维度子导航收起、分析页签图表不渲染（容器不可见，画了也是 0 尺寸）
+let analysisEmptyActive = false;
 let chapterSidebarExpanded = true; // 目录显隐独立于数据与分析视图
 let currentView = 'tree';      // tree | heat | table
 let currentTableMode = 0;      // 0 全部 / 1 一级 / 2 二级 / 3 三级
@@ -1235,9 +1286,10 @@ const El = {
     valSummary4: document.getElementById('valSummary4'),
     valSummary5: document.getElementById('valSummary5'),
     summaryTitle5: document.getElementById('summaryTitle5'),
-    // 年级平均得分率卡（随班级筛选联动，见 syncSummaryCards）
+    // 年级平均得分率卡（一期隐藏，见 syncSummaryCards）
     valSummary6: document.getElementById('valSummary6'),
     cardSummary4: document.getElementById('cardSummary4'),
+    cardSummary6: document.getElementById('cardSummary6'),
     heatView: document.getElementById('heatView'),
     causeFindingList: document.getElementById('causeFindingList'),
     // 详情视图
@@ -1345,11 +1397,12 @@ function renderDimChips() {
     ).join('');
 }
 
-// 维度组显隐：仅「知识点分析」页签激活且维度 ≥2 时展开（单维学科恒收起）
+// 维度组显隐：仅「知识点分析」页签激活、维度 ≥2 且该学科确有知识点时展开（单维学科 / 无知识点学科恒收起）
 function updateDimGroupVisibility() {
     const group = document.getElementById('dimGroup');
     if (!group) return;
-    group.classList.toggle('dim-collapsed', currentMainTab !== 'analysis' || DIMENSIONS.length <= 1);
+    group.classList.toggle('dim-collapsed',
+        currentMainTab !== 'analysis' || DIMENSIONS.length <= 1 || analysisEmptyActive);
 }
 
 function refreshDashboard() {
@@ -2436,17 +2489,30 @@ function initKnowledgeGraph() {
 // 周期指标计算：加权均值、稳定度、趋势判定、顽固薄弱
 function calcPeriodStats() {
     ensurePeriodModel();
-    const rates = periodTasks.map(t => t.classRate);
+    // 只统计本班有成绩的场次：无成绩场次不参与均值 / 极值 / 趋势 / 年级对比（见 periodScoredTasks）
+    const scored = periodScoredTasks();
+    const rates = scored.map(t => t.classRate);
     const n = rates.length;
+    // 极端情况：周期内本班一场成绩都没有 → 全部指标置 null（页面显示「—」），不拿 0 冒充
+    if (!n) {
+        return {
+            total: 0, pRate: null, gRate: null, prog: null, sd: null, stable: null,
+            max: null, min: null, range: null,
+            winCnt: 0, examCnt: 0, examWin: 0, assignCnt: 0,
+            trend: null, stubSorted: []
+        };
+    }
     const mean = rates.reduce((a, b) => a + b, 0) / n;
-    const sd = Math.round(Math.sqrt(rates.reduce((a, v) => a + (v - mean) ** 2, 0) / n) * 10) / 10;
+    // 稳定度需要 ≥2 次才有波动可算：总体标准差分母是 n，n=1 时 σ 恒为 0、稳定度恒为 100，
+    // 得出的是「只考一次所以极其稳定」这种假结论。故 n<2 时 σ / 稳定度置 null，由页面显示「—」
+    const sd = n > 1 ? Math.round(Math.sqrt(rates.reduce((a, v) => a + (v - mean) ** 2, 0) / n) * 10) / 10 : null;
     const pRate = Math.round(mean * 10) / 10;
-    // 年级平均得分率：与班级同口径（纳入统计任务的 gradeRate 均值）
-    const gRate = Math.round(periodTasks.reduce((a, t) => a + t.gradeRate, 0) / n * 10) / 10;
+    // 年级平均得分率：与班级同口径（仅计入本班有成绩场次的 gradeRate 均值）
+    const gRate = Math.round(scored.reduce((a, t) => a + t.gradeRate, 0) / n * 10) / 10;
     const prog = Math.round((rates[n - 1] - rates[0]) * 10) / 10;
     const max = Math.max(...rates), min = Math.min(...rates);
-    const winCnt = periodTasks.filter(t => t.classRate > t.gradeRate).length;
-    const exams = periodTasks.filter(t => t.type === 'exam');
+    const winCnt = scored.filter(t => t.classRate > t.gradeRate).length;
+    const exams = scored.filter(t => t.type === 'exam');
     const examWin = exams.filter(t => t.classRate > t.gradeRate).length;
 
     let trend;
@@ -2466,7 +2532,7 @@ function calcPeriodStats() {
     const stubSorted = heatRows.filter(r => r.heavyCnt >= 3).sort((a, b) => b.avg - a.avg);
 
     return {
-        total: n, pRate, gRate, prog, sd, stable: Math.round((100 - sd) * 10) / 10,
+        total: n, pRate, gRate, prog, sd, stable: sd === null ? null : Math.round((100 - sd) * 10) / 10,
         max, min, range: Math.round((max - min) * 10) / 10,
         winCnt, examCnt: exams.length, examWin, assignCnt: n - exams.length,
         trend, stubSorted
@@ -2489,7 +2555,8 @@ function periodLeafStubs() {
         .sort((a, b) => b.avg - a.avg);
 }
 
-// 周期趋势图：本班 vs 年级 vs 上周期基准（考试▲ / 作业●）
+// 周期趋势图：本班 vs 年级 vs 上周期基准（考试▲ / 作业●）；仅画本班有成绩的场次，
+// 被剔除的场次不提示数量（图上只呈现有成绩的场次，不做剔除计数提示）
 function initPeriodTrendChart() {
     const dom = document.getElementById('periodTrendChart');
     if (!dom) return;
@@ -2499,13 +2566,28 @@ function initPeriodTrendChart() {
     // animation:false 免入场动画，setOption 后瞬时呈现
     if (!periodTrendChart) periodTrendChart = echarts.getInstanceByDom(dom) || echarts.init(dom, null, { devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
 
-    const labels = periodTasks.map(t => `${t.name}\n${t.date.slice(5)}`);
+    // 只画本班有成绩的场次：无成绩的场次整场剔除（x 轴不占位），不把「没出分」画成 0 分
+    const scored = periodScoredTasks();
+    if (!scored.length) {
+        // 一场成绩都没有：清空旧图并给一句口径说明，不留上一班级 / 上一学科的残影
+        periodTrendChart.clear();
+        periodTrendChart.setOption({
+            animation: false,
+            graphic: [{
+                type: 'text', left: 'center', top: 'middle',
+                style: { text: '本周期暂无本班成绩', fill: '#94a3b8', fontSize: 13 }
+            }]
+        });
+        return;
+    }
+    const labels = scored.map(t => `${t.name}\n${t.date.slice(5)}`);
     periodTrendChart.setOption({
         animation: false,
         tooltip: {
             trigger: 'axis',
             formatter: (params) => {
-                const t = periodTasks[params[0].dataIndex];
+                // 索引必须回到 scored（过滤后的集合），不能回到 periodTasks——否则剔除任何一场后整条 tooltip 错位
+                const t = scored[params[0].dataIndex];
                 return `<b>${t.full}</b>（${t.type === 'exam' ? '考试' : '作业'} · ${t.date}）<br>` +
                     params.map(p => `${p.marker}${p.seriesName}：<b>${p.value}%</b>`).join('<br>');
             }
@@ -2524,7 +2606,7 @@ function initPeriodTrendChart() {
         series: [
             {
                 name: '本班得分率', type: 'line', smooth: true, z: 3,
-                data: periodTasks.map(t => ({
+                data: scored.map(t => ({
                     value: t.classRate,
                     symbol: t.type === 'exam' ? 'triangle' : 'circle',
                     symbolSize: t.type === 'exam' ? 12 : 9
@@ -2539,7 +2621,7 @@ function initPeriodTrendChart() {
             },
             {
                 name: '年级得分率', type: 'line', smooth: true,
-                data: periodTasks.map(t => t.gradeRate),
+                data: scored.map(t => t.gradeRate),
                 symbol: 'circle', symbolSize: 6,
                 lineStyle: { width: 2, type: 'dashed', color: '#94a3b8' },
                 itemStyle: { color: '#94a3b8' }
@@ -2553,19 +2635,21 @@ function initPeriodTrendChart() {
 // 所有数字来自 calcPeriodStats() 实时计算，新增结论类型只需追加规则项
 const INSIGHT_RULES = [
     {
-        id: 'trend', when: () => true, cls: () => 'i-blue',
+        id: 'trend', when: s => s.pRate !== null, cls: () => 'i-blue',
         build: s => `班级平均得分率 <b>${s.pRate}%</b>；周期内最近一次较最早一次 <b class="${s.prog >= 0 ? 'up' : 'down'}">${s.prog > 0 ? '+' : ''}${s.prog}%</b>，趋势判定为「<b>${s.trend}</b>」。`,
     },
     {
-        id: 'stable', when: () => true,
+        // 仅 1 次任务时 σ / 稳定度不可算（见 calcPeriodStats）：这条结论整条不出，
+        // 不写成「稳定度 —（标准差 —）…表现稳定」——那是把「无波动可算」误读成「波动小」
+        id: 'stable', when: s => s.sd !== null,
         cls: () => 'i-blue',
         build: s => `稳定度 <b>${s.stable}</b>（标准差 ${s.sd}），最高 <b>${s.max}%</b> / 最低 <b>${s.min}%</b>，极差 ${s.range}%，${s.sd >= 5 ? '波动偏大，提升尚未稳定' : (s.sd >= 3 ? '波动中等，起伏偏大' : '表现稳定')}。`
     },
     {
-        id: 'grade', when: () => true,
+        id: 'grade', when: s => s.pRate !== null,
         cls: s => s.winCnt >= s.total * 0.6 ? 'i-green' : (s.winCnt < s.total * 0.4 ? 'i-red' : 'i-amber'),
         build: s => {
-            const loseList = periodTasks.filter(t => t.classRate <= t.gradeRate)
+            const loseList = periodScoredTasks().filter(t => t.classRate <= t.gradeRate)
                 .map(t => `「${t.name}」（${t.classRate}% vs 年级 ${t.gradeRate}%）`);
             return `${s.total} 次任务中 <b>${s.winCnt} 次</b>高于年级均${loseList.length ? `，仅 ${loseList.join('、')} 落后` : ''}；其中考试 ${s.examWin}/${s.examCnt} 领先。`;
         }
@@ -2586,13 +2670,16 @@ const INSIGHT_RULES = [
 // 周期结论（规则表驱动生成，见 INSIGHT_RULES）
 function renderPeriodInsights() {
     const s = calcPeriodStats();
-    s.stubSorted = periodLeafStubs();   // 周期结论属周期概览：顽固薄弱按全维度末级口径，不随维度切换
+    // 周期结论属周期概览：顽固薄弱按全维度末级口径，不随维度切换；
+    // 无知识点学科置空——否则卡片显示「—」而结论仍在点名 N 个末级知识点，同一屏自相矛盾
+    s.stubSorted = kpDataMissing() ? [] : periodLeafStubs();
     const items = INSIGHT_RULES.filter(r => r.when(s)).map(r => ({ cls: r.cls(s), html: r.build(s) }));
 
     El.periodInsightList.innerHTML = items.map(it =>
         `<div class="insight-item ${it.cls}"><div>${it.html}</div></div>`).join('');
 
-    // 区间说明按当前时间档位实时生成（与筛选栏胶囊同源），不写死「近一月」：档位切到周时文案必须同步
+    // 区间说明按当前时间档位实时生成（与筛选栏胶囊同源），不写死「近一月」：档位切到周时文案必须同步；
+    // 无本班成绩的场次静默剔除，不在此报剔除数量（只显示实际纳入的场次数）
     El.periodStatHint.innerText =
         `统计区间：${timeScopeText()} · 纳入 ${s.total} 次任务（作业 ${s.assignCnt} · 考试 ${s.examCnt}）`;
 }
@@ -2632,7 +2719,10 @@ function renderPeriodKpis() {
     if (!el) return;
     const m = ensurePeriodModel();
     const s = calcPeriodStats();
-    const leafStubs = periodLeafStubs();
+    // 无知识点学科（PRD XK-13 的 E1）：达标率 / 顽固薄弱都是知识点派生指标，本学科没有知识点体系就没有可算的数，
+    // 一律置「—」并断开下钻，不拿其它学科的数或不带来源的 0 顶上
+    const noKp = kpDataMissing();
+    const leafStubs = noKp ? [] : periodLeafStubs();
 
     // 达标分布（分母 = 题目挂接集合 mSet；达标线 =「掌握」档下限，未掌握线 = 最低档上界，随档位配置联动）
     // 三类一律正算，禁用「总数 − 达标 − 薄弱」反算：反算会把无值节点静默算进「未掌握」
@@ -2644,32 +2734,49 @@ function renderPeriodKpis() {
     const poorCnt = nodes.filter(n => n.mastery < lowLine).length;
     const reachRate = nodes.length ? Math.round(goodCnt / nodes.length * 1000) / 10 : 0;
 
-    // 年级均（与本页期间得分率同口径：各次得分率算术平均）
-    const gradeAvg = Math.round(periodTasks.reduce((a, t) => a + t.gradeRate, 0) / s.total * 10) / 10;
+    // 年级均直接取 calcPeriodStats 的同口径结果（仅计本班有成绩场次），不在此另算一遍，避免除 0 与口径分叉
+    const gradeText = s.gRate === null ? '—' : `${s.gRate}%`;
 
     // 提交率由任务清单的实交人次求和得出（应交 = 班级人数 × 任务数）
     const submit = m.submit;
 
     const cards = [
         {
-            label: '平均得分率', ic: 'fa-chart-line', value: s.pRate, unit: '%', tone: '',
-            tip: '周期内各次任务得分率的算术平均（按任务次数平均，非按分值加权）',
-            sub: `年级均 <b>${gradeAvg}%</b> · 任务 ${s.total} 次`
+            label: '平均得分率', ic: 'fa-chart-line',
+            value: s.pRate === null ? '—' : s.pRate, unit: s.pRate === null ? '' : '%', tone: '', na: s.pRate === null,
+            tip: '周期内各次任务得分率的算术平均（按任务次数平均，非按分值加权；本班无成绩的场次不计入）',
+            sub: `年级均 <b>${gradeText}</b> · 任务 ${s.total} 次`
         },
         {
-            label: '稳定度', ic: 'fa-balance-scale', value: s.stable, unit: '', tone: '',
-            tip: '100 − 周期内各次得分率的标准差；越高越稳',
-            sub: `标准差 <b>${s.sd}</b> · 最高 <b>${s.max}%</b> · 最低 <b>${s.min}%</b>`
+            label: '稳定度', ic: 'fa-balance-scale', value: s.stable === null ? '—' : s.stable, unit: '', tone: '',
+            tip: '100 − 周期内各次得分率的标准差；越高越稳。至少需选择两次作业或考试，仅 1 次时无法计算波动',
+            sub: s.sd === null
+                ? '仅纳入 <b>1</b> 次任务，无波动可算 · 至少选择两次作业或考试'
+                : `标准差 <b>${s.sd}</b> · 最高 <b>${s.max}%</b> · 最低 <b>${s.min}%</b>`
+        },
+        // 无知识点时只给结论，不再在副行重说一遍原因（“知识点体系尚未接入”已在悬停 tip 里，副行再说一次就是噪音）
+        {
+            label: '知识点达标率', ic: 'fa-compass',
+            value: noKp ? '—' : reachRate, unit: noKp ? '' : '%', tone: '', na: noKp,
+            goto: noKp ? undefined : 'analysis',
+            tip: noKp
+                ? '本学科知识点体系尚未接入，没有可统计的末级知识点，达标率无可算数值'
+                : `题目挂接集合（mSet，${nodes.length} 个末级节点）中掌握度 ≥${goodLine}% 的节点数 ÷ 挂接节点总数；按作业/考试整体统计，不随维度切换`,
+            sub: noKp
+                ? '暂无可统计的末级知识点'
+                : `挂接末级节点 <b>${nodes.length}</b> 个 · 达标 <b>${goodCnt}</b> · 薄弱 <b>${weakCnt}</b> · 未掌握 <b>${poorCnt}</b><span class="pk-goto-cta"><i class="fas fa-arrow-right"></i> 查看明细</span>`
         },
         {
-            label: '知识点达标率', ic: 'fa-compass', value: reachRate, unit: '%', tone: '', goto: 'analysis',
-            tip: `题目挂接集合（mSet，${nodes.length} 个末级节点）中掌握度 ≥${goodLine}% 的节点数 ÷ 挂接节点总数；按作业/考试整体统计，不随维度切换`,
-            sub: `挂接末级节点 <b>${nodes.length}</b> 个 · 达标 <b>${goodCnt}</b> · 薄弱 <b>${weakCnt}</b> · 未掌握 <b>${poorCnt}</b><span class="pk-goto-cta"><i class="fas fa-arrow-right"></i> 查看明细</span>`
-        },
-        {
-            label: '顽固薄弱知识点', ic: 'fa-cubes', value: leafStubs.length, unit: '个', tone: 'tone-bad', goto: 'analysis-heat',
-            tip: '题目挂接集合内，同一节点在 ≥3 次不同任务失分率 ≥40%（含能力维度）；按作业/考试整体统计，不随维度切换',
-            sub: `失分率 ≥40% 且命中 ≥3 次任务<span class="pk-goto-cta"><i class="fas fa-arrow-right"></i> 查看顽固项</span>`
+            label: '顽固薄弱知识点', ic: 'fa-cubes',
+            value: noKp ? '—' : leafStubs.length, unit: noKp ? '' : '个',
+            tone: noKp ? '' : 'tone-bad', na: noKp,
+            goto: noKp ? undefined : 'analysis-heat',
+            tip: noKp
+                ? '本学科知识点体系尚未接入，无法判定顽固薄弱项'
+                : '题目挂接集合内，同一节点在 ≥3 次不同任务失分率 ≥40%（含能力维度）；按作业/考试整体统计，不随维度切换',
+            sub: noKp
+                ? '暂无可判定的薄弱项'
+                : `失分率 ≥40% 且命中 ≥3 次任务<span class="pk-goto-cta"><i class="fas fa-arrow-right"></i> 查看顽固项</span>`
         },
         {
             label: '提交率', ic: 'fa-inbox', value: submit.rate, unit: '%', tone: '',
@@ -2681,7 +2788,7 @@ function renderPeriodKpis() {
     el.innerHTML = cards.map((c, i) => `
         <div class="period-kpi ${c.tone}${c.watch ? ' pk-watch-card' : ''}${c.goto ? ' pk-goto-card' : ''}"${c.goto ? ` data-goto="${c.goto}"` : ''}>
             <div class="pk-label"><span>${c.label}</span><span class="kpi-tip ${i === cards.length - 1 ? 'tip-end' : ''}" tabindex="0" data-tip="${c.tip}">?</span></div>
-            <div class="pk-value">${c.value}<span class="pk-unit">${c.unit}</span>${c.delta ? `<span class="pk-delta ${c.deltaCls}"${c.deltaTip ? ` tabindex="0" data-tip="${c.deltaTip}"` : ''}>${c.delta}</span>` : ''}</div>
+            <div class="pk-value${c.na ? ' pk-na' : ''}">${c.value}${c.unit ? `<span class="pk-unit">${c.unit}</span>` : ''}${c.delta ? `<span class="pk-delta ${c.deltaCls}"${c.deltaTip ? ` tabindex="0" data-tip="${c.deltaTip}"` : ''}>${c.delta}</span>` : ''}</div>
             <div class="pk-sub">${c.sub}</div>
             ${c.watch ? watchStudentsPopHtml() : ''}
         </div>`).join('');
@@ -2729,13 +2836,15 @@ function renderPeriodTaskTable() {
     const el = El.periodTaskTableWrap;
     if (!el) return;
     const s = calcPeriodStats();
-    // 年级均与本页期间得分率同口径（各次得分率算术平均）
-    const gradeAvg = Math.round(periodTasks.reduce((a, t) => a + t.gradeRate, 0) / s.total * 10) / 10;
-    const diff = Math.round((s.pRate - gradeAvg) * 10) / 10;
+    // 年级均与本页期间得分率同口径：只看本班有成绩的场次（直接取 calcPeriodStats 的 s.gRate，不另算一份）
+    const gradeAvg = s.gRate;
+    const diff = s.pRate === null ? null : Math.round((s.pRate - gradeAvg) * 10) / 10;
     const scoreSum = periodTasks.reduce((a, t) => a + (t.score || 0), 0);
     const submitSum = periodTasks.reduce((a, t) => a + (t.submitted || 0), 0);
     const shouldSum = CLASS_SIZE * s.total;   // 每次任务全员应交（应交人次 = 班级人数 × 任务数，与提交率卡同口径）
-    const leafStubs = periodLeafStubs();   // 合计行薄弱项与周期概览同口径：全维度末级节点
+    // 合计行薄弱项与周期概览同口径：全维度末级节点；无知识点学科置「—」，不得展示其它学科的节点名
+    const noKp = kpDataMissing();
+    const leafStubs = noKp ? [] : periodLeafStubs();
     const worstKp = leafStubs.length ? leafStubs[0].name : '—';
 
     let html = '<div class="table-scroll-wrap"><table class="analysis-table period-task-table"><thead><tr>' +
@@ -2752,17 +2861,21 @@ function renderPeriodTaskTable() {
         rows.sort((a, b) => (Number(a[k]) - Number(b[k])) * dir);
     }
     rows.forEach(t => {
-        const d = Math.round((t.classRate - t.gradeRate) * 10) / 10;
-        const weakNames = periodTaskWeakAtoms(periodTasks.indexOf(t));
+        // 本班无成绩的场次：任务本身仍在清单里（该交的卷子照样要交），但得分率 / 差值 / 首要薄弱点无本班数据可算 → 一律置「—」
+        const hasScore = taskHasClassScore(t);
+        const d = hasScore ? Math.round((t.classRate - t.gradeRate) * 10) / 10 : null;
+        const weakNames = (noKp || !hasScore) ? [] : periodTaskWeakAtoms(periodTasks.indexOf(t));
         html += '<tr>' +
             `<td>${t.date}</td>` +
             `<td class="task-name" title="${escapeHTML(t.full)}">${escapeHTML(t.name)}</td>` +
             `<td><span class="badge ${t.type === 'exam' ? 'badge-danger' : 'badge-primary'}">${t.type === 'exam' ? '考试' : '作业'}</span></td>` +
             `<td>${t.score ?? '—'}</td>` +
             `<td>${t.submitted ?? '—'}/${CLASS_SIZE}</td>` +
-            `<td class="rate-cell">${t.classRate}</td>` +
-            `<td class="rate-cell muted">${t.gradeRate}</td>` +
-            `<td class="rate-cell ${d >= 0 ? 'td-up' : 'td-down'}">${d > 0 ? '+' : ''}${d}%</td>` +
+            `<td class="rate-cell">${hasScore ? t.classRate : '—'}</td>` +
+            `<td class="rate-cell muted">${t.gradeRate ?? '—'}</td>` +
+            (hasScore
+                ? `<td class="rate-cell ${d >= 0 ? 'td-up' : 'td-down'}">${d > 0 ? '+' : ''}${d}%</td>`
+                : '<td class="rate-cell muted">—</td>') +
             (weakNames.length
                 ? `<td class="left-cell weak-kp" data-wk-tip="${escapeHTML(wkKpTipText(weakNames))}">${escapeHTML(wkKpCellText(weakNames))}</td>`
                 : '<td class="left-cell weak-kp">—</td>') +
@@ -2774,10 +2887,12 @@ function renderPeriodTaskTable() {
         `<td>${s.total} 次任务</td>` +
         '<td>—</td>' +
         `<td>${scoreSum}</td>` +
-        `<td>${submitSum}/${shouldSum}</td>` +
-        `<td class="rate-cell">${s.pRate}</td>` +
-        `<td class="rate-cell muted">${gradeAvg}</td>` +
-        `<td class="rate-cell ${diff >= 0 ? 'td-up' : 'td-down'}">${diff > 0 ? '+' : ''}${diff}%</td>` +
+        `<td>${submitSum}/${shouldSum || '—'}</td>` +
+        `<td class="rate-cell">${s.pRate === null ? '—' : s.pRate}</td>` +
+        `<td class="rate-cell muted">${gradeAvg === null ? '—' : gradeAvg}</td>` +
+        (diff === null
+            ? '<td class="rate-cell muted">—</td>'
+            : `<td class="rate-cell ${diff >= 0 ? 'td-up' : 'td-down'}">${diff > 0 ? '+' : ''}${diff}%</td>`) +
         (leafStubs.length
             ? `<td class="left-cell weak-kp" data-wk-tip="周期内累计失分率最高的顽固薄弱项（考核项口径）：${escapeHTML(worstKp)}">${escapeHTML(worstKp)}</td>`
             : '<td class="left-cell weak-kp">—</td>') +
@@ -3050,11 +3165,37 @@ function renderHeatView() {
     }
 }
 
+// 错因数据可用性（PRD XK-13 的 E2）：错因只来自智批标注——非智批（人工登分 / 扫描录入）
+// 或已完成智批但未标注错因，都拿不到错因构成，统一走占位卡，不画空坐标轴也不出条目级空态
+function causeDataState() {
+    if (emptyDemoOverride() === 'cause') return 'none';
+    if (!causeMatrix.length || !periodTasks.length) return 'none';
+    if (!periodTasks.some(t => t.smart !== false)) return 'none';
+    return causeMatrix.some(row => row.some(v => v > 0)) ? 'ok' : 'none';
+}
+
+// 错因模块空态切换：图表布局与占位卡互斥；返回 false 表示本次不渲染图表
+function toggleCauseEmpty() {
+    const hasData = causeDataState() === 'ok';
+    const layout = document.getElementById('causeLayout');
+    const emptyEl = document.getElementById('causeEmptyState');
+    if (layout) layout.hidden = !hasData;
+    if (emptyEl) emptyEl.hidden = hasData;
+    if (!hasData) {
+        if (El.causeFindingList) El.causeFindingList.innerHTML = '';  // 不叠加条目级空态
+        if (causeStackChart) { causeStackChart.dispose(); causeStackChart = null; }
+    }
+    return hasData;
+}
+
 // 错因结构堆叠图（每行一次任务，段宽 = 错因占比）
 function initCauseChart() {
     const dom = document.getElementById('causeStackChart');
     if (!dom) return;
+    if (analysisEmptyActive) return;              // 无知识点（E1）：分析页签只显示空态卡，不画图
+    const hasData = toggleCauseEmpty();
     if (!panelVisible('analysisTabPanel')) return; // 「知识点分析」页签隐藏期间跳过，切换页签时再渲染
+    if (!hasData) return;                          // E2 无错因：只留占位卡
     if (!window.echarts) { setTimeout(initCauseChart, 500); return; }
     if (!causeStackChart) causeStackChart = echarts.getInstanceByDom(dom) || echarts.init(dom);
 
@@ -3109,6 +3250,10 @@ function initCauseChart() {
 
 // 错因关键发现：首尾场占比对比，|Δ|≥3% 列为关键迁移
 function renderCauseFindings() {
+    if (causeDataState() !== 'ok') {
+        if (El.causeFindingList) El.causeFindingList.innerHTML = '';  // 无错因时不叠加条目级空态
+        return;
+    }
     const first = causeMatrix[0], last = causeMatrix[causeMatrix.length - 1];
     const diffs = CAUSE_DEFS.map((c, i) => ({
         def: c, from: first[i], to: last[i],
@@ -3626,10 +3771,6 @@ function renderKgFaultList() {
     const cntEl = document.getElementById('kgFaultCount');
     if (!box) return;
     const faults = kgCollectFaults();
-    const gapCount = faults.filter(x => !x.tr.noRel && !x.tr.rootCause && x.tr.breaks.length).length;
-    const noteEl = document.getElementById('kgFaultNote');
-    if (noteEl) noteEl.innerText = '按目标知识点掌握度升序 · 回溯前置链，判定根因层' +
-        (gapCount ? ` · ${gapCount} 个断层因前置暂无证据暂不能归因，请查看对应卡片安排前置诊断` : '');
     const rootCnt = faults.filter(x => x.tr.rootCause).length;
     if (cntEl) cntEl.innerText = `${rootCnt}/${faults.length}`;
     if (!faults.length) {
@@ -3838,7 +3979,7 @@ function kgAchSummary() {
 function renderKgAch() {
     const sumEl = document.getElementById('kgAchSummary');
     if (!sumEl) return;
-    const { line, evid, judgeable, good, pending } = kgAchSummary();
+    const { line, judgeable, good } = kgAchSummary();
     const skilledLine = Math.max(90, line);       // 熟练线（默认 90）
     const skilled = good.filter(n => masteryOf(n) >= skilledLine);
     const passed = good.filter(n => masteryOf(n) < skilledLine);
@@ -3847,8 +3988,6 @@ function renderKgAch() {
     const cntEl = document.getElementById('kgAchCount');
     if (cntEl) cntEl.innerText = good.length;
 
-    const noteEl = document.getElementById('kgAchNote');
-    if (noteEl) noteEl.innerText = `达标线 ≥${line}%（随「设置掌握程度」档位联动）· 统计范围 = 本周期题目挂接的${dimensionLabel()} ${evid.length} 个，其中有效场次 ≥${KG_ACH_MIN_SCENE} 场可判达标 ${judgeable.length} 个${pending ? `（另 ${pending} 个仅 1~2 场，标「待确认」不计入）` : ''}；与顶部达标率卡同一批单元但另加此门槛，两数不可互推，不受左侧目录筛选影响`;
     sumEl.innerHTML = [
         `<b>${good.length}</b> 个已达标`,
         `占可判达标 ${judgeable.length} 个的 <b>${judgeable.length ? Math.round(good.length / judgeable.length * 100) : 0}%</b>`,
@@ -4005,9 +4144,14 @@ function renderTeachAdvice() {
     const box = document.getElementById('teachAdviceList');
     if (!box) return;
     const s = calcPeriodStats();
-    const first = causeMatrix[0], last = causeMatrix[causeMatrix.length - 1];
-    const causeUp = CAUSE_DEFS.map((c, i) => ({ def: c, delta: Math.round((last[i] - first[i]) * 10) / 10 }))
-        .filter(d => d.delta >= 3).sort((a, b) => b.delta - a.delta);
+    // 无错因数据时（E2）不得据错因矩阵出教学动作：把上升错因置空，cause 规则自然不命中
+    const causeOk = causeDataState() === 'ok';
+    const first = causeOk ? causeMatrix[0] : [];
+    const last = causeOk ? causeMatrix[causeMatrix.length - 1] : [];
+    const causeUp = causeOk
+        ? CAUSE_DEFS.map((c, i) => ({ def: c, delta: Math.round((last[i] - first[i]) * 10) / 10 }))
+            .filter(d => d.delta >= 3).sort((a, b) => b.delta - a.delta)
+        : [];
     const faults = kgIndex.list.length ? kgCollectFaults() : [];
     // 冷启动引导：薄弱（顽固 ∪ 断层）且无前置关系条目的知识点，按失分热度排序供题库优先标注
     const relGaps = [...new Set([
@@ -5154,9 +5298,11 @@ function updateCascadeValue() {
         : `${cascadeState.grade}${cascadeState.class}`;
 }
 
-// 摘要卡随班级筛选联动：选中具体班级 → 班级/年级均分双卡并列；「全部班级」→ 仅年级卡（无单一班级口径）
+// 摘要卡显隐：一期隐藏卡4 班级平均得分率 / 卡6 年级平均得分率（结构与写值逻辑保留，恢复时删掉本函数体内两行）
+// 原设计随班级筛选联动：选中具体班级 → 班级/年级双卡并列；「全部班级」→ 无单一班级口径，仅年级卡
 function syncSummaryCards() {
-    if (El.cardSummary4) El.cardSummary4.hidden = cascadeState.class === '全部班级';
+    if (El.cardSummary4) El.cardSummary4.hidden = true;
+    if (El.cardSummary6) El.cardSummary6.hidden = true;
 }
 
 function renderCascadeClasses() {
@@ -5475,7 +5621,8 @@ function switchMainTab(tab) {
 function refreshActiveTabCharts() {
     if (currentMainTab === 'summary') {
         periodTrendChart ? periodTrendChart.resize() : initPeriodTrendChart();
-    } else {
+    } else if (!analysisEmptyActive) {
+        // 无知识点态下分析页签只渲染空态卡，不得在隐藏容器里画图
         myTreeChart ? myTreeChart.resize() : initTreeChart();
         causeStackChart ? causeStackChart.resize() : initCauseChart();
         kgRender();   // 力导向 / 放射布局依赖画布实际尺寸，整体重渲染
@@ -5536,22 +5683,48 @@ function setChapterSidebarExpanded(expanded) {
     });
 }
 
-/* ---------------- 学科切换：双学科权限 + L2-a 缺省页（PRD XK-13） ----------------
-   演示口径：教务只配数学、语文两个学科，不存在「无学科」形态。
-   数学有完整知识体系；语文有任务、有批改但题库未接入其知识体系，切过去整片分析让位给 L2-a 缺省页
-   （有任务无体系 ≠ 无数据：既不显示 0，也不输出任何知识点诊断）。
-   语文任务仅用于缺省页的「N 份任务」说明，不参与 periodTasks 的任何统计。 */
-const SUBJECT_OFFLINE_TASKS = {
-    语文: [
-        { name: '语文同步作业(一)', type: '作业', date: '2025-10-11', classRate: 70.2, gradeRate: 68.9 },
-        { name: '语文学科周测', type: '考试', date: '2025-10-25', classRate: 66.5, gradeRate: 65.1 }
-    ]
+/* ---------------- 页面级空态：无数据 E0 / 无知识点 E1（PRD XK-13） ----------------
+   演示口径：教务配了数学 / 语文 / 英语三个学科，不存在「无学科」形态。
+   数学有完整知识体系；语文有任务、有批改但题库未接入其知识体系 → 无知识点；
+   英语本周期没有任何作业考试 → 无数据（它连学情来源里都是空的，所以任务池为 0 就是 E0）。
+   空态收敛为三级，页面级只区分「无数据」与「无知识点」，两态共用同一套组件：
+   同一张占位图 + 同一句主文案（一字不改）。 */
+// 无知识点学科：有任务有批改，但题库没接入该学科的知识体系。
+// 语文的 2 份任务写在 SUBJECT_SOURCE_POOLS（学情来源），此处只记「哪个学科没有知识体系」，不重复一份任务数据
+const NO_KP_SUBJECTS = new Set(['语文']);
+
+// 需要按原因变换的空态主文案（唯一出处）：页面任何位置不得另写一句「暂无数据」。
+// E1（无知识点）的主文案写死在 #analysisEmptyTitle 上——卡内文案固定、不随原因变化，没必要过 JS：
+// 它只有图 + 一句主文案两层，没有补充说明可填。
+const EMPTY_TEXT = {
+    nodata: '当前统计范围暂无数据'
 };
+
+// 演示挂钩：地址栏 #empty=nodata|nokp|cause 强制某一级空态，用于验收；去掉 hash 即恢复真实判定
+function emptyDemoOverride() {
+    const m = /(?:^|[#&])empty=(nodata|nokp|cause)(?:&|$)/.exec(location.hash || '');
+    return m ? m[1] : null;
+}
 
 function currentSubjectValue() {
     const el = document.getElementById('subjectSelect');
     return el ? el.value : '数学';
 }
+
+// 知识点派生指标的统一门控：达标率 / 顽固薄弱 / 首要薄弱点都依赖知识点体系，
+// 无知识点学科一律「—」。用于避免同一屏里卡片说没有、周期结论与任务清单却仍在点名知识点
+function kpDataMissing() {
+    return !!noKpReason(currentSubjectValue());
+}
+
+// 学科切换后知识点派生指标必须整块重算（KPI 卡 / 周期结论 / 任务清单三处同源，漏一处就自相矛盾）
+function rerenderKpDerived() {
+    renderPeriodInsights();
+    renderPeriodKpis();
+    renderPeriodTaskTable();
+}
+// 上次渲染时的「无知识点」状态：只在翻转时重算，避免每次切学科都全量重建周期概览
+let lastKpEmptyState = false;
 
 // 已勾选的任务份数：与筛选栏「已选：N 份」同一口径
 function currentSourceTotal() {
@@ -5559,50 +5732,103 @@ function currentSourceTotal() {
         + ModalData.exams.filter(e => e.checked).length;
 }
 
+// E0 无数据命中：① 当前学科本周期没有任何作业 / 考试（演示：英语）；② 有任务但学情来源已选 0 份
+// 不看学科名，只看已经挂到 ModalData 上的任务池——学科切换时 bindSourcePool 已把它对齐过
+function noDataReason() {
+    if (emptyDemoOverride() === 'nodata') return 'demo';
+    const pool = ModalData.assignments.length + ModalData.exams.length;
+    if (pool === 0) return 'noTask';
+    if (currentSourceTotal() === 0) return 'unchecked';
+    return null;
+}
+
+// E1 无知识点命中：体系未接入 / 题目未关联知识点 —— 对使用者是同一件事：没有知识点数据
+function noKpReason(subject) {
+    if (emptyDemoOverride() === 'nokp') return 'demo';
+    if (NO_KP_SUBJECTS.has(subject)) return 'offline';
+    // 真实数据接入后：所选任务均无知识点挂接 → 'unlinked'（演示数据恒有挂接）
+    return null;
+}
+
+// 无数据 E0 空态渲染：主文案写死在 HTML 上，此处只负责按原因决定要不要补一行说明与按钮。
+// 说明与按钮只给教师能自己处置的那一种原因——「已取消全部勾选」可以自己勾回去；
+//「本周期没有任务」（英语）无处可点，写了也只是复述主文案，故不写，与 E1 一致
+function renderPageEmpty(reason) {
+    const setText = (id, txt) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+    };
+    setText('pageEmptyTitle', EMPTY_TEXT.nodata);
+
+    let desc = '';
+    let showReselect = false;
+    if (reason === 'unchecked') {
+        desc = '学情来源中已取消全部任务勾选，当前没有可分析的任务；重新选择后即可查看统计。';
+        showReselect = true;
+    }
+
+    const descEl = document.getElementById('pageEmptyDesc');
+    if (descEl) {
+        descEl.textContent = desc;
+        descEl.hidden = !desc;
+    }
+    // 「重新选择任务」只给能自助处置的情形（已选 0 份），其余原因不给无效动作
+    const btn = document.getElementById('btnReselectTasks');
+    if (btn) btn.hidden = !showReselect;
+}
+
+// 无知识点 E1 空态：卡内文案固定（图 + 「暂无知识点，请先设置」），不按原因换文案、不写补充说明——
+// 体系未接入 / 题目未关联对教师是同一动作（先把知识点设置好），拆文案只会再次制造无效区分。
+// 本函数只负责把两支原因归一后开关卡片，见 applySubjectView。
 function applySubjectView(subject) {
     subject = subject || currentSubjectValue();
-    const section2a = document.getElementById('subjectOfflineSection');
-    const section0b = document.getElementById('sourceEmptySection');
-    if (!section2a || !section0b) return;
+    const pageEmpty = document.getElementById('pageEmptySection');
+    if (!pageEmpty) return;
+    // 学情来源先对齐到该学科（数学 24 份 / 语文 2 份 / 英语 0 份），否则下面会用别的学科的任务数判定有无数据
+    bindSourcePool(subject);
+    syncScopeEcho();   // 筛选栏「已选 N 份」同步（切英语 → 已选 0 份）
     const tabs = document.getElementById('subjectMainTabs');
     const panels = ['summaryTabPanel', 'analysisTabPanel']
         .map(id => document.getElementById(id)).filter(Boolean);
-    const offline = SUBJECT_OFFLINE_TASKS[subject];
+    const analysisContent = document.getElementById('analysisContent');
+    const analysisEmpty = document.getElementById('analysisEmptySection');
 
-    // 页面级空态互斥：已选 0 份（L0-b）优先于体系未接入（L2-a）
-    if (currentSourceTotal() === 0) {
-        section0b.hidden = false;
-        section2a.hidden = true;
+    // 判定顺序 E0 → E1，命中即停：无数据时连「无知识点」都无从谈起
+    const e0 = noDataReason();
+    if (e0) {
+        // E0 无数据：学情汇总与知识点分析都无内容 → 主页签与全部分析面板整块让位（不叠加模块级空态）
+        analysisEmptyActive = false;
+        if (analysisContent) analysisContent.hidden = false;   // 复位，避免下次进入分析页签时仍被隐藏
+        if (analysisEmpty) analysisEmpty.hidden = true;
+        pageEmpty.hidden = false;
         if (tabs) tabs.style.display = 'none';
         panels.forEach(p => { p.hidden = true; });
+        renderPageEmpty(e0);
+        updateDimGroupVisibility();
         return;
     }
-    section0b.hidden = true;
+    pageEmpty.hidden = true;
 
-    if (!offline) {
-        // 有知识体系：恢复主页签与当前选中面板
-        section2a.hidden = true;
-        if (tabs) tabs.style.display = '';
-        const active = document.querySelector('.subject-main-tab.active');
-        const key = active ? active.dataset.mainTab : 'summary';
-        const targetId = key === 'analysis' ? 'analysisTabPanel' : 'summaryTabPanel';
-        panels.forEach(p => { p.hidden = p.id !== targetId; });
-        // 面板隐藏期间被 window resize 压成 0：必须补渲染当前页签图表（力导向 / 放射布局仅 resize 不够），
-        // refreshActiveTabCharts 内部已广播一次 window resize
-        if (typeof refreshActiveTabCharts === 'function') refreshActiveTabCharts();
-        return;
+    // E1 无知识点：只让「知识点分析」让位，「学情汇总」照常展示（有任务有批改就有汇总数据）
+    const e1 = noKpReason(subject);
+    analysisEmptyActive = !!e1;
+    if (analysisContent) analysisContent.hidden = !!e1;
+    if (analysisEmpty) analysisEmpty.hidden = !e1;
+
+    if (tabs) tabs.style.display = '';
+    const active = document.querySelector('.subject-main-tab.active');
+    const key = active ? active.dataset.mainTab : 'summary';
+    const targetId = key === 'analysis' ? 'analysisTabPanel' : 'summaryTabPanel';
+    panels.forEach(p => { p.hidden = p.id !== targetId; });
+    updateDimGroupVisibility();   // 无知识点时收起维度子导航（没有考核项可切）
+    // 「有知识点 ↔ 无知识点」翻转：知识点派生指标重算（E0 不在此列——面板全隐藏，无需重算）
+    if (analysisEmptyActive !== lastKpEmptyState) {
+        lastKpEmptyState = analysisEmptyActive;
+        rerenderKpDerived();
     }
-
-    // 无知识体系：主页签与全部分析面板让位，只留缺省页
-    if (tabs) tabs.style.display = 'none';
-    panels.forEach(p => { p.hidden = true; });
-    section2a.hidden = false;
-
-    const n = offline.length;
-    const title = document.getElementById('subjectOfflineTitle');
-    const desc = document.getElementById('subjectOfflineDesc');
-    if (title) title.textContent = `${subject}学科知识体系未覆盖`;
-    if (desc) desc.textContent = `本周期已有 ${n} 份${subject}学科任务完成批改，但题库尚未接入${subject}学科知识体系，暂不提供知识点分析。`;
+    // 面板隐藏期间被 window resize 压成 0：必须补渲染当前页签图表（力导向 / 放射布局仅 resize 不够），
+    // refreshActiveTabCharts 内部已广播一次 window resize，且已跳过无知识点时的分析图表
+    if (typeof refreshActiveTabCharts === 'function') refreshActiveTabCharts();
 }
 
 /* ---------------- 事件绑定 ---------------- */
@@ -5620,7 +5846,7 @@ function bindEvents() {
     document.getElementById('btnConfirmModal').onclick = () => {
         updateFilterCount();
         closeFilterModal();
-        // 勾选结果变化后重新判定页面级空态（已选 0 份 → L0-b）
+        // 勾选结果变化后重新判定页面级空态（已选 0 份 → 无数据 E0）
         applySubjectView();
     };
 
@@ -5632,18 +5858,24 @@ function bindEvents() {
     const btnSourceRecent = document.getElementById('btnSourceRecent');
     if (btnSourceRecent) {
         btnSourceRecent.onclick = () => {
+            const pool = ModalData.assignments.length + ModalData.exams.length;
+            // 该学科本周期没有任务（英语）：恢复动作无意义，且不能说「已恢复为最近 20 份」
+            if (!pool) {
+                mainToast('本学科在当前时间范围内没有作业或考试，无需恢复');
+                return;
+            }
             applyRecentSourceDefault();
             renderModalList();
-            mainToast(`已恢复为最近 ${SOURCE_MAX_SELECT} 份（按日期从新到旧）`);
+            mainToast(`已恢复为最近 ${Math.min(pool, SOURCE_MAX_SELECT)} 份（按日期从新到旧）`);
         };
     }
 
-    // 学科筛选：演示双学科权限（数学 / 语文），切语文进入 L2-a 缺省页（见 applySubjectView）
+    // 学科筛选：演示三学科权限（数学 / 语文 / 英语）——语文进「无知识点」E1，英语进「无数据」E0（见 applySubjectView）
     const subjectSelectEl = document.getElementById('subjectSelect');
     if (subjectSelectEl) {
         subjectSelectEl.onchange = () => applySubjectView(subjectSelectEl.value);
     }
-    // L0-b 缺省页出口：重新打开学情来源弹窗（自助恢复，不依赖刷新页面）
+    // 无数据空态出口：重新打开学情来源弹窗（自助恢复，不依赖刷新页面）
     const btnReselect = document.getElementById('btnReselectTasks');
     if (btnReselect) {
         btnReselect.onclick = () => {
@@ -5652,6 +5884,14 @@ function bindEvents() {
             renderModalList();
         };
     }
+    // 空态演示挂钩（#empty=...）与页面级空态重判：hash 变化重新跑一次三级空态判定
+    window.addEventListener('hashchange', () => {
+        applySubjectView();
+        initCauseChart();
+        renderCauseFindings();
+        renderTeachAdvice();
+        window.dispatchEvent(new Event('resize'));
+    });
 
     // 年级 / 班级二级垂直菜单
     initCascadeMenu();
@@ -5923,6 +6163,7 @@ function init() {
     bindEvents();
     renderModalList();        // 首屏即把底栏配额回显 / 置灰态 / 栏头半选态 / 已选计数渲染到位，不等到开弹窗才一致
     refreshDashboard();
+    applySubjectView();       // 首屏判定页面级空态（无数据 / 无知识点），带 #empty=... 演示时也在此生效
     switchView('tree');       // 默认树状图
     renderCauseFindings();    // 错因关键发现（与维度无关，初始化一次）
     initKnowledgeGraph();     // 知识点关联图谱（echarts 延迟加载，内部自动重试）
@@ -6853,13 +7094,13 @@ init();
                 '| 项 | 规则 |',
                 '| --- | --- |',
                 '| 学年 | 默认当前学年（演示 2025-2026）；下拉只列学年（含 2024-2025、2023-2024），不展示各学年所带年级班级；切换后按所选学年回查该班学生群体的作业与考试数据，年级班级选中保持不变，全量重算 |',
-                '| 班级 | 默认当前学年任教班级（演示高二 1 班）；列表随所选年级的任教权限生成；选「全部班级」时隐藏「班级平均得分率」卡（无单一班级可算均值） |',
-                '| 学科 | 范围为教务权限内学科，恒 ≥1 个：单学科固定不可切，多学科按列表切换，默认选中第一个；演示按双学科（数学、语文）配置，语文无知识体系 → 切语文学科进入 L2-a 缺省页（XK-13），切回数学恢复原页签与图表 |',
+                '| 班级 | 默认当前学年任教班级（演示高二 1 班）；列表随所选年级的任教权限生成；「班级平均得分率」卡一期不展示（选「全部班级」本就无单一班级可算均值） |',
+                '| 学科 | 范围为教务权限内学科，恒 ≥1 个：单学科固定不可切，多学科按列表切换，默认选中第一个；演示配三学科（数学、语文、英语）——语文无知识体系 → 切语文进入「无知识点」空态（XK-13），英语本周期无任何任务 → 切英语进入「无数据」空态，切回数学恢复原页签与图表 |',
                 '| 时间 | 学年 / 月 / 周（默认）/ 自定义四档，档位切换对应日期控件显隐；月、周、自定义可跨学年选择（范围取教务权限数据并集）；档位与日期控件收在「学情来源与统计范围」弹窗顶部的时间条内，筛选栏只回显「时间范围 · 已选 N 份」胶囊，不再直放时间控件；周档胶囊文案为「年 + 第 x 周（起始日期）」（默认周显示 2026年第38周（09-14），结束日由自然周隐含，完整起止区间仅在弹窗周选择器右侧提示），默认档位为「周」，学生追踪-知识点分析的时间筛选与本页同档同周，两处默认值不得各写一套 |',
-                '| 学情来源 | 筛选栏胶囊点开弹窗（XK-12）：顶部设统计时间范围、下方勾选作业 / 考试，一次设定；选择即时生效，取消不回滚；**作业 + 考试合计最多 20 份**，默认选中最近 20 份（两栏合并后按日期从新到旧，同日按列表原序、作业列在前）；数据时效：作业截止到前一天（不含今天），考试以完整学情发布为准 |',
+                '| 学情来源 | 筛选栏胶囊点开弹窗（XK-12）：顶部设统计时间范围、下方勾选作业 / 考试，一次设定；选择即时生效，取消不回滚；**作业 + 考试合计最多 20 份**，默认选中最近 20 份（两栏合并后按日期从新到旧，同日按列表原序、作业列在前）；**任务池按学科分开**：切换学科后两栏换成该学科在当前时间范围内的任务（演示：数学 24 份 / 语文 2 份 / 英语 0 份），各学科勾选状态互不影响、切回不变；任务池为空时两栏显示「暂无作业 / 暂无考试」与「已选 0 份」；数据时效：作业截止到前一天（不含今天），考试以完整学情发布为准 |',
                 '| 掌握程度 | 「设置掌握程度」打开弹窗（XK-12）；档位全校共用并同步学生追踪；学科组长及以上可写，学科教师 / 班主任为只读查看（悬停提示联系学科组长） |',
                 '',
-                '> 已知限制：学科切换不重算演示数据。',
+                '> 已知限制：学科切换只重挂学情来源与空态，不重算学情汇总的周期数据——周期模块恒为数学那 6 场演示任务（2025-09-28 ~ 2025-12-11），因此切到语文（学情来源 2 份）时，汇总页的 KPI / 趋势 / 任务清单仍是数学口径；英语因任务池为 0 整块让位为空态，不受影响。',
                 '> 已知限制：时间档位只改统计区间回显，不改演示周期任务集——周期模块恒为 6 场演示任务（2025-09-28 ~ 2025-12-11），与默认周 2026-W38 不同年，属原型演示数据的固有取舍；接入真实数据后按档位重取任务集。',
             ].join('\n')
         },
@@ -6879,9 +7120,9 @@ init();
                 '| 卡 | 口径 |',
                 '| --- | --- |',
                 '| 平均得分率 | 各次任务班级得分率的算术平均（按任务次数，不按分值加权） |',
-                '| 稳定度 | 100 − 各次得分率的总体标准差，越高越稳 |',
-                '| 知识点达标率 | 本周期题目挂接集合（`mSet`）中掌握度 ≥ 达标线的节点数 ÷ 集合节点数（挂接集合 = 题目挂接的末级知识点 + 有派生值的能力末级节点；不是全树末级节点，集合内不设「无证据」节点、不做证据过滤）；达标 / 薄弱 / 未掌握三类一律正算、互不反算；阈值随掌握档位联动；点击下钻明细模块 |',
-                '| 顽固薄弱知识点 | 挂接集合内同一节点 ≥3 次不同任务失分率 ≥40%（含能力末级节点）；点击下钻热力演进 |',
+                '| 稳定度 | 100 − 各次得分率的总体标准差，越高越稳；仅 `n` ≥ 2 时计算，仅 1 次时卡值与副行置「—」并由副行写明原因 |',
+                '| 知识点达标率 | 本周期题目挂接集合（`mSet`）中掌握度 ≥ 达标线的节点数 ÷ 集合节点数（挂接集合 = 题目挂接的末级知识点 + 有派生值的能力末级节点；不是全树末级节点，集合内不设「无证据」节点、不做证据过滤）；达标 / 薄弱 / 未掌握三类一律正算、互不反算；阈值随掌握档位联动；无知识点学科（体系未接入）无数据，置「—」；点击下钻明细模块 |',
+                '| 顽固薄弱知识点 | 挂接集合内同一节点 ≥3 次不同任务失分率 ≥40%（含能力末级节点）；无知识点学科（体系未接入）无数据，置「—」；点击下钻热力演进 |',
                 '| 提交率 | 实交人次 ÷ 应交人次 × 100，应交人次 = 班级人数 × 任务数（不设迟交单列，迟交计入已交） |',
                 '',
                 '**周期结论**：由声明式规则表驱动，每条规则定义「出现条件 / 语义色 / 文案模板」，数字按当次统计实时计算。',
@@ -6889,12 +7130,12 @@ init();
                 '| 规则 | 出现条件 | 语义色 | 文案要点 |',
                 '| --- | --- | --- | --- |',
                 '| 趋势 | 必出 | 恒蓝 | 平均得分率、首末变化（升绿降红）+ 趋势档位：升 ≥3 个百分点显著回升 / 升 1~3 缓慢回升 / 相差 1 个点内基本持平 / 降 1~3 缓慢下滑 / 降 ≥3 明显下滑 |',
-                '| 稳定度 | 必出 | 不设语义色（只给数值与文字后缀） | 稳定度、标准差、最高最低与极差；后缀判定指标：`σ` ≥5 → 波动偏大，提升尚未稳定；3 ≤ `σ` <5 → 波动中等，起伏偏大；`σ` <3 → 表现稳定。`σ` = 各次班级得分率的总体标准差（除以 n），保留 1 位小数后比较 |',
+                '| 稳定度 | `n` ≥ 2 时必出（仅 1 次时整条不出） | 不设语义色（只给数值与文字后缀） | 稳定度、标准差、最高最低与极差；后缀判定指标：`σ` ≥5 → 波动偏大，提升尚未稳定；3 ≤ `σ` <5 → 波动中等，起伏偏大；`σ` <3 → 表现稳定。`σ` = 各次班级得分率的总体标准差（除以 n），保留 1 位小数后比较。**`n` = 1 时 `σ` 恒为 0、稳定度恒为 100，是「只考一次所以极其稳定」的假结论，故 n < 2 时整条不生成**（见 CALC-01 稳定度行） |',
                 '| 年级对比 | 必出 | 胜率 ≥60% 绿 / <40% 红 / 其余琥珀 | N 次任务中 X 次高于年级均值；落后清单逐条列「任务名（班级% vs 年级%）」；考试另行统计领先场次 |',
                 '| 顽固薄弱 | 全维度末级顽固非空 | 恒红 | 命中数 + 名单（含能力维度）+ 判定口径；定性「结构性问题，建议专项复习而非重复讲题」 |',
                 '| 行动建议 | 全维度末级顽固非空 | 恒琥珀 | 针对平均失分率最高的一项优先安排专项课时；验证目标失分率降至 40% 以下 |',
                 '',
-                '- **得分趋势图**：本班得分率（蓝实线，考试三角、作业圆点）与年级得分率（灰虚线）双折线。',
+                '- **得分趋势图**：本班得分率（蓝实线，考试三角、作业圆点）与年级得分率（灰虚线）双折线。**只看本班有成绩的场次**：得分率缺失（未批改 / 缺考 / 本班未参加）或实交 0 人的场次整场剔除，x 轴不占位，也不进均值 / 极值 / 趋势判定 / 年级对比；剔除不上任何提示、不报剔除数量（静默剔除，页面只呈现纳入的场次）。',
                 '- **任务清单**：列头可排序。每行「首要薄弱点」= 该场任务**已考查末级知识点中得分率最低**者（得分率 = 100 − 失分率，同一末级知识点挂多题时按分值加权）；并列最低的全部展示、顿号分隔；列宽不足截断为「…」，悬停单元格弹出气泡显示全部（并列时标注并列项数）；该场无挂接末级知识点置「—」。合计行口径不同：取 `mSet` 内周期累计失分率最高的一项（考核项 / 能力末级节点口径，与卡4 顽固薄弱同源），悬停同样显示气泡说明。',
                 '- **查看明细分流**：作业 → 作业讲评页，考试 → 试卷讲评页，携带该行任务标识落地到具体任务；跳转前按角色判定讲评页菜单权限，无权限不跳转并提示「暂无查看权限」（约 2.2 秒消失，入口仍可见）；原型阶段点击仅提示「打开作业详情」，真实跳转与权限判定待讲评模块接入。'
             ].join('\n')
@@ -6909,8 +7150,8 @@ init();
                 '| 卡1 周期已检测知识点 / 考核项数量 | 知识点：有检测证据（本期任务或历史考试）的节点数，不随「查看全部知识点」开关变化；能力：非根节点总数；无点击交互 |',
                 '| 卡2 未掌握数量 | 掌握度低于未掌握阈值（默认 60%）的节点数，随档位联动；无点击交互 |',
                 '| 卡3 共性错题数 | 一期隐藏（页面结构保留），二期恢复；清单仅保留历史错题数据，本版不提供题目生成或组卷 |',
-                '| 卡4 班级平均得分率 | 周期平均得分率；仅选中具体班级时显示 |',
-                '| 卡5 年级平均得分率 | 纳入任务的年级得分率均值 |',
+                '| 卡4 班级平均得分率 | 一期隐藏（页面结构保留）；原口径：周期平均得分率，仅选中具体班级时显示 |',
+                '| 卡5 年级平均得分率 | 一期隐藏（页面结构保留）；原口径：纳入任务的年级得分率均值 |',
                 '| 卡6 顽固薄弱项 | 顽固薄弱项数量，徽章「≥3次失分率≥40%」；点击切换热力演进视图并脉冲高亮顽固行 |'
             ].join('\n')
         },
@@ -7257,7 +7498,7 @@ init();
                 '| 题型情境 | 取合并后 `qts` 首项作为主要出现题型，放在底部辅助信息；不参与关系计数与排序 |',
                 '| 跨点提示 | 同一易错点在 ≥3 个知识点的双未掌握关系中出现时，才在底部追加「跨点习惯性错误」及审题或书写规范建议 |',
                 '',
-                '本标签不直接生成独立教学建议卡；底部固定说明为「易错点是题库维护的一种关联关系，不是阅卷标注或客观题现象；同一知识点可关联多个易错点，符合条件的关系合并为一卡，右侧逐行列出各易错点及其自身得分率，不做均分；卡片分别展示知识点与易错点自身的本周期独立得分率，双端均低于未掌握线才进入清单；任一端暂无周期数据时不进入正式清单」。',
+                '本标签不直接生成独立教学建议卡；面板不显示顶部判定注释与底部固定说明，口径统一以本 PRD 为准，页面只保留清单与卡片本身。',
                 '',
                 '**空态**：有关系但双端得分率未满足条件时显示「本周期暂无符合双端得分率条件的易错点」；关系未接入时显示「题库易错点关联关系未接入，暂无法生成易错点诊断」。',
                 '',
@@ -7573,44 +7814,52 @@ init();
         {
             id: 'XK-13', group: 'XK', title: '缺省页与空态方案',
             body: [
-                '缺省页按原因分级：同一句「暂无数据」背后可能是没布置、没回传、没勾选、没标注、没接入，处置与责任方完全不同。',
+                '空态收敛为三级：**没数据 / 没知识点 / 没错因**。每一级只有一句固定主文案、一张固定占位图，差异只在「命中哪一级、在哪一块显示」。原按原因分七级（L0 / L0-b / L1 / L2-a / L2-b / L3-a / L3-b）的写法取消：级别太细，与页面、模块对不上，评审时无法判断某一块到底该显示什么。',
                 '',
-                '| 级别 | 判定条件 | 责任方 | 主文案 |',
+                '### 1 三级空态总表',
+                '',
+                '| 代号 | 空态 | 判定条件（满足任一即命中） | 固定主文案 | 显示范围 |',
+                '| --- | --- | --- | --- | --- |',
+                '| E0 | 无数据 | ① 当前学科本周期没有任何作业或考试（任务池为 0，演示：切「英语」）；② 有任务但学情来源已取消全部勾选 | 当前统计范围暂无数据 | 页面级：学情汇总与知识点分析整块让位 |',
+                '| E1 | 无知识点 | ① 该学科知识体系未接入；② 有任务有批改，但题目未关联知识点 | 暂无知识点，请先设置 | 页签级：仅知识点分析让位，学情汇总照常 |',
+                '| E2 | 无错因 | ① 任务非智批（人工登分 / 扫描录入）；② 智批完成但错因未标注 | 暂无数据，仅主观题智批支持 | 模块级：只替换「错因结构分析」 |',
+                '',
+                '- **占位图唯一**：三态共用同一张占位图，页面级大尺寸、模块内缩小一档，不按状态换图。',
+                '- **E1 是合并态**：原「体系未接入」与「未标注知识点」对教师是同一件事——没有知识点数据可用，下一步都是先把知识点设置好；因此不再各写一句主文案，也不再为两个分支各写一句补充说明。',
+                '- **E2 不再拆两支**：非智批与未标注错因都拿不到错因构成，共用一句文案。',
+                '',
+                '### 2 判定顺序与互斥',
+                '',
+                '- 顺序：E0 → E1 → E2，命中即停；E0 优先是因为无数据时连「无知识点」都无从谈起。',
+                '- E0 属页面级态：顶部筛选栏保留可操作，学科主页签与两个页签面板整块让位，只留一张空态卡；禁止 KPI、图表、诊断各挂一行「暂无数据」。',
+                '- E1 属页签级态：有任务有批改就有汇总数据，因此学情汇总照常渲染、页签仍可互切；只把知识点分析页签内容换成空态卡，维度子导航收起。空态卡不带模块标题与编号徽章——页签栏已标示当前是「知识点分析」，再标一遍是重复；E0 同样不带：整页空态时上下文由筛选栏里的学科 / 时间 / 班级提供，再标一遍「学情分析」也只是复述。两级的卡内都只有「图 + 一句主文案」两层——E1 的两种原因、E0 的「本周期没有任务」对教师都是同一动作（或无从动作），写出来也不改变他该做什么。E0 唯一的例外是「已取消全部勾选」：那是教师自己造成的、且能自行改回，故补一句说明 + 「重新选择任务」按钮。',
+                '- E2 属模块级态：只在 E0、E1 均未命中时出现，只替换错因模块的堆叠图、图例与关键发现，其余模块照常渲染；错因类教学建议同步不出。',
+                '- 同一页不叠加多套空态：页面级 / 页签级命中时不再输出任何条目级空态。',
+                '',
+                '### 3 页面 × 状态对照（哪一页、哪一块显示什么）',
+                '',
+                '| 页面 / 模块 | E0 无数据 | E1 无知识点 | E2 无错因 |',
                 '| --- | --- | --- | --- |',
-                '| L0 周期全空 | 周期内作业 + 考试任务数 = 0 | 教学侧 | 本周期没有作业与考试任务 |',
-                '| L0-b 已选 0 份 | 任务池非空，但学情来源被全部取消勾选 | 用户操作 | 已取消全部任务勾选，当前无可分析数据 |',
-                '| L1 学科无任务 | 多学科权限下任务池非空，但当前学科任务数 = 0 | 教学侧 | 该学科本周期没布置任务；其他学科有 N 份 |',
-                '| L2-a 体系未接入 | 该学科无知识体系（题库映射缺失） | 产品侧 | 该学科知识体系未覆盖 |',
-                '| L2-b 未标注知识点 | 有任务有批改，但题目未关联知识点 | 数据治理 | 任务未关联知识点，无法做知识点分析 |',
-                '| L3-a 非智批 | 作业为人工登分 / 扫描录入 | 数据链路 | 仅智批作业支持错因分析 |',
-                '| L3-b 未标注错因 | 智批完成但无错因标注 | 数据治理 | 已批改，未标注错因 |',
-                '| L4 证据不足 | 有证据但有效场次 ≤2 | 教学侧 | 本周期仅 N 场，结论仅供参考 |',
+                '| 顶部筛选栏（时间 / 学科 / 年级班级 / 学情来源） | 保留可操作 | 保留可操作 | 保留可操作 |',
+                '| 学情汇总页签（周期概览 5 卡 / 得分趋势 / 任务清单 / 周期结论） | 隐藏 | 正常 | 正常 |',
+                '| 知识点分析页签（摘要卡 / 目录 / 树·热力·表格·图谱） | 隐藏 | 空态卡（仅图 + 主文案） | 正常 |',
+                '| 知识图谱诊断（5 标签） | 隐藏 | 隐藏 | 正常 |',
+                '| 错因结构分析 | 隐藏 | 隐藏 | 空态卡 |',
+                '| 教学建议 | 隐藏 | 隐藏 | 正常（不出错因类建议） |',
+                '| 导出 | 不提供 | 不提供 | 可用 |',
                 '',
-                '- **判定顺序**：L0 → L0-b → L1 → L2 → L3 → L4，命中即停；顺序颠倒会出现「有任务却提示无任务」「未标注却提示未接入」。',
-                '- **不存在「无学科」态**：教师可选学科恒 ≥1 个（单学科 / 多学科两种形态），页面不设「无可选学科」空态；单学科下永远不会出现 L1，L2-a 也不会因切学科触发，只能由「已有任务但题库未接入其知识体系」引起。',
-                '- **L0 三子情形**：未布置（任务池空且无布置记录）/ 未回传（有布置记录无批改结果）/ 全取消勾选（任务池非空且已选 0 份），三者文案与下一步动作不同，不得共用一句。',
-                '- **处置码**：H 整块隐藏不留空框；E 缺省占位（容器 + 插图 + 文案 + 入口）；D 保留结构、数值置「—」；N 正常渲染。',
+                '### 4 文案与交互规则',
                 '',
-                '| 模块 | L0 | L0-b | L1 | L2-a | L2-b | L3 | L4 |',
-                '| --- | --- | --- | --- | --- | --- | --- | --- |',
-                '| 顶部筛选栏 / 学生追踪筛选条 | N | N | N | N | N | N | N |',
-                '| 周期概览 KPI（班级 5 卡） | E | D | D | E | N | N | N |',
-                '| 得分趋势图（班级） | E | E | E | E | N | N | N |',
-                '| 任务清单 | E | N | N | N | N | N | N |',
-                '| 周期结论（班级） | E | E | E | E | N | N | N |',
-                '| 摘要卡（5 张） | H | H | H | H | E | N | N |',
-                '| 目录 + 树 / 热力 / 表格 / 图谱 | H | H | H | E | E | N | N |',
-                '| 诊断 5 标签 | H | H | H | H | H | N | N |',
-                '| 错因结构 | H | H | H | H | H | E | N |',
-                '| 教学建议 | H | E | E | E | E | N | N |',
-                '| 明细页「查看详情」 | H | N | N | N | N | N | N |',
-                '| 导出 | 禁用 | 禁用 | 禁用 | 禁用 | 可用 | 可用 | 可用 |',
+                '- **主文案一字不改**，只出现在空态卡里。E2 在主文案下方附一行灰色补充说明解释原因，不抢主文案的层级；E1 不带补充说明；E0 只在「已取消全部勾选」这一支带补充说明（见下条）。',
+                '- **补充说明只解释原因**；只有教师自己能处置的情形才给按钮（无数据里的「已选 0 份」给「重新选择任务」直接打开学情来源弹窗），无知识点 / 无错因的原因在产品侧与数据治理侧，页面不设入口、不写「请联系管理员」这类无法执行的指引。',
+                '- **空态卡形态**：E0 / E1 为白底 + 20px 圆角 + 虚线边，卡片自己就是该范围的唯一容器（不再套一层白卡，避免白卡套白卡），内容只有占位图 + 主文案，E0 的「已取消全部勾选」支另有说明与按钮；E2 随模块卡片走（虚线容器 + 占位图 + 主文案 + 补充说明），不把整块拉成居中大留白。',
+                '- **无知识点与学情汇总的边界**：学情汇总照常出完整体（平均得分率、稳定度、趋势、任务清单、周期结论）；其中依赖知识点的三项一律按无数据处理，不得显示 0 或沿用上一学科数值——① 知识点达标率、② 顽固薄弱知识点：卡值置「—」、转灰常规色（不得沿用红色告警）、不显示单位、不挂下钻，副行改为一句话说明原因；③ 任务清单「首要薄弱点」列（含合计行）置「—」，周期结论不再生成「N 个末级知识点命中顽固薄弱」及随后的专项建议条目。已知缺口：周期任务清单本身仍是数学任务序列，未按学科拆分，属演示数据限制。',
                 '',
-                '- **同页互斥**：只渲染最高级空态（L0 > L0-b > L1 > L2 > L3 > L4），低级别模块折叠为一行摘要（如「另有 4 个模块因无任务未展示」），默认收起可展开；禁止 5 张 KPI 全为「—」各带一行「暂无数据」；筛选栏与顶部导航始终可用，内容级主页签可随面板一起让位；空态不劫持滚动、不强行弹窗。',
-                '- **文案四要素**：现象、原因、影响，加「下一步」（仅当使用者能自助处置时必填；产品侧与数据治理侧原因只说明不指引，避免制造无效动作）。',
-                '- **红线**：空态不显示「0」（0 = 有数据且为零）；得分率分母为 0 置「—」，不显示 0%；不得输出「已达标 / 无问题 / 各项正常」；不同原因不得共用一句「暂无数据」；L0 下不输出任何诊断条目（含关系未建）。',
+                '### 5 红线与演示入口',
                 '',
-                '> 现状：已实现任务清单、学情来源弹窗、表格与明细弹窗、教学建议无异常、班级侧 L2-a 与 L0-b 空态；班级侧整页 L0 缺省、L2-b 与 L3-b 提示、同页空态互斥折叠、L0 下导出禁用尚未实现。层级边界：本章管页面级 / 模块级缺省，条目级不可诊断见 XK-07。'
+                '- 空态不显示「0」（0 = 有数据且为零）；不得输出「已达标 / 无问题 / 各项正常」；三级文案不得互相替换（无数据 ≠ 无知识点 ≠ 没错因）。',
+                '- 演示入口：E0 学科切「英语」（或就在语文 / 数学下把学情来源的勾选全部取消，走「已选 0 份」分支，会多出「重新选择任务」按钮）；E1 学科切「语文」；E2 地址栏加 `#empty=cause`（另有 `#empty=nodata` / `#empty=nokp` 可强制前两级，去掉 hash 恢复真实判定）。',
+                '- 层级边界：本章管页面级 / 模块级缺省，条目级不可诊断见 XK-07。'
             ].join('\n')
         },
         {
@@ -7661,7 +7910,7 @@ init();
                 '| 算术平均 | `mean` = Σ`v` ÷ `n` | 按任务次数平均，不按分值、不按权重重 |',
                 '| 时间衰减加权平均 | `W` = Σ(`w` × `v`) ÷ Σ`w` | 权重归一；仅 1 场时退化为该场原值 |',
                 '| 总体标准差 | `σ` = 根号下（Σ(`v` − `mean`)² ÷ `n`） | 除以 `n`，不是 `n` − 1；这是教学口径，不是抽样估计 |',
-                '| 稳定度 | 100 − `σ` | 越高越稳；`σ` 与稳定度须同源，不得各自四舍五入后相减 |',
+                '| 稳定度 | 100 − `σ` | 越高越稳；`σ` 与稳定度须同源，不得各自四舍五入后相减。**至少需两次有效场次**：`n` = 1 时 `σ` 恒为 0、稳定度恒为 100，得出的是「只考一次所以极其稳定」的假结论，故 `n` < 2 时不输出稳定度，卡值置「—」、周期结论不生成稳定度条 |',
                 '| 极差 | `max` − `min` | 结论里的最高、最低、极差同源 |',
                 '| 胜率 | 胜场数 ÷ 任务数 × 100 | 胜 = 本班（本人）严格大于对比对象；相等不计胜 |',
                 '| 首末变化 | 末次值 − 首次值 | 有效场次按日期升序，跳过空值 |',
@@ -7693,8 +7942,8 @@ init();
                 '',
                 '| 指标 | 计算 | 使用位置 |',
                 '| --- | --- | --- |',
-                '| 平均得分率 | 各次任务 `cRate` 的算术平均 | XK-04 卡1、XK-05 卡4 |',
-                '| 稳定度 | 100 − `σ`(各次 `cRate`) | XK-04 卡2、XK-04 周期结论「稳定度」条 |',
+                '| 平均得分率 | 各次任务 `cRate` 的算术平均（仅计入本班有成绩的场次，无成绩场次整场剔除） | XK-04 卡1、XK-05 卡4 |',
+                '| 稳定度 | 100 − `σ`(各次 `cRate`)，仅 `n` ≥ 2 时计算 | XK-04 卡2、XK-04 周期结论「稳定度」条 |',
                 '| 知识点达标率 | `mSet` 内掌握度 ≥ 达标线的节点数 ÷ `mSet` 节点数 × 100；达标 / 薄弱 / 未掌握三类一律正算，不得用「总数 − 达标 − 薄弱」反算未掌握；分母是题目挂接集合，不是全树末级节点 | XK-04 卡3（下钻 XK-06） |',
                 '| 顽固薄弱知识点 | `mSet`（含能力末级节点）中同一节点在 ≥3 场不同任务失分率 ≥40% 的节点数 | XK-04 卡4（下钻 XK-06 热力）、XK-05 卡6 |',
                 '| 提交率 | 实交人次 ÷ 应交人次 × 100，应交人次 = 班级人数 × 任务数（迟交计入已交，不单列） | XK-04 卡5 |',
@@ -7774,6 +8023,19 @@ init();
             id: 'CHG-01', group: 'CHG', title: '更新记录',
             body: [
                 '**用途**：登记 PRD 口径的每次修订（时间、涉及章节、改了什么），供评审与二次开发核对；只记变更，不重复正文。历史条目中的旧子章节编号只用于追溯当时改动，不代表现行目录仍保留这些章节；当前口径以 XK-07 为准。',
+                '',
+                '**2026-12-07 · XK-04、CALC-01 稳定度需至少两次有效场次**',
+                '',
+                '- 稳定度 = 100 − `σ`，而 `σ` 的总体标准差分母是 `n`：`n` = 1 时 `σ` 恒为 0、稳定度恒为 100，得出的是「只考一次所以极其稳定」的假结论。故 `n` < 2 时不再输出稳定度，而非只改文案。',
+                '- XK-04 卡2：卡值置「—」、副行改为「仅纳入 1 次任务，无波动可算 · 至少选择两次作业或考试」，悬停说明补「至少需选择两次作业或考试，仅 1 次时无法计算波动」。',
+                '- XK-04 周期结论「稳定度」条：出现条件由「必出」改为 `n` ≥ 2，`n` = 1 时整条不生成（不写「稳定度 —（标准差 —）…表现稳定」，那是把「无波动可算」误读成「波动小」）。',
+                '- 与二期（学科学情二期）同口径。已知限制：班级层 `periodTasks` 为演示用固定 6 场，`n` < 2 当前不可达，属防御性分支；按学情来源勾选决定 `n` 不在本次范围。',
+                '',
+                '**2026-11-30 · XK-07 取消诊断面板注释说明**',
+                '',
+                '- 顽固薄弱、前序断层、易混淆、易错点、已达标五个标签的顶部判定注释与底部说明全部移除，页面只保留清单与卡片；卡片自带的判断依据（如易混淆「判断依据」、易错点跨点提示）不受影响。',
+                '- 随元素下线的动态说明：断层「暂不能归因」断点汇总、已达标「达标线与统计范围」说明；判定规则本身不变，仅不再在页面重复展示。',
+                '- XK-07 §6 删除底部固定说明引用，口径说明统一收敛到 PRD。',
                 '',
                 '**2026-11-30 · XK-07 知识点多关联易错点合并展示**',
                 '',
