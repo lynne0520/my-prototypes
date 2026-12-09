@@ -1880,7 +1880,142 @@ body {
     max-width: 160px;
 }
 
-/* 弹窗高度兜底：时间条占位后两栏列表不得被压成 0 高；极矮视口下两栏区域整体滚动而不裁切 */
+/* 学情来源弹窗：配额信息轻量化 —— 标题旁小字说明上限，底栏回显内联剩余/已达上限徽章，
+   「恢复最近 20 份」移至底栏回显之后；不再占用独立配额条高度，把空间还给任务列表 */
+.modal-title-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.modal-title-note {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.modal-title-note i {
+    color: var(--primary);
+    margin-right: 4px;
+    font-size: 11px;
+}
+
+.modal-title-note.is-full {
+    color: #b45309;
+}
+
+.modal-title-note.is-full i {
+    color: var(--warning);
+}
+
+/* 底栏左组：回显 + 恢复按钮整体推左端，右侧留给取消/确定 */
+.modal-footer-left {
+    margin-right: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    row-gap: 8px;
+    min-width: 0;
+}
+
+.modal-footer-left .modal-scope-echo {
+    margin-right: 0;
+    flex: 0 1 auto;
+}
+
+/* 回显内联配额状态：未满灰字「还可再选 N 份」，已满琥珀徽章「已达上限」 */
+.modal-scope-state {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.modal-scope-state.is-near {
+    color: #b45309;
+}
+
+.modal-scope-state.is-full {
+    color: #b45309;
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    border-radius: 6px;
+    padding: 1px 8px;
+}
+
+.modal-scope-echo.is-full > i {
+    color: var(--warning);
+}
+
+.modal-scope-echo.is-full #modalCountEcho {
+    color: #b45309;
+    font-weight: 700;
+}
+
+/* 恢复最近 20 份：底栏轻量按钮 */
+.source-quota-reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--primary);
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: var(--transition);
+}
+
+.source-quota-reset:hover {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+
+/* 勾选被上限拦下：底栏回显短促抖动，把「为什么没勾上」指到计数处 */
+.modal-scope-echo.flash {
+    animation: sourceQuotaFlash 0.5s ease;
+}
+
+@keyframes sourceQuotaFlash {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-4px); }
+    40% { transform: translateX(4px); }
+    60% { transform: translateX(-2px); }
+    80% { transform: translateX(2px); }
+}
+
+/* 达上限后的未选行：置灰 + 禁止光标，仍可点击（点击由 JS 拦下并 toast 说明原因） */
+.check-item.is-capped {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.check-item.is-capped:hover {
+    background: transparent;
+}
+
+.check-item.is-capped input[type="checkbox"] {
+    cursor: not-allowed;
+}
+
+@media (max-width: 760px) {
+    .modal-title-note {
+        font-size: 11px;
+        white-space: normal;
+    }
+}
+
+/* 弹窗高度兜底：时间条占位后，两栏列表不得被压成 0 高。
+   矮视口下改为「弹窗整体滚动 + 头部吸顶 / 底栏吸底」，两栏区域保底 320px，
+   而不是把双栏挤进几十像素里只剩一条缝（配额信息已轻量化移入标题/底栏，固定占位变矮） */
 .source-column .check-list {
     min-height: 180px;
 }
@@ -1888,6 +2023,130 @@ body {
 .modal-content.source-columns {
     overflow-y: auto;
     overflow-x: hidden;
+}
+
+.source-modal {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.source-modal > .modal-header {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    flex-shrink: 0;
+    background: #fff;
+}
+
+.source-modal > .modal-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    flex-shrink: 0;
+}
+
+/* 只抬底不锁收缩：高视口下双栏照旧被压进弹窗高度、列表内部滚动；
+   矮视口下碰到 320px 底线后不再收缩，溢出部分交由弹窗整体滚动接手 */
+.source-modal .modal-content.source-columns {
+    min-height: 320px;
+}
+
+/* 弹窗自身滚动条沿用页面视觉语言，不用浏览器默认灰条 */
+.source-modal::-webkit-scrollbar {
+    width: 8px;
+}
+
+.source-modal::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 0 20px 20px 0;
+}
+
+.source-modal::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 10px;
+}
+
+.source-modal::-webkit-scrollbar-thumb:hover {
+    background: var(--primary);
+}
+
+/* 窄屏双栏上下排列：只留弹窗一条滚动轴。若双栏区域自己再滚，
+   考试栏会整段藏在嵌套滚动区的折叠线以下，看上去像「没有考试」。
+   必须放在上面保底规则之后，同优先级下后者会被覆盖 */
+@media (max-width: 760px) {
+    .source-modal .modal-content.source-columns {
+        flex-shrink: 0;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    /* 档位按钮不逐字竖排：中文可在任意字间断行，不设 nowrap 会被 flex 压成「学 / 年」 */
+    .source-timebar-row .segmented-control {
+        flex-shrink: 0;
+    }
+
+    .source-timebar-row .segment-btn {
+        white-space: nowrap;
+        padding: 6px 12px;
+        font-size: 13px;
+    }
+
+    /* 底栏左组独占一行：回显 + 恢复按钮是配额的核心回显，
+       与取消/确定挤在同一行会被裁掉，窄屏改为上下换行 */
+    .source-modal > .modal-footer {
+        flex-wrap: wrap;
+        row-gap: 10px;
+    }
+
+    .source-modal .modal-footer-left {
+        flex: 1 1 100%;
+        max-width: 100%;
+    }
+
+    .source-modal .modal-scope-echo {
+        flex: 1 1 100%;
+        max-width: 100%;
+    }
+}
+
+/* 矮视口：压缩固定占位的内边距，把高度还给任务列表；
+   不删任何说明文案，只收紧留白，避免首屏只能看到一行任务 */
+@media (max-height: 700px) {
+    .source-modal > .modal-header {
+        padding: 14px 32px;
+    }
+
+    .source-modal .source-timebar {
+        margin-bottom: 10px;
+        padding: 10px 16px;
+    }
+
+    .source-modal .source-timebar-hd {
+        margin-bottom: 6px;
+    }
+
+    .source-modal .modal-content.source-columns {
+        padding: 14px 32px;
+    }
+
+    .source-modal > .modal-footer {
+        padding: 14px 32px;
+    }
+}
+
+/* 窄 + 矮叠加：水平留白跟窄屏的 20px 对齐，不被矮视口的 32px 覆盖 */
+@media (max-width: 760px) and (max-height: 700px) {
+    .source-modal > .modal-header,
+    .source-modal > .modal-footer,
+    .source-modal .modal-content.source-columns {
+        padding-left: 20px;
+        padding-right: 20px;
+    }
+
+    .source-modal .source-timebar {
+        margin-left: 20px;
+        margin-right: 20px;
+    }
 }
 
 .source-empty {
@@ -2167,30 +2426,13 @@ body {
     flex-shrink: 0;
 }
 
-.modal-scope-label {
-    font-weight: 600;
-    color: var(--secondary);
-    flex-shrink: 0;
-    white-space: nowrap;
-}
-
-.modal-scope-echo .filter-scope-sep,
 .modal-scope-echo #modalCountEcho,
 .modal-scope-echo #stKpModalCountEcho {
     flex-shrink: 0;
     white-space: nowrap;
 }
 
-.modal-scope-range {
-    font-weight: 700;
-    color: var(--text-main);
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 38vw;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
+/* 底栏不再回显时间范围（范围只在筛选栏胶囊里），.modal-scope-label / .modal-scope-range 样式随之废弃 */
 
 /* 底栏按钮不参与收缩：回显过长时只压缩回显文本，按钮不换行、不竖排 */
 .modal-footer > .btn {
@@ -2607,6 +2849,34 @@ body {
     font-weight: 600;
 }
 
+/* 首要薄弱点：文本由 JS 按列宽截断为「…」，悬停光标提示可看全部 */
+.period-task-table .weak-kp[data-wk-tip] {
+    cursor: help;
+}
+
+/* 首要薄弱点气泡：body 级 fixed 浮层（表格容器 overflow 会裁剪 ::after 气泡），位置由 JS 跟随光标 */
+.wk-kp-tip {
+    position: fixed;
+    z-index: 1400;
+    max-width: 320px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: rgba(48, 59, 86, 0.95);
+    color: #fff;
+    font-size: 12.5px;
+    line-height: 1.6;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.15s;
+}
+
+.wk-kp-tip.show {
+    opacity: 1;
+    visibility: visible;
+}
+
 .period-task-table .task-link {
     color: var(--primary);
     font-size: 13px;
@@ -2820,10 +3090,6 @@ body {
     font-weight: 800;
     line-height: 1.2;
     color: var(--text-main);
-}
-
-.period-kpi.tone-warn .pk-value {
-    color: var(--warning);
 }
 
 .period-kpi.tone-bad .pk-value {
@@ -3162,6 +3428,25 @@ body {
     font-size: 12.5px;
 }
 
+/* 关键发现口径脚注：首末定升降/幅度，逐场相邻差分定「持续/波动」，避免误读为仅首末两点 */
+.cause-insight-note {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-muted);
+}
+
+.cause-insight-note i {
+    color: var(--primary);
+    margin-right: 5px;
+    font-size: 11px;
+}
+
+.cause-insight-note b {
+    color: var(--text-main);
+    font-weight: 600;
+}
+
 /* ---- 教学建议（规则表驱动，汇总各诊断模块结论为可执行动作） ---- */
 .advice-list {
     display: grid;
@@ -3438,7 +3723,7 @@ body {
 /* ---------------- 共性错题清单（mistakeSection · 摘要卡 3 下钻目标） ---------------- */
 
 /* 可点击下钻的摘要卡，补指针手势提示（卡1 / 卡2 取消下钻后移除手势） */
-#cardSummary3, #cardSummary4, #cardSummary5 {
+#cardSummary3, #cardSummary5 {
     cursor: pointer;
 }
 
@@ -3867,7 +4152,7 @@ body {
    知识点关联图谱模块
    ============================================================ */
 
-/* 工具栏：深度 / 关系开关 / 标签策略 / 仅看关联 / 统计 */
+/* 工具栏：深度 / 标签策略 / 仅看关联 / 统计 */
 .kg-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -3961,14 +4246,21 @@ body {
     color: var(--primary);
 }
 
+/* 统计条分母：「/ 总数」弱化一级，蓝字只留给当前画布显示的数目 */
+.kg-stat .kg-stat-total {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
 /* ── 知识点分析：四视图合并布局（树状 / 热力 / 表格 / 关联图谱） ── */
-/* 图谱视图：三栏（目录 / 画布 / 详情面板），目录列与其它视图同宽 */
+/* 图谱视图：三栏（目录 / 画布 / 详情面板），目录列与其它视图同宽；
+   详情面板 320px：关联行尾部有「数量 · 均值」胶囊，300px 下知识点名会被截成 4 个字 */
 .analysis-layout.view-graph {
-    grid-template-columns: 240px minmax(0, 1fr) 300px;
+    grid-template-columns: 240px minmax(0, 1fr) 320px;
 }
 
 .analysis-layout.view-graph.chapters-collapsed {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) 320px;
 }
 
 /* 图谱专属控件（布局切换 / 适应画布 / 工具栏 / 详情面板）：非图谱视图隐藏 */
@@ -4122,32 +4414,6 @@ body {
     background: #f1f5f9;
 }
 
-/* 表格「检测状态」列徽章（知识点维度四态） */
-.tb-ev {
-    display: inline-block;
-    font-size: 11px;
-    padding: 2px 8px;
-    border-radius: 10px;
-    white-space: nowrap;
-    color: var(--text-muted);
-    background: #f1f5f9;
-}
-
-.tb-ev-ok {
-    color: #047857;
-    background: #d1fae5;
-}
-
-.tb-ev-his {
-    color: #0e7490;
-    background: #cffafe;
-}
-
-.tb-ev-none {
-    color: #94a3b8;
-    background: #f1f5f9;
-}
-
 .kg-module-item.off {
     opacity: 0.4;
 }
@@ -4242,15 +4508,36 @@ body {
     padding: 10px 0;
 }
 
-.kg-detail-stats span {
+.kg-detail-stats button {
     flex: 1;
+    min-width: 0;
     text-align: center;
+    font: inherit;
     font-size: 11px;
     color: var(--text-muted);
     background: #fff;
     border: 1px solid var(--border-color);
     border-radius: 8px;
     padding: 6px 2px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.kg-detail-stats button:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.kg-detail-stats button.active {
+    color: var(--primary);
+    background: rgba(59, 130, 246, 0.07);
+    border-color: rgba(59, 130, 246, 0.45);
+    box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.08);
+}
+
+.kg-detail-stats button:focus-visible {
+    outline: 2px solid rgba(59, 130, 246, 0.35);
+    outline-offset: 2px;
 }
 
 .kg-detail-stats b {
@@ -4258,6 +4545,10 @@ body {
     font-size: 14px;
     color: var(--text-main);
     margin-top: 2px;
+}
+
+.kg-detail-stats button.active b {
+    color: var(--primary);
 }
 
 .kg-detail-scroll {
@@ -4327,26 +4618,23 @@ body {
     white-space: nowrap;
 }
 
-.kg-rel-tag {
-    font-size: 10.5px;
-    color: var(--text-muted);
-    background: #f1f5f9;
-    padding: 1px 6px;
-    border-radius: 4px;
+/* 无得分率占位：本期无作答证据 / 未学 / 仅有周期外历史证据时，得分率位恒显示「-」。
+   不再用「未检测」长文案挤占 300px 面板，也不得补 0 冒充数值（未知 ≠ 未掌握） */
+.kg-rel-rate-none {
+    font-size: 11px;
+    color: #94a3b8;
     flex-shrink: 0;
+    min-width: 32px;
+    text-align: right;
 }
 
-.kg-rel-count {
-    font-size: 10.5px;
-    color: var(--text-muted);
-    flex-shrink: 0;
-}
-
-/* 掌握度徽标：前置 / 后续知识行尾部的小型百分比，颜色随档位 */
+/* 得分率位右对齐成列：知识点名左侧伸展，分数统一靠右，去除标签后行尾保持整齐 */
 .kg-rel-mastery {
     font-size: 10.5px;
     font-weight: 700;
     flex-shrink: 0;
+    min-width: 32px;
+    text-align: right;
 }
 
 /* 断层链警示：前置行命中（当前节点 <60 且前置 <70）红底 + 断层 chip */
@@ -4546,13 +4834,6 @@ body {
     color: var(--primary);
     font-weight: 700;
     letter-spacing: 0.3px;
-}
-
-.kg-diag-note {
-    font-size: 12px;
-    color: var(--text-muted);
-    margin-top: 3px;
-    line-height: 1.55;
 }
 
 .kg-diag-bd {
@@ -4803,20 +5084,6 @@ body {
 
 .kg-ach-more:hover {
     text-decoration: underline;
-}
-
-.kg-diag-foot {
-    font-size: 11.5px;
-    color: var(--text-muted);
-    line-height: 1.7;
-    border-top: 1px dashed var(--border-color);
-    padding-top: 10px;
-    margin-top: 2px;
-}
-
-.kg-diag-foot b {
-    color: var(--text-main);
-    font-weight: 600;
 }
 
 /* 通用小标签 */
@@ -5151,6 +5418,20 @@ body {
     color: var(--text-main);
 }
 
+.kg-conf-endpoint {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.kg-conf-endpoint em {
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
 .kg-conf-vs i {
     font-style: normal;
     font-size: 10px;
@@ -5162,7 +5443,7 @@ body {
     letter-spacing: 0.3px;
 }
 
-.kg-conf-hits {
+.kg-conf-level {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -5194,17 +5475,9 @@ body {
     font-size: 11px;
 }
 
-/* ── 子模块 4：题型 × 易错点 ── */
+/* ── 子模块 4：易错点（知识点 → 常见易错 → 易错点） ── */
 .kg-pit-row {
-    display: grid;
-    grid-template-columns: 60px minmax(0, 1fr) 74px 44px;
-    grid-template-rows: auto auto;
-    grid-template-areas:
-        "qt name hit pct"
-        "track track track track";
-    align-items: center;
-    gap: 6px 10px;
-    padding: 9px 12px 10px;
+    padding: 12px;
     background: #fff;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
@@ -5218,91 +5491,182 @@ body {
     box-shadow: 0 2px 8px rgba(239, 68, 68, 0.07);
 }
 
-.kg-pit-qt {
-    grid-area: qt;
-    display: inline-flex;
+.kg-pit-relation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr);
+    align-items: stretch;
+    gap: 10px;
+}
+
+.kg-pit-end {
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid;
+    border-radius: 6px;
+}
+
+.kg-pit-source {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #f8fbff;
+    border-color: rgba(59, 130, 246, 0.2);
+}
+
+.kg-pit-target {
+    background: #fffafa;
+    border-color: rgba(239, 68, 68, 0.2);
+}
+
+.kg-pit-role {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+}
+
+.kg-pit-source .kg-pit-role {
+    color: var(--primary);
+}
+
+.kg-pit-role em {
+    margin-left: 4px;
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+/* 同一知识点关联多个易错点：右侧逐行列出名称与自身得分率，虚线分隔 */
+.kg-pit-target-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.kg-pit-target-item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 0;
+    border-top: 1px dashed rgba(239, 68, 68, 0.2);
+}
+
+.kg-pit-target-item:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.kg-pit-target-item:last-child {
+    padding-bottom: 0;
+}
+
+.kg-pit-target-item .kg-pit-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.kg-pit-target-item .kg-pit-end-rate {
+    margin-top: 0;
+    white-space: nowrap;
+}
+
+.kg-pit-target .kg-pit-role {
+    color: var(--danger);
+}
+
+.kg-pit-kp-name,
+.kg-pit-name {
+    display: block;
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.kg-pit-name {
+    color: var(--text-main);
+}
+
+.kg-pit-link {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 2px 6px;
-    background: rgba(59, 130, 246, 0.1);
-    color: var(--primary);
-    border-radius: 4px;
-    font-size: 11px;
+    color: var(--danger);
+}
+
+.kg-pit-link-line {
+    display: flex;
+    width: 100%;
+    align-items: center;
+}
+
+.kg-pit-link-line::before {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: rgba(239, 68, 68, 0.45);
+}
+
+.kg-pit-link-line::after {
+    content: "›";
+    margin-left: 2px;
+    font-size: 20px;
+    line-height: 1;
+}
+
+.kg-pit-link-label {
+    margin-top: 3px;
+    font-size: 10px;
     font-weight: 600;
     white-space: nowrap;
 }
 
-.kg-pit-name {
-    grid-area: name;
-    color: var(--text-main);
+.kg-pit-end-rate {
+    display: block;
+    margin-top: 6px;
+    color: var(--text-muted);
+    font-size: 11px;
     font-weight: 500;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.5;
 }
 
-.kg-pit-hit {
-    grid-area: hit;
-    text-align: right;
+.kg-pit-end-rate strong {
+    margin-left: 3px;
+    color: var(--danger);
+    font-size: 13px;
     font-weight: 700;
-    font-size: 12px;
 }
 
-.kg-pit-pct {
-    grid-area: pct;
-    text-align: right;
-    font-weight: 700;
-    font-size: 12.5px;
+.kg-pit-meta {
+    margin-top: 8px;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.6;
 }
 
-.kg-pit-hit.hi,
-.kg-pit-pct.hi {
+.kg-pit-meta b {
     color: var(--danger);
 }
 
-.kg-pit-hit.mid,
-.kg-pit-pct.mid {
-    color: var(--warning);
-}
+@media (max-width: 640px) {
+    .kg-pit-relation {
+        grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr);
+        gap: 6px;
+    }
 
-.kg-pit-hit.lo,
-.kg-pit-pct.lo {
-    color: #64748b;
-}
+    .kg-pit-end {
+        padding: 7px 8px;
+    }
 
-.kg-pit-track {
-    grid-area: track;
-    height: 4px;
-    background: #f1f5f9;
-    border-radius: 2px;
-    overflow: hidden;
-    display: block;
-}
-
-.kg-pit-track i {
-    display: block;
-    height: 100%;
-    border-radius: 2px;
-    background: #94a3b8;
-}
-
-.kg-pit-track i.hi {
-    background: linear-gradient(90deg, #fb923c, #ef4444);
-}
-
-.kg-pit-track i.mid {
-    background: linear-gradient(90deg, #fbbf24, #f59e0b);
-}
-
-.kg-pit-track i.lo {
-    background: linear-gradient(90deg, #93c5fd, #3b82f6);
-}
-
-.kg-pit-kp {
-    grid-column: 1 / -1;
-    font-size: 11px;
-    color: var(--text-muted);
-    margin-top: 2px;
+    /* 窄屏下易错点名称与得分率上下堆叠，避免名称逐字换行 */
+    .kg-pit-target-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+    }
 }
 
 /* ── F14：前序断层卡（可点击 + 证据断点） ── */
@@ -5345,55 +5709,6 @@ body {
 
 
 
-.kg-ev-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 12px;
-}
-
-.kg-ev-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 10px;
-    border-radius: 14px;
-    font-size: 12px;
-    font-weight: 600;
-    border: 1px solid transparent;
-}
-
-.kg-ev-chip i {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-
-.kg-ev-chip.ev-period {
-    background: rgba(59, 130, 246, 0.08);
-    color: var(--primary);
-    border-color: rgba(59, 130, 246, 0.22);
-}
-
-.kg-ev-chip.ev-history {
-    background: rgba(6, 182, 212, 0.08);
-    color: var(--info);
-    border-color: rgba(6, 182, 212, 0.22);
-}
-
-.kg-ev-chip.ev-none {
-    background: rgba(245, 158, 11, 0.1);
-    color: var(--warning);
-    border-color: rgba(245, 158, 11, 0.3);
-}
-
-.kg-ev-chip.ev-unlearned {
-    background: #f1f5f9;
-    color: var(--text-muted);
-    border-color: var(--border-color);
-}
-
 .kg-ev-badge {
     display: inline-flex;
     align-items: center;
@@ -5424,64 +5739,6 @@ body {
 .kg-ev-badge.ev-unlearned {
     background: #f1f5f9;
     color: var(--text-muted);
-}
-
-.kg-ev-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.kg-ev-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    padding: 8px 12px;
-    background: #fff;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    font-size: 12.5px;
-    cursor: pointer;
-    transition: var(--transition);
-}
-
-.kg-ev-item:hover {
-    border-color: rgba(245, 158, 11, 0.45);
-    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.08);
-    transform: translateX(2px);
-}
-
-.kg-ev-item:focus-visible {
-    outline: 2px solid var(--warning);
-    outline-offset: 2px;
-}
-
-.kg-ev-item b {
-    color: var(--text-main);
-}
-
-.kg-ev-ref {
-    flex: 1;
-    min-width: 240px;
-    font-size: 11.5px;
-    color: var(--text-muted);
-    line-height: 1.5;
-}
-
-.kg-ev-item > i:last-child {
-    color: #cbd5e1;
-    font-size: 11px;
-    flex-shrink: 0;
-}
-
-.kg-ev-note {
-    font-size: 11.5px;
-    color: var(--text-muted);
-    line-height: 1.6;
-    padding: 8px 10px;
-    background: #f8fafc;
-    border-radius: 6px;
 }
 
 /* ── F14：关联诊断 / 分目的加练抽屉（右侧滑入，无全屏遮罩） ── */
@@ -5588,6 +5845,10 @@ body {
     padding: 9px 18px;
     font-size: 13.5px;
     border-radius: 10px;
+}
+
+.rd-foot .btn[hidden] {
+    display: none;
 }
 
 /* 个人视角横幅（学生追踪图谱入口打开关联诊断抽屉时置顶显示） */
@@ -5735,23 +5996,6 @@ body {
     border-color: rgba(59, 130, 246, 0.35);
 }
 
-.rd-rel-chip {
-    font-size: 10.5px;
-    font-weight: 700;
-    padding: 1px 7px;
-    border: 1px solid;
-    border-radius: 8px;
-    flex-shrink: 0;
-}
-
-/* 关系类型标签中性化（前置 / 易混淆 / 后续）：颜色不再编码关系类型，
-   同一行内知识点名称的颜色才是掌握情况（红/黄/绿，灰=暂无证据） */
-.rd-rel-chip.rd-chip-neutral {
-    color: #64748b;
-    border-color: #cbd5e1;
-    background: #f8fafc;
-}
-
 .rd-rel-name {
     font-size: 13px;
     font-weight: 600;
@@ -5768,10 +6012,21 @@ body {
     margin-left: auto;
     display: inline-flex;
     align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 230px;
+}
+
+.rd-rel-act:empty {
+    display: none;
 }
 
 .rd-rel-note {
+    max-width: 230px;
     font-size: 11px;
+    line-height: 1.5;
+    text-align: right;
     color: var(--text-muted);
 }
 
@@ -5779,7 +6034,7 @@ body {
     color: var(--success);
 }
 
-.rd-conf-hits {
+.rd-conf-level {
     font-size: 11px;
     color: var(--warning);
     font-weight: 600;
@@ -5990,6 +6245,7 @@ body {
     font-size: 11.5px;
     color: var(--text-muted);
     line-height: 1.6;
+    overflow-wrap: anywhere;
     margin-bottom: 8px;
 }
 
@@ -6035,9 +6291,14 @@ body {
     font-size: 11px;
     color: var(--text-muted);
     line-height: 1.6;
+    overflow-wrap: anywhere;
     padding: 7px 10px;
     background: #f8fafc;
     border-radius: 6px;
+}
+
+.drill-basis + .drill-basis {
+    margin-top: 6px;
 }
 
 .drill-warn {
@@ -6186,6 +6447,37 @@ body {
     max-height: calc(100vh - 120px);
 }
 
+/* 当前班级（学生追踪自身无班级选择器：从学生学情下钻时继承学科学情筛选栏，只展示不带交互） */
+.st-side-class {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid #f0f2f5;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.st-side-class > i {
+    font-size: 12px;
+    color: var(--primary);
+}
+
+.st-side-class-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.st-side-class-cnt {
+    margin-left: auto;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
 .st-side-tools {
     padding: 14px 14px 10px;
     border-bottom: 1px solid #f0f2f5;
@@ -6254,6 +6546,8 @@ body {
 .st-student-list {
     overflow-y: auto;
     padding: 6px;
+    flex: 1;
+    min-height: 0;   /* 班级行 + 工具行占位后，列表吃剩余高度并在内部滚动，不把侧栏撑破 max-height */
 }
 
 .st-student-item {
@@ -7721,6 +8015,9 @@ body {
 }
 
 .stu-side-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     font-size: 14px;
     font-weight: 600;
     color: var(--text-main);
@@ -7729,7 +8026,49 @@ body {
 
 .stu-side-title i {
     color: var(--primary);
-    margin-right: 6px;
+    margin-right: 0;
+}
+
+.stu-side-title-txt {
+    flex: none;
+}
+
+/* 等级设置入口：贴右对齐的小按钮（与左侧「学情分布」同一行） */
+.stu-level-cfg-btn {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background: #fff;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.stu-level-cfg-btn i {
+    margin-right: 0;
+    color: inherit;
+    font-size: 11px;
+}
+
+.stu-level-cfg-btn:hover {
+    color: var(--primary);
+    border-color: var(--primary);
+    background: rgba(59, 130, 246, 0.06);
+}
+
+/* 等级浮层标题行右侧的口径提示（随阈值变化，语气为「可调」而非固定） */
+.stu-help-tip-cfg {
+    margin-left: 6px;
+    font-size: 11px;
+    font-weight: 400;
+    color: #7dd3c0;
 }
 
 /* ---- 标题问号悬浮说明（等级划分口径） ---- */
@@ -7920,6 +8259,16 @@ body {
     color: var(--text-main);
     text-align: left;
     white-space: normal;
+}
+
+/* 悬停第二行：判定窗起止（把「近 15 天 N 次」与统计区间「纳入 N 次」区分为两套窗口） */
+.stu-watch-tip-sub {
+    display: block;
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px dashed #e2e8f0;
+    color: #64748b;
+    font-size: 11px;
 }
 
 .stu-watch-tip::after {
@@ -8212,8 +8561,23 @@ body {
     text-align: left;
 }
 
+/* 学号：姓名右侧紧邻的固定宽列，与姓名同侧左对齐、等宽数字、弱化色，不抢姓名的视觉主位 */
+.stu-table .stu-th-id {
+    width: 92px;
+    text-align: left;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
 .stu-col-star {
     width: 72px;
+}
+
+/* 表头只放一枚星形图标，列名「关注学生」靠 title 悬停提示，不再占文字位置 */
+.stu-col-star .stu-col-star-icon {
+    font-size: 13px;
+    color: #c3cad6;
+    cursor: default;
 }
 
 .stu-star-btn {
@@ -8243,6 +8607,239 @@ body {
 .stu-num-under {
     text-decoration: underline;
     text-underline-offset: 3px;
+}
+
+/* 列表头部右侧工具区（导出 + 搜索）：与左侧标题组两端对齐 */
+.stu-head-tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* 判定学科下拉：徽章的判定学科就是这个开关，不是普通筛选器。样式对齐搜索框，
+   与「统计区间」在视觉上区分开（那边管 KPI 口径，这边管徽章口径） */
+.stu-subject-select {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px;
+    background: #f4f6f9;
+    border-radius: 6px;
+    color: var(--text-muted);
+    font-size: 12px;
+    cursor: pointer;
+    transition: box-shadow 0.2s;
+}
+
+.stu-subject-select:focus-within {
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.stu-subject-select i {
+    font-size: 11px;
+}
+
+.stu-subject-select select {
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: var(--text-main);
+    outline: none;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+/* 判定学科 + 基准日回显：跟在列表标题后面，弱化色，不抢标题主位 */
+.stu-status-scope {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.stu-status-scope b {
+    color: var(--text-main);
+    font-weight: 600;
+}
+
+/* 「固定长窗，与统计区间无关」标签：徽章口径与页面自选区间是两套窗，用与统计区间不同的形制（胶囊）强化区分 */
+.stu-status-scope-tip {
+    margin-left: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #eef2f7;
+    color: #7b8794;
+    font-size: 11px;
+}
+
+/* 可排序表头：默认灰箭头，当前排序列高亮并显示升/降方向 */
+.stu-table th.stu-th-sort {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: color 0.15s;
+}
+
+.stu-table th.stu-th-sort i {
+    margin-left: 4px;
+    font-size: 10px;
+    color: #c3cad6;
+    vertical-align: middle;
+}
+
+.stu-table th.stu-th-sort:hover,
+.stu-table th.stu-th-sort.active {
+    color: var(--primary);
+}
+
+.stu-table th.stu-th-sort:hover i,
+.stu-table th.stu-th-sort.active i {
+    color: var(--primary);
+}
+
+/* 未提交次数下钻入口：红色下划线数字，点击看具体哪几次没交 */
+.stu-missed-link {
+    color: var(--danger);
+    font-weight: 600;
+    cursor: pointer;
+    border-bottom: 1px dashed rgba(239, 68, 68, 0.5);
+}
+
+.stu-missed-link:hover {
+    color: #c0392b;
+    border-bottom-style: solid;
+}
+
+/* ---- 学生学情弹窗：未提交清单 ---- */
+.stu-mb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.stu-mb-table th {
+    padding: 8px 10px;
+    background: #f7f9fc;
+    color: var(--text-muted);
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.stu-mb-table td {
+    padding: 8px 10px;
+    color: var(--text-main);
+    border-bottom: 1px solid #f2f5f9;
+}
+
+.stu-mb-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.stu-mb-table .stu-mb-name {
+    color: var(--text-main);
+    font-weight: 500;
+}
+
+.stu-mb-miss {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: #fdeeee;
+    color: var(--danger);
+    font-size: 11.5px;
+}
+
+/* ---- 学生学情弹窗：等级阈值设置 ---- */
+/* 四档区间：每行一档，左右两个端点输入；相邻两档共用同一个分界值（镜像框虚线浅蓝底，悬停 title 说明） */
+.stu-cfg-range {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.stu-cfg-range-name {
+    flex-shrink: 0;
+    width: 76px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-main);
+    font-weight: 600;
+}
+
+.stu-cfg-range-name > i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.stu-cfg-range-inputs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.stu-cfg-range input {
+    width: 74px;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: #fff;
+    font-size: 13px;
+    color: var(--text-main);
+    outline: none;
+}
+
+.stu-cfg-range input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+
+/* 固定端点（优秀上限 100 / 待合格下限 0）：不可编辑 */
+.stu-cfg-range input.stu-cfg-bound {
+    background: #f4f6fa;
+    border-style: dashed;
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+/* 共用分界值（可改任一端，另一端同步）：浅蓝底虚线提示“与相邻档同源” */
+.stu-cfg-range input.stu-cfg-mirror {
+    background: #eff4ff;
+    border-style: dashed;
+    border-color: #bcd0f7;
+}
+
+.stu-cfg-range input.stu-cfg-mirror:focus {
+    border-style: solid;
+    border-color: var(--primary);
+}
+
+.stu-cfg-tilde {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.stu-cfg-unit {
+    color: var(--text-muted);
+    font-size: 12px;
+    margin-left: -2px;
+}
+
+.stu-cfg-tip {
+    min-height: 18px;
+    margin: 2px 0 6px;
+    font-size: 12px;
+    color: var(--danger);
 }
 
 /* 学情分布等级徽章 */
@@ -8956,6 +9553,73 @@ body.prd-resizing {
     min-width: 560px;
 }
 
+/* XK-07 标签规则表：固定布局，窄抽屉横向滚动，避免模板列逐字换行 */
+#prd-sec-XK-07 .prd-table-scroll table {
+    min-width: 560px;
+    table-layout: fixed;
+}
+
+#prd-sec-XK-07 .prd-table-scroll th:first-child,
+#prd-sec-XK-07 .prd-table-scroll td:first-child {
+    width: 96px;
+}
+
+/* XK-12 弹窗与抽屉：固定首列宽度，窄抽屉横向滚动，避免长表格压窄表头 */
+#prd-sec-XK-12 .prd-table-scroll table {
+    min-width: 340px;
+    table-layout: fixed;
+}
+
+#prd-sec-XK-12 .prd-table-scroll th:first-child,
+#prd-sec-XK-12 .prd-table-scroll td:first-child {
+    width: 88px;
+}
+
+#prd-sec-XK-12 .prd-sec-body > .prd-table-scroll:first-child th:first-child,
+#prd-sec-XK-12 .prd-sec-body > .prd-table-scroll:first-child td:first-child {
+    width: 112px;
+}
+
+/* XK-08 错因结构分析：自动列宽会把「首次占比 / 基本稳定」这类词拆成两行，
+   改为定宽布局：首列不拆行，第二列定宽，末列吃掉剩余宽度。
+   四张表都是三列，按 .prd-table-scroll 的出现顺序（只数 div，故用 nth-of-type）给变量：
+   1 取数、2 分拣、3 方向短语、4 处置句。靠变量而非 nth-child 选列，增删段落不影响。 */
+#prd-sec-XK-08 .prd-table-scroll table {
+    table-layout: fixed;
+    min-width: 340px;
+}
+
+#prd-sec-XK-08 .prd-table-scroll th:first-child,
+#prd-sec-XK-08 .prd-table-scroll td:first-child {
+    width: var(--xk8-c1, 88px);
+    white-space: nowrap;
+}
+
+#prd-sec-XK-08 .prd-table-scroll th:nth-child(2),
+#prd-sec-XK-08 .prd-table-scroll td:nth-child(2) {
+    width: var(--xk8-c2, 100px);
+}
+
+#prd-sec-XK-08 .prd-sec-body > .prd-table-scroll:nth-of-type(1) {
+    --xk8-c1: 88px;
+    --xk8-c2: 148px;
+}
+
+#prd-sec-XK-08 .prd-sec-body > .prd-table-scroll:nth-of-type(2) {
+    --xk8-c1: 88px;
+    --xk8-c2: 96px;
+}
+
+#prd-sec-XK-08 .prd-sec-body > .prd-table-scroll:nth-of-type(3) {
+    --xk8-c1: 48px;
+    --xk8-c2: 92px;
+}
+
+#prd-sec-XK-08 .prd-sec-body > .prd-table-scroll:nth-of-type(4) {
+    --xk8-c1: 88px;
+    --xk8-c2: 88px;
+}
+
 /* XK-06 热力结论规则表：自动列宽会按内容比例分配，「触发条件」列被压到 38px、表头逐字竖排；
    改为定宽布局：首列 88px（短标签不拆行），其余两列平分剩余宽度 */
 #prd-sec-XK-06 .prd-table-scroll table {
@@ -8966,6 +9630,31 @@ body.prd-resizing {
 #prd-sec-XK-06 .prd-table-scroll td:first-child {
     width: 88px;
     white-space: nowrap;
+}
+
+/* XK-09 教学建议：固定首列宽度，窄抽屉横向滚动；六类建议四列表给更大最小宽 */
+#prd-sec-XK-09 .prd-table-scroll table {
+    min-width: 340px;
+    table-layout: fixed;
+}
+
+#prd-sec-XK-09 .prd-table-scroll th:first-child,
+#prd-sec-XK-09 .prd-table-scroll td:first-child {
+    width: 96px;
+}
+
+#prd-sec-XK-09 .prd-sec-body > .prd-table-scroll:nth-child(5) table {
+    min-width: 620px;
+}
+
+#prd-sec-XK-09 .prd-sec-body > .prd-table-scroll:nth-child(5) th:nth-child(2),
+#prd-sec-XK-09 .prd-sec-body > .prd-table-scroll:nth-child(5) td:nth-child(2) {
+    width: 104px;
+}
+
+#prd-sec-XK-09 .prd-sec-body > .prd-table-scroll:nth-child(5) th:nth-child(4),
+#prd-sec-XK-09 .prd-sec-body > .prd-table-scroll:nth-child(5) td:nth-child(4) {
+    width: 116px;
 }
 
 .prd-content code {

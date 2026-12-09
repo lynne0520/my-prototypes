@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
-  学科学情分析系统 · 一期独立分享版
-  构建时间: 2026-11-02 15:48（多文件工程版：2026-11-03 反向拆分）
-  范围: 学情汇总、知识点分析、学生学情、学生追踪、关联诊断与教学建议。
+  学科学情分析系统 · 二期（自一期独立分享版拆分演进；一期班级层章节与二期学生追踪章节共存于同一工程）
+  构建时间: 2026-11-02 15:48（多文件工程版：2026-11-03 反向拆分；二期学生学情 / 学生追踪改造：2026-12-07）
+  范围: 学情汇总、知识点分析、学生追踪、关联诊断与教学建议。
   边界: 不包含题目生成、组卷配置、mock 题干、保存题库或布置新练习。
   形态: 多文件工程版（index.html + styles/*.css + js/app.js + vendor/echarts.min.js）。
         shared 单文件分享版仍见《学科学情\学科学情_一期独立分享版.html》，双击即开。
@@ -14,8 +14,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>学科学情分析系统 · 一期</title>
-    <link rel="stylesheet" href="styles/app.css">
+    <title>学科学情分析系统 · 二期</title>
+    <link rel="stylesheet" href="styles/app.css?v=20261208h">
     <link rel="stylesheet" href="styles/fontawesome.css">
     <link rel="stylesheet" href="styles/fonts.css">
     <!-- ECharts 5.4.2：本地 vendor 副本，无外部网络请求 -->
@@ -384,7 +384,8 @@
                         <!-- 学年下拉：只展示学年，不展示各学年所带年级班级；查询范围恒取当前学年任教的班级，按所选学年回查历史作业与考试（映射规则见 PRD XK-02，页面不渲染） -->
                         <div class="select-group">
                             <select id="yearAuthSelect" title="教师任教学年；以当前学年任教班级为查询范围，回查所选学年的作业与考试数据">
-                                <option selected>2025-2026学年</option>
+                                <option selected>2026-2027学年</option>
+                                <option>2025-2026学年</option>
                                 <option>2024-2025学年</option>
                                 <option>2023-2024学年</option>
                             </select>
@@ -405,11 +406,15 @@
                                 </ul>
                             </div>
                         </div>
-                        <!-- 学科下拉：演示为双学科教务权限（数学 / 语文）。数学有完整知识体系；语文有任务、有批改但无知识体系，切过去走 L2-a 缺省页（口径见 PRD XK-13），不出现「无可选学科」 -->
+                        <!-- 学科下拉：学情汇总 / 知识点分析 / 学生学情三个页签共用的唯一学科入口。
+                             数学有完整班级层周期数据与知识体系；语文 / 英语 / 物理有任务、有批改，但班级层周期分析与知识体系未接入，
+                             「学情汇总」「知识点分析」走缺省说明，「学生学情」仍按该学科任务池正常判定（有任务无体系 ≠ 无数据） -->
                         <div class="select-group">
-                            <select id="subjectSelect" title="教师教务权限内的学科（演示：数学 / 语文双学科）">
+                            <select id="subjectSelect" title="教师教务权限内的学科，三个页签共用（演示：数学 / 语文 / 英语 / 物理）">
                                 <option selected>数学</option>
                                 <option>语文</option>
+                                <option>英语</option>
+                                <option>物理</option>
                             </select>
                         </div>
                     </div>
@@ -421,7 +426,7 @@
                             <i class="fas fa-calendar-day"></i>
                             <span class="filter-scope-range" id="filterRangeText">2026年9月</span>
                             <span class="filter-scope-sep">·</span>
-                            <span class="filter-scope-count" id="filterCountText">已选 24 份</span>
+                            <span class="filter-scope-count" id="filterCountText">已选 20 份</span>
                             <i class="fas fa-chevron-down filter-scope-caret"></i>
                         </button>
                         <!-- 掌握程度设置：对整体学科学情生效，与学情来源同级放筛选栏；入口随角色权限切换（学科组长及以上可改，其余只读） -->
@@ -429,24 +434,25 @@
                             <i class="fas fa-cog" id="masterySetupIcon"></i>
                             <span id="masterySetupText">设置掌握程度</span>
                                                     </div>
-                        <span class="prd-badge" data-prd="XK-02" title="查看 PRD XK-02：顶部筛选栏">XK-02</span>
+
                     </div>
                 </header>
 
-                <!-- 主页签：学情汇总 / 知识点分析 / 学生学情（filter-bar 下的内容分三个页签） -->
+                <!-- 主页签：学情汇总 / 知识点分析（filter-bar 下的内容分两个页签） -->
                 <div class="subject-main-tabs" id="subjectMainTabs">
                     <span class="subject-main-tab active" data-main-tab="summary">学情汇总</span>
                     <span class="subject-main-tab" data-main-tab="analysis">知识点分析</span>
-                    <!-- 维度子导航：仅「知识点分析」页签激活且维度 ≥2 时展开（chip 由 JS 渲染）；单维度学科不渲染不占位 -->
+                    <!-- 维度子导航：仅「知识点分析」页签激活且维度 ≥2 时展开（chip 由 JS 渲染）；单维度学科不渲染不占位。
+                         位置必须跟紧分析页签之后：它是该页签的子级筛选，展开时后面的「学生学情」整体后移 -->
                     <div class="dim-group dim-collapsed" id="dimGroup">
                         <span class="dim-divider"></span>
                         <div class="dim-chips" id="dimChipGroup">
                             <!-- Injected by JS -->
                         </div>
-                        <span class="prd-badge" data-prd="XK-05" title="查看 PRD XK-05：维度切换与摘要卡">XK-05</span>
+
                     </div>
                     <span class="subject-main-tab" data-main-tab="students">学生学情</span>
-                    <span class="prd-badge" data-prd="XK-03" title="查看 PRD XK-03：主页签">XK-03</span>
+
                 </div>
 
                 <!-- 页签面板：学情汇总（周期学情概览，默认激活） -->
@@ -455,7 +461,7 @@
                 <section class="section-container" id="periodOverviewSection">
                     <div class="section-header">
                         <div class="section-title">
-                            周期学情概览<span class="prd-badge" data-prd="XK-04" title="查看 PRD XK-04：周期学情概览">XK-04</span>
+                            周期学情概览
                         </div>
                         <div class="header-actions">
                             <span class="section-hint" id="periodStatHint">统计区间：2026-W38（09-14 ~ 09-20） · 纳入 6 次任务</span>
@@ -469,13 +475,13 @@
                     <div class="period-layout">
                         <div class="period-chart-panel">
                             <div id="periodTrendChart" style="height: 320px;"></div>
+                            <!-- 未批改说明条：折线在未批改处会断开，这里解释断在哪里、为何不计入（无未批改时整条隐藏） -->
+                            <div class="period-trend-pending" id="periodTrendPending" hidden></div>
                             <div class="chart-legend">
                                 <span class="legend-item"><i class="legend-dot"
                                         style="background:#3b82f6"></i>本班得分率</span>
                                 <span class="legend-item"><i class="legend-dot"
                                         style="background:#94a3b8"></i>年级得分率</span>
-                                <span class="legend-item"><i class="legend-dot"
-                                        style="background:#ef4444"></i>上一周期基准</span>
                                 <span class="legend-item"><i class="legend-shape">▲</i>考试<i
                                         class="legend-shape" style="margin-left:6px">●</i>作业</span>
                             </div>
@@ -529,25 +535,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="glass-card" id="cardSummary4">
-                                <div class="card-content">
-                                    <h3>班级平均得分率</h3>
-                                    <div class="value"><span id="valSummary4">71.1</span><span
-                                            class="value-unit">%</span><span class="badge badge-success"
-                                            id="badgePeriodDelta">环比 +1.3%</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <!-- 年级平均得分率（随班级筛选联动：选中具体班级 → 与班级卡并列；全部班级 → 仅本卡） -->
-                            <div class="glass-card" id="cardSummary6">
-                                <div class="card-content">
-                                    <h3 id="summaryTitle6">年级平均得分率</h3>
-                                    <div class="value"><span id="valSummary6">70</span><span
-                                            class="value-unit">%</span><span class="badge badge-success"
-                                            id="badgeGradeDelta">环比 +0.9%</span>
-                                    </div>
-                                </div>
-                            </div>
+                            <!-- 摘要卡 4「班级平均得分率」与卡 6「年级平均得分率」已取消：得分率口径保留在「学情汇总」周期概览与任务列表，不在知识点分析重复展示 -->
                             <div class="glass-card" id="cardSummary5">
                                 <div class="card-content">
                                     <h3 id="summaryTitle5">顽固薄弱项</h3>
@@ -594,7 +582,7 @@
                             <div class="section-header">
                                 <div class="analysis-heading">
                                     <div class="section-title">
-                                        <span id="sectionTitleText">知识点分析明细</span><span class="prd-badge" data-prd="XK-06" title="查看 PRD XK-06：知识点分析明细">XK-06</span><span class="prd-badge" data-prd="XK-06A" title="查看 PRD XK-06A：周期得分率与时间衰减模型">算法</span>
+                                        <span id="sectionTitleText">知识点分析明细</span>
                                     </div>
                                     <button type="button" class="chapter-toggle" id="btnToggleChapters"
                                         aria-controls="chapterSidebar" aria-expanded="true" aria-label="收起目录">
@@ -669,8 +657,8 @@
                                         </table>
                                     </div>
 
-                                    <!-- 图谱工具栏：深度 / 关系开关 / 标签策略 / 仅看关联（仅关联图谱视图显示；
-                                         置于目录右侧主区顶部，不横跨目录上方） -->
+                                    <!-- 图谱工具栏：深度 / 标签策略 / 仅看关联（仅关联图谱视图显示；
+                                         置于目录右侧主区顶部，不横跨目录上方；关系类型筛选已下线，画布关系固定按默认口径渲染） -->
                                     <div class="kg-toolbar kg-only" id="kgToolbar">
                                         <div class="kg-toolbar-group">
                                             <span class="kg-toolbar-label">深度</span>
@@ -681,19 +669,12 @@
                                             </div>
                                         </div>
                                         <div class="kg-toolbar-group">
-                                            <span class="kg-toolbar-label">关系</span>
-                                            <div class="kg-chip-group" id="kgRelationGroup">
-                                                <span class="kg-chip active" data-rel="prerequisite">前置/后续</span>
-                                                <span class="kg-chip" data-rel="confusable">易混淆</span>
-                                                <span class="kg-chip active" data-rel="structure">树状结构</span>
-                                            </div>
-                                        </div>
-                                        <div class="kg-toolbar-group">
                                             <span class="kg-toolbar-label">标签</span>
+                                            <!-- 文字说明显示策略：简洁=仅一、二级；自动=全部显示并自动隐藏重叠标签；全显=强制全显示不隐藏 -->
                                             <div class="kg-chip-group" id="kgLabelGroup">
-                                                <span class="kg-chip active" data-label="compact">简洁</span>
-                                                <span class="kg-chip" data-label="all">全部</span>
-                                                <span class="kg-chip" data-label="none">隐藏</span>
+                                                <span class="kg-chip active" data-label="compact" title="仅显示一、二级知识点文字，三级不显示">简洁</span>
+                                                <span class="kg-chip" data-label="auto" title="全部知识点显示文字，标签互相重叠时自动隐藏">自动</span>
+                                                <span class="kg-chip" data-label="all" title="强制显示全部知识点文字，重叠也不隐藏">全显</span>
                                             </div>
                                         </div>
                                         <label class="kg-check"><input type="checkbox" id="kgOnlyRelated"> 仅看有关联的知识点</label>
@@ -717,17 +698,17 @@
                                 </aside>
                             </div>
                         </section>
-                        
-                        
+
+
                         <!-- KG Diagnosis Section（迁移自校级学情报告平台 · 班级周期分析报告）
-                             含 4 个子模块：顽固薄弱知识点 / 前序断层归因 TOP / 易混淆知识点 / 题型 × 易错点 -->
+                             含 5 个子模块：顽固薄弱 / 前序断层 / 易混淆 / 易错点 / 已达标 -->
                         <section class="section-container" id="kgDiagnosisSection">
                             <div class="section-header">
                                 <div class="section-title">
-                                    知识图谱诊断<span class="prd-badge" data-prd="XK-07" title="查看 PRD XK-07：知识图谱诊断">XK-07</span><span class="prd-badge" data-prd="XK-07A" title="查看 PRD XK-07A：诊断关系体系与画布边界">规则</span>
+                                    知识图谱诊断
                                 </div>
                                 <div class="header-actions">
-                                    <span class="section-hint" style="font-weight: 400;">基于图谱关系聚合 · 顽固薄弱 / 前序断层 / 易混淆 / 题型易错点 / 前后序证据与分组教学建议</span>
+                                    <span class="section-hint" style="font-weight: 400;">基于知识图谱关系的聚合诊断</span>
                                 </div>
                             </div>
 
@@ -750,13 +731,8 @@
                                 </button>
                                 <button type="button" class="kg-diag-tab" data-diag="pit" role="tab"
                                     aria-selected="false">
-                                    题型易错点
+                                    易错点
                                     <span class="kg-diag-count" id="kgPitCount">0</span>
-                                </button>
-                                <button type="button" class="kg-diag-tab" data-diag="evidence" role="tab"
-                                    aria-selected="false">
-                                    前后序证据
-                                    <span class="kg-diag-count" id="kgEvidenceCount">0</span>
                                 </button>
                                 <button type="button" class="kg-diag-tab" data-diag="ach" role="tab"
                                     aria-selected="false">
@@ -769,49 +745,26 @@
                             <div class="kg-diag-panels">
                                 <!-- 1. 顽固薄弱知识点 -->
                                 <div class="kg-diag-panel active" data-diag="stub" role="tabpanel">
-                                    <div class="kg-diag-note">判定：同一知识点在 ≥3 次不同任务中失分率 ≥40%</div>
                                     <div class="kg-diag-bd" id="kgStubList"></div>
-                                    <div class="kg-diag-foot">与单次分析的区别：单次看「这次哪里错」，周期看「哪些错一直没解决」。本期不做病型五类判断（概念 / 基础 / 方法 / 习惯 / 孤立），所有顽固项给同一条建议：<b>同点巩固 + 变式复测</b>——先复盘各次失分题、归类错因，再用同知识点变式题连续 2 次复测，失分率降到 40% 以下即退出顽固名单；顽固点应安排<b>专项课</b>而非重复讲题。</div>
                                 </div>
 
                                 <!-- 2. 前序断层归因 TOP -->
                                 <div class="kg-diag-panel" data-diag="fault" role="tabpanel">
-                                    <div class="kg-diag-note">按目标知识点掌握度升序 · 回溯前置链，判定根因层</div>
                                     <div class="kg-diag-bd" id="kgFaultList"></div>
-                                    <div class="kg-diag-foot">判定规则：目标知识点掌握度 &lt;60%，且其前置中存在 &lt;70% 的节点 → 根因在前序，沿最弱前置回溯（最多 5 层、跨一级模块停止、环路跳过）至达标节点为止；近 5 层无 &lt;70% 前置则改判本点自身问题。<b>直接讲薄弱点会无效，需先补前序。</b></div>
                                 </div>
 
                                 <!-- 3. 易混淆知识点 -->
                                 <div class="kg-diag-panel" data-diag="conf" role="tabpanel">
-                                    <div class="kg-diag-note">成对辨析清单，替代无效刷题</div>
                                     <div class="kg-diag-bd" id="kgConfList"></div>
-                                    <div class="kg-diag-foot">易混淆错误的特征是：<b>学生不是不会，而是把两个概念用反了</b>。这类错误刷题收益很低，正确做法是成对辨析 + 让学生自己讲出差别。</div>
                                 </div>
 
-                                <!-- 4. 题型 × 易错点 -->
+                                <!-- 4. 易错点 -->
                                 <div class="kg-diag-panel" data-diag="pit" role="tabpanel">
-                                    <div class="kg-diag-note">讲评落点，可直接写进讲评稿</div>
                                     <div class="kg-diag-bd" id="kgPitList"></div>
-                                    <div class="kg-diag-foot">易错点比「错因」更细：错因说明<b>为什么错</b>，易错点说明<b>在哪一步错</b>。命中判定来自阅卷标注 + 客观题规则匹配。</div>
                                 </div>
 
-                                <!-- 5. 前序 / 后序证据总览（同步自讲评试卷 3.0 方案 · 周期汇总版） -->
-                                <div class="kg-diag-panel" data-diag="evidence" role="tabpanel">
-                                    <div class="kg-diag-note">单次作业无法获取前后序作答数据，本模块基于周期内多任务汇总证据</div>
-                                    <div class="kg-diag-bd">
-                                        <div class="kg-ev-chips" id="kgEvidenceChips">
-                                            <!-- Injected by JS -->
-                                        </div>
-                                        <div class="kg-ev-list" id="kgEvidenceList">
-                                            <!-- Injected by JS -->
-                                        </div>
-                                    </div>
-                                    <div class="kg-diag-foot">判断红线：<b>无作答证据 = 未知</b>，先诊断再下结论，不得标为未掌握；<b>未学内容仅衔接</b>不布置加练；<b>班级均值 ≠ 人人有问题</b>，补练按学生分组证据处理。证据与分组均为原型模拟。</div>
-                                </div>
-
-                                <!-- 6. 已达标与进步（正向展示：存量认可 + 增量可见，增强成就感） -->
+                                <!-- 5. 已达标与进步（正向展示：存量认可 + 增量可见，增强成就感） -->
                                 <div class="kg-diag-panel" data-diag="ach" role="tabpanel">
-                                    <div class="kg-diag-note" id="kgAchNote">达标线 ≥80%（随「设置掌握程度」档位联动）</div>
                                     <div class="kg-diag-bd">
                                         <div class="kg-ach-summary" id="kgAchSummary"></div>
                                         <div class="kg-ach-group">
@@ -829,7 +782,6 @@
                                             <span class="kg-ach-more" id="kgAchPassedMore" hidden></span>
                                         </div>
                                     </div>
-                                    <div class="kg-diag-foot">进步判定：首末有效场次得分率提升 ≥8%（得分率 = 100% − 失分率，仅统计周期内考查行）。已达标内容建议转为「减量维持」：每周 1 次滚动复测防回退；<b>新晋达标项建议换情境再测一次</b>确认稳定后，再移出重点清单。</div>
                                 </div>
                             </div>
                         </section>
@@ -838,10 +790,10 @@
                         <section class="section-container" id="causeSection">
                             <div class="section-header">
                                 <div class="section-title">
-                                    错因结构分析<span class="prd-badge" data-prd="XK-08" title="查看 PRD XK-08：错因结构分析">XK-08</span>
+                                    错因结构分析
                                 </div>
                                 <div class="header-actions">
-                                    <span class="section-hint">各次任务失分归因占比 · 首尾对比识别错因迁移 · <em style="font-style:normal; color:var(--warning);">仅智批作业支持错因分析</em></span>
+                                    <span class="section-hint">各次任务失分归因占比 · 首尾对比识别错因迁移 · <em style="font-style:normal; color:var(--warning);">仅主观题智批支持错因分析</em></span>
                                 </div>
                             </div>
                             <div class="cause-layout">
@@ -852,6 +804,7 @@
                                 <div class="cause-insight-panel">
                                     <h4 class="panel-title"> 关键发现</h4>
                                     <div class="insight-list" id="causeFindingList"></div>
+                                    <p class="cause-insight-note"><i class="fas fa-circle-info"></i>升降与幅度由<b>首末占比差</b>判定；「逐场持续 / 波动」由<b>逐场占比序列的相邻差分</b>判定（与堆叠图同源），并非仅凭首末两点推断。</p>
                                 </div>
                             </div>
                         </section>
@@ -860,11 +813,10 @@
                         <section class="section-container" id="teachAdviceSection">
                             <div class="section-header">
                                 <div class="section-title">
-                                    教学建议<span class="prd-badge" data-prd="XK-09" title="查看 PRD XK-09：教学建议">XK-09</span>
+                                    教学建议
                                 </div>
                                 <div class="header-actions">
-                                    <span class="action-link" id="btnExportAdvice"><i class="fas fa-file-export"></i>
-                                        导出建议单</span>
+                                    <span class="action-link" id="btnExportAdvice"><i class="fas fa-file-export"></i> 导出建议单</span>
                                     <span class="section-hint" style="font-weight: 400;">基于周期概览 / 图谱诊断 / 错因分析汇总 · 每条附数据依据与直达入口</span>
                                 </div>
                             </div>
@@ -883,19 +835,16 @@
                         <!-- 左：学情分布柱状图 + 等级筛选（标题问号悬浮展示等级划分口径） -->
                         <aside class="stu-side">
                             <div class="stu-side-title">
-                                <i class="fas fa-chart-bar"></i>学情分布
+                                <i class="fas fa-chart-bar"></i><span class="stu-side-title-txt">学情分布</span>
+                                <!-- 等级口径浮层：正文由 JS 按当前阈值生成（stRenderStuLevelTip），改阈值后不重写 HTML 也不会与分布/筛选打架 -->
                                 <span class="stu-title-help" tabindex="0" aria-label="等级划分说明">
                                     <i class="fas fa-question-circle"></i>
-                                    <span class="stu-help-tip" role="tooltip">
-                                        <b class="stu-help-tip-title">等级划分说明</b>
-                                        <span class="stu-help-row"><i class="stu-help-dot" style="background: var(--success);"></i><b>优秀</b>平均得分率 ≥ 85%</span>
-                                        <span class="stu-help-row"><i class="stu-help-dot" style="background: var(--primary);"></i><b>良好</b>平均得分率 70% ~ 85%</span>
-                                        <span class="stu-help-row"><i class="stu-help-dot" style="background: #d9822b;"></i><b>合格</b>平均得分率 60% ~ 70%</span>
-                                        <span class="stu-help-row"><i class="stu-help-dot" style="background: var(--danger);"></i><b>待合格</b>平均得分率 &lt; 60%</span>
-                                        <span class="stu-help-row"><i class="stu-help-dot" style="background: var(--text-muted);"></i><b>未学习</b>统计区间内作业一次都没交（与徽章「缺交预警」是两套口径：这里只看提交，徽章还看趋势与位置）</span>
-                                        <span class="stu-help-note">平均得分率：统计区间内已提交作业得分率的平均值</span>
-                                    </span>
+                                    <span class="stu-help-tip" role="tooltip" id="stuLevelTip"></span>
                                 </span>
+                                <button type="button" class="stu-level-cfg-btn" id="stuLevelCfgBtn"
+                                    title="等级设置：调整优秀 / 良好 / 合格的得分率分界（只影响等级，不影响状态徽章）">
+                                    <i class="fas fa-sliders"></i>等级设置
+                                </button>
                             </div>
                             <div id="stuDistChart" style="height: 250px;"></div>
                             <div class="stu-level-btns" id="stuLevelBtns">
@@ -908,47 +857,58 @@
                             <div class="stu-panel-head">
                                 <div class="stu-panel-title-wrap">
                                     <h3 class="stu-panel-title" id="stuListTitle">学生列表 (17人)</h3>
-                                    <!-- 状态判定说明入口：hover/聚焦小问号展开完整判定口径浮层（V3.0 四参数 + 九种显示态，完整规则见 PRD XK-10） -->
+                                    <!-- 状态判定说明入口：六种可见徽章 + 平稳；所有判断只使用当前公用统计范围 -->
                                     <span class="stu-watch-wrap">
-                                        <span class="stu-watch-help" tabindex="0" role="button" aria-label="查看状态判定说明（V3.0）">
+                                        <span class="stu-watch-help" tabindex="0" role="button" aria-label="查看状态判定说明">
                                             <i class="fas fa-circle-question"></i>
                                         </span>
                                         <div class="stu-watch-legend">
                                             <div class="stu-watch-legend-head">
-                                                <i class="fas fa-circle-info"></i><span class="stu-watch-legend-title">状态判定说明（V3.0）</span>
-                                                <span class="stu-watch-legend-sub">口径（教师语言）：先看「这个学生比班级平均高/低多少」，抵消试卷难度；再看最近两周跟平时比差多少——差距 10 个百分点以上、且最近连续 2 次同向，才算形成趋势。越早的成绩权重越低（30 天前的那次只算一半）。位置（比班级高还是低）和趋势（比以前好还是差）分开看，不合成一个结论。完整规则见 PRD XK-10。</span>
+                                                <i class="fas fa-circle-info"></i><span class="stu-watch-legend-title">状态判定说明</span>
+                                                <span class="stu-watch-legend-sub">每场任务先算「个人得分率 − 班级得分率」，再比较前后两半的平均差；平均得分率按有效任务算术平均，不做时间衰减。</span>
                                             </div>
-                                            <!-- 九种显示态判定口径：平铺分段排列（非表格/网格），每段 = 状态徽章 + 描述；顺序 = 需关注 → 正向关注 → 不进名单 → 平稳 -->
+                                            <!-- 顺序 = 需关注 → 正向关注 → 观察与数据不足 → 平稳 -->
                                             <div class="stu-watch-legend-list">
-                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-absent">缺交预警</span><span class="stu-watch-legend-txt">连续 2 次没交作业或考试缺考——先联系学生 / 家长确认原因，再判断学业状态（与「数据不足」是两回事）</span></div>
-                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-down">下滑预警</span><span class="stu-watch-legend-txt">近两周比平时低 10 个百分点以上，且最近连续 2 次都在平时水平下方（需优先关注）</span></div>
-                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-low">持续落后</span><span class="stu-watch-legend-txt">平时就比班级平均低 5 个百分点以上，但趋势平稳——属于长期性差距，宜系统性补基础（需关注）</span></div>
-                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-up">进步</span><span class="stu-watch-legend-txt">近两周比平时高 10 个百分点以上，且最近连续 2 次都在平时水平上方（正向关注）</span></div>
-                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-up">位置回升</span><span class="stu-watch-legend-txt">原来比班级平均低 5 个百分点以上，现在已经回到班内中位——趋势不急，但位置追上来了（正向关注）</span></div>
-                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-anomaly">单场异常</span><span class="stu-watch-legend-txt">最近一次比平时低 20 个百分点以上——先核实是否缺考、白卷或录入有误，不进预警名单（不计入需关注）</span></div>
-                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-pend">数据积累中</span><span class="stu-watch-legend-txt">近两周有效任务不足 2 次（例如新转入），暂不判断趋势，等数据补齐（不计入任何名单）</span></div>
-                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-wave">单次波动</span><span class="stu-watch-legend-txt">只有 1 次偏离平时水平，还没形成趋势——不进预警名单，下一次任务继续观察</span></div>
-                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-flat">平稳</span><span class="stu-watch-legend-txt">没有明显上涨或下跌，按既有教学节奏推进（不显示徽章）</span></div>
+                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-absent">未交提醒</span><span class="stu-watch-legend-txt">当前范围内有作业未交或考试缺考——先联系学生 / 家长确认原因，再判断学业状态（需关注）</span></div>
+                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-down">下滑</span><span class="stu-watch-legend-txt">后半段与班级的平均差，比前半段低 10 个百分点以上（需关注）</span></div>
+                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-low">持续落后</span><span class="stu-watch-legend-txt">当前范围内平均低于班级 5 个百分点以上，且没有明显上升或下降趋势（需关注）</span></div>
+                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-up">进步</span><span class="stu-watch-legend-txt">后半段与班级的平均差，比前半段高 10 个百分点以上（正向关注，不计入需关注）</span></div>
+                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-wave">波动</span><span class="stu-watch-legend-txt">当前范围内最高与最低的相对班级差相差 20 个百分点以上，且没有形成单向趋势（继续观察，不计入需关注）</span></div>
+                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-pend">数据不足</span><span class="stu-watch-legend-txt">当前范围内没有任务，或有效任务不足 2 次——不判断趋势，也不计入需关注</span></div>
+                                                <div class="stu-watch-legend-item"><span class="stu-watch-tag wtag-flat">平稳</span><span class="stu-watch-legend-txt">没有明显上涨、下跌或起伏，按既有教学节奏推进（不显示徽章）</span></div>
                                             </div>
-                                            <div class="stu-watch-legend-foot"><i class="fas fa-triangle-exclamation"></i>需关注 = 缺交预警 + 下滑预警 + 持续落后；正向关注 = 进步 + 位置回升（不计入需关注）；单场异常、数据积累中、单次波动不计入任何名单。判定参数只有 4 个：波动带 10 个百分点 · 确认 2 次 · 缺交 2 次 · 半衰期 30 天。结论仅供教师辅助预警，需人工复核。</div>
+                                            <div class="stu-watch-legend-foot"><i class="fas fa-triangle-exclamation"></i>需关注 = 未交提醒 + 下滑 + 持续落后；正向关注 = 进步；波动、数据不足与平稳不计入需关注。判定参数只有 3 个：前后半段趋势带 10 个百分点 · 平均落后线 5 个百分点 · 波动带 20 个百分点。范围缩短到单周时，有效任务可能不足 2 次，此时显示「数据不足」而不强行下结论。结论仅供教师辅助判断，需人工复核。</div>
                                         </div>
                                     </span>
+                                    <span class="prd-badge" data-prd="XK-10" title="查看 PRD XK-10：学生学情">XK-10</span>
+                                    <!-- 统计范围不在本页显示：设置入口在顶部筛选栏「学情来源与统计范围」，实际生效范围会直接反映在徽章、等级人数与分布图上 -->
                                 </div>
-                                <span class="prd-badge" data-prd="XK-10" title="查看 PRD XK-10：学生学情">XK-10</span>
-                                <div class="stu-search">
-                                    <i class="fas fa-search"></i>
-                                    <input type="text" id="stuSearchInput" placeholder="请输入学生姓名">
+                                <div class="stu-head-tools">
+                                    <!-- 学科已合并到顶部筛选栏：本页不再有自己的学科下拉，判定学科跟随顶部，避免两套学科各算一套徽章 -->
+                                    <!-- 搜索在前、导出在后：搜索是高频动作，导出是低频动作，按钮区不抢视线 -->
+                                    <div class="stu-search">
+                                        <i class="fas fa-search"></i>
+                                        <input type="text" id="stuSearchInput" placeholder="请输入学生姓名 / 学号">
+                                    </div>
+                                    <!-- 导出：当前筛选 + 当前排序的全部行（不只当前页），列与页面一一对应 -->
+                                    <span class="st-export stu-export" id="stuExportBtn" title="导出当前筛选与排序结果（CSV）">
+                                        <i class="fas fa-download"></i> 导出
+                                    </span>
                                 </div>
                             </div>
                             <div class="stu-table-wrap">
-                                <table class="st-table stu-table">
+                                <table class="st-table stu-table" id="stuTable">
                                     <thead>
                                         <tr>
-                                            <th class="stu-col-star">标记学生</th>
+                                            <!-- 表头只留星形图标：列名「关注学生」不写进表头，悬停图标由 title 提示 -->
+                                            <th class="stu-col-star"><i class="far fa-star stu-col-star-icon" title="关注学生"></i></th>
                                             <th class="stu-th-name">学生姓名</th>
-                                            <th>未提交次数</th>
-                                            <th>提交率 (%)</th>
-                                            <th>平均得分率 (%)</th>
+                                            <!-- 学号：与姓名同侧左对齐、等宽数字，列宽固定；不参与排序（学号本身已按名单降序） -->
+                                            <th class="stu-th-id">学号</th>
+                                            <!-- 三列可点击排序：首次点击降序，再点切升序；当前排序列箭头高亮 -->
+                                            <th class="stu-th-sort" data-sort="missed" title="按未提交次数排序">未提交次数<i class="fas fa-sort"></i></th>
+                                            <th class="stu-th-sort" data-sort="submitRate" title="按提交率排序">提交率 (%)<i class="fas fa-sort"></i></th>
+                                            <th class="stu-th-sort" data-sort="avgRate" title="按平均得分率排序">平均得分率 (%)<i class="fas fa-sort"></i></th>
                                             <th>学情分布</th>
                                             <th>操作</th>
                                         </tr>
@@ -965,17 +925,19 @@
                     </div>
                 </div><!-- /#studentsTabPanel -->
 
-                <!-- 学科知识体系未接入 · L2-a 缺省页（口径见 PRD XK-13）：演示双学科权限下切到语文时展示。
-                     只做一句说明，不给任何操作指引（产品侧原因，教师无法自助处置）；有任务无体系 ≠ 无数据，因此不显示 0 -->
+                <!-- 学科知识体系未接入 · L2-a 缺省页（口径见 PRD XK-13）：切到非数学学科（语文 / 英语 / 物理）时展示。
+                     只做一句说明，不给任何操作指引（产品侧原因，教师无法自助处置）；有任务无体系 ≠ 无数据，因此不显示 0。
+                     标题与副文案由 applySubjectView 按当前页签（学情汇总 / 知识点分析）覆写 -->
                 <section class="section-container subject-offline" id="subjectOfflineSection" hidden>
                     <div class="section-header">
-                        <div class="section-title">知识点分析<span class="prd-badge" data-prd="XK-13" title="查看 PRD XK-13：缺省页与空态方案">XK-13</span></div>
+                        <div class="section-title" id="subjectOfflineKicker">知识点分析</div>
                     </div>
                     <div class="subject-offline-card">
                         <div class="subject-offline-icon"><i class="fas fa-book-open" aria-hidden="true"></i></div>
                         <div class="subject-offline-main">
-                            <h3 id="subjectOfflineTitle">语文学科知识体系未覆盖</h3>
-                            <p id="subjectOfflineDesc">本周期已有 2 份语文学科任务完成批改，但题库尚未接入语文学科知识体系，暂不提供知识点分析。</p>
+                            <!-- 默认文案只是占位：切到非数学学科时由 applySubjectView 写入具体学科与任务份数 -->
+                            <h3 id="subjectOfflineTitle">学科知识体系未接入</h3>
+                            <p id="subjectOfflineDesc">该学科题库尚未接入知识体系，暂不提供知识点分析；学生状态可在「学生学情」页签查看。</p>
                         </div>
                     </div>
                 </section>
@@ -985,7 +947,7 @@
                      筛选栏与学情来源入口始终可见，因此这里给一个可自助的出口（重新选择任务） -->
                 <section class="section-container subject-offline" id="sourceEmptySection" hidden>
                     <div class="section-header">
-                        <div class="section-title">知识点分析<span class="prd-badge" data-prd="XK-13" title="查看 PRD XK-13：缺省页与空态方案">XK-13</span></div>
+                        <div class="section-title">知识点分析</div>
                     </div>
                     <div class="subject-offline-card">
                         <div class="subject-offline-icon"><i class="fas fa-file-signature" aria-hidden="true"></i></div>
@@ -1005,20 +967,26 @@
                     <div class="st-layout">
                         <!-- 左侧：学生列表 -->
                         <aside class="st-sidebar">
+                            <!-- ① 年级 / 班级筛选：列表自上而下第一层。班级既是筛选也是名册来源，
+                                 换班级 = 原地换名册（学号 / 姓名按班级固定），状态表与全部消费面同步重算 -->
+                            <div class="st-side-scope">
+                                <select id="stClassSelect" class="st-side-select" title="按年级 / 班级筛选学生名册"></select>
+                                <span class="prd-badge" data-prd="ST-01" title="查看 PRD ST-01：学生列表与下钻带入">ST-01</span>
+                            </div>
+                            <!-- ② 搜索姓名 / 学号 ③ 全部 / 已关注学生 -->
                             <div class="st-side-tools">
+                                <div class="st-side-search">
+                                    <input type="text" id="stSearchInput" placeholder="输入学生姓名/学号">
+                                    <i class="fas fa-search"></i>
+                                </div>
                                 <label class="st-side-filter">
-                                    <i class="fas fa-filter"></i>
-                                    <select id="stGroupFilter" title="学生分组">
+                                    <select id="stGroupFilter" title="按关注状态筛选">
                                         <option value="all">全部</option>
-                                        <option value="starred">星标学生</option>
+                                        <option value="starred">已关注学生</option>
                                     </select>
                                 </label>
-                                <div class="st-side-search">
-                                    <i class="fas fa-search"></i>
-                                    <input type="text" id="stSearchInput" placeholder="输入学生姓名/学号">
-                                </div>
-                                <span class="prd-badge" data-prd="ST-01" title="查看 PRD ST-01：学生列表">ST-01</span>
                             </div>
+                            <!-- ④ 学生名单：姓名 + 学号 + 关注状态（星标可点切换） -->
                             <ul class="st-student-list" id="stStudentList">
                                 <!-- Injected by JS -->
                             </ul>
@@ -1029,7 +997,7 @@
                             <header class="st-header">
                                 <!-- 标题行：星标 + 姓名 + 学号 | 数据页签（作业/考试/错题本/知识点分析）同行，竖线间隔，节省纵向空间 -->
                                 <div class="st-title-row">
-                                    <button class="st-star starred" id="stStarBtn" title="收藏学生"><i class="fas fa-star"></i></button>
+                                    <button class="st-star starred" id="stStarBtn" title="关注 / 取消关注该学生"><i class="fas fa-star"></i></button>
                                     <span class="st-name" id="stStudentName">刘鸿锦</span>
                                     <span class="st-no" id="stStudentNo">(40313)</span>
                                     <span class="st-title-divider" aria-hidden="true"></span>
@@ -1130,6 +1098,8 @@
                                         </select>
                                     </div>
                                     <div id="stTrendChart" style="height: 320px;"></div>
+                                    <!-- 未批阅说明条：折线在未批阅处会断开，这里解释断在哪里、为何不计入（无未批阅时整条隐藏） -->
+                                    <div class="st-trend-pending" id="stTrendPending" hidden></div>
                                 </div>
                             </div>
 
@@ -1228,14 +1198,17 @@
                                 </div>
                             </div>
 
+
                             <!-- ===== 知识点分析视图（分析范围：当前学生，结构对齐学科学情-知识点分析） ===== -->
                             <div class="st-view" id="stViewKnowledge" hidden>
                                 <!-- 筛选条（同步学科学情合并方案）：学科独立在下拉；统计时间范围与作业/考试勾选统一收在「学情来源与统计范围」弹窗内一次设定，此处只回显「时间范围 · 已选 N 份」 -->
                                 <div class="st-kp-timebar" id="stKpTimeBar">
                                     <div class="select-group" id="stKpSubjectGroup">
-                                        <select id="stKpSubjectSelect" title="教师教务权限内的学科（演示：数学 / 语文双学科）">
+                                        <select id="stKpSubjectSelect" title="教师教务权限内的学科（演示：数学 / 语文 / 英语 / 物理）">
                                             <option selected>数学</option>
                                             <option>语文</option>
+                                            <option>英语</option>
+                                            <option>物理</option>
                                         </select>
                                     </div>
                                     <div class="filter-count filter-scope" id="stKpFilterCount" role="button" tabindex="0"
@@ -1247,16 +1220,19 @@
                                         <i class="fas fa-chevron-down filter-scope-caret"></i>
                                     </div>
                                     <span class="prd-badge" data-prd="ST-03" title="查看 PRD ST-03：学科与时间筛选条">ST-03</span>
+                                    <!-- 导出个人学情报告（PDF）：口径 = 当前筛选条件（学科 + 统计范围 + 已选任务），见 PRD ST-12；
+                                         维度分析只出表格（树状图 / 关联图谱为交互视图，不导出），维度多于一套时分套依次生成 -->
+                                    <span class="st-export st-kp-report-export" id="stKpReportExport" role="button" tabindex="0"
+                                        title="导出该生当前筛选范围的个人学情报告（PDF）">
+                                        <i class="fas fa-file-pdf"></i> 导出
+                                    </span>
                                 </div>
 
                                 <!-- 模块 01：个人周期学情概览（参考班级周期学情概览：KPI + 得分趋势/周期结论双栏并列） -->
                                 <section class="section-container st-module" id="stKpPeriodSection">
                                     <div class="section-header">
-                                        <div class="section-title"><span class="st-module-num">01</span>
-                                            个人周期学情概览<span class="st-tab-status" id="stKpTabStatus"></span><span class="prd-badge" data-prd="ST-13" title="查看 PRD ST-13：个人周期学情概览">ST-13</span>
-                                        </div>
-                                        <div class="header-actions">
-                                            <span class="section-hint" id="stKpPeriodHint">统计区间：--</span>
+                                        <div class="section-title">
+                                            个人周期学情概览<span class="st-tab-status" id="stKpTabStatus"></span><span class="prd-badge" data-prd="ST-04" title="查看 PRD ST-04：个人周期学情概览">ST-04</span>
                                         </div>
                                     </div>
                                     <div class="period-kpi-grid" id="stKpPeriodKpiGrid">
@@ -1276,10 +1252,9 @@
                                                 <span class="legend-item"><i class="legend-dot" style="background:#94a3b8"></i>班级得分率</span>
                                                 <span class="legend-item"><i class="legend-shape">▲</i>考试<i class="legend-shape" style="margin-left:6px">●</i>作业</span>
                                             </div>
-                                            <!-- 学情状态通俗解读：六状态大白话解释，与该生当前状态动态联动（学生学情页徽章同源） -->
+                                            <!-- 学情状态：仅「状态标签 + 该标签的计算说明」（标签与学生学情页徽章同源，说明为该状态的判定依据与实际数值，与悬停判定依据同一份 rec.reason；不再给教学建议） -->
                                             <div class="st-kp-period-status-note" id="stKpPeriodStatusNote">
                                                 <i class="fas fa-lightbulb"></i>
-                                                <span>学情状态：</span>
                                                 <b id="stKpPeriodStatusPlain">--</b>
                                             </div>
                                             <div class="st-kp-period-trend-empty" id="stKpPeriodTrendEmpty" style="display: none;">
@@ -1297,18 +1272,17 @@
                                 <!-- ===== 模块 02：知识点维度分析（维度切换并入模块头 → 个人教学建议全部内容） ===== -->
                                 <section class="st-module" id="stKpDimensionSection">
                                     <div class="st-module-head">
-                                        <span class="st-module-num">02</span>
                                         <div class="st-module-title">知识点维度分析</div>
                                         <div class="st-kp-dims">
                                             <span class="top-nav-link active" id="stKpTabKp" style="margin-right: 24px; font-size: 14px;">知识点 (86)</span>
                                             <span class="top-nav-link" id="stKpTabAbility" style="font-size: 14px; color: var(--text-muted);">能力 (13)</span>
                                         </div>
-                                        <span class="prd-badge" data-prd="ST-04" title="查看 PRD ST-04：维度切换（并入模块头）">ST-04</span>
+                                        <span class="prd-badge" data-prd="ST-05" title="查看 PRD ST-05：维度切换（并入模块头）">ST-05</span>
                                     </div>
 
                                 <!-- Summary Cards -->
                                 <section class="summary-grid">
-                                    <span class="prd-badge prd-badge-corner" data-prd="ST-05" title="查看 PRD ST-05：摘要卡">ST-05</span>
+                                    <span class="prd-badge prd-badge-corner" data-prd="ST-06" title="查看 PRD ST-06：摘要卡">ST-06</span>
                                     <div class="glass-card" id="stKpCard1">
                                         <div class="card-content">
                                             <h3 id="stKpTitle1">考核项数量</h3>
@@ -1327,7 +1301,8 @@
                                             <div class="value"><span id="stKpVal3">--</span><span class="value-unit">次</span></div>
                                         </div>
                                     </div>
-                                    <div class="glass-card" id="stKpCard4">
+                                    <!-- 卡4 平均掌握度（当前隐藏）：节点掌握度均值与 ST-04「任务得分率均值」是两个口径，页面上并排易被读成同一个数，故不再展示；口径与结构保留在 PRD ST-06 -->
+                                    <div class="glass-card" id="stKpCard4" style="display:none;">
                                         <div class="card-content">
                                             <h3 id="stKpTitle4">节点平均掌握度</h3>
                                             <div class="value"><span id="stKpVal4">--</span><span class="value-unit">%</span><span class="badge badge-success" id="stKpBadge4">与班级 +0.0%</span></div>
@@ -1345,7 +1320,7 @@
                                 <section class="section-container" id="stKpLostSection" style="display:none;">
                                     <div class="section-header">
                                         <div class="section-title">
-                                            个人失分明细<span class="prd-badge" data-prd="ST-09" title="查看 PRD ST-09：个人失分明细（当前隐藏）">ST-09</span>
+                                            个人失分明细<span class="prd-badge" data-prd="ST-10" title="查看 PRD ST-10：个人失分明细（当前隐藏）">ST-10</span>
                                             <span class="section-hint" style="font-weight: 400;">口径：周期内该生有失分记录的<span id="stKpLostLabel">知识点</span> · 失分题次合计与摘要卡一致</span>
                                         </div>
                                         <div class="header-actions">
@@ -1376,7 +1351,7 @@
                                     <div class="section-header">
                                         <div class="analysis-heading">
                                             <div class="section-title">
-                                                <span id="stKpTitleText">知识点分析明细</span><span class="prd-badge" data-prd="ST-06" title="查看 PRD ST-06：知识点分析明细">ST-06</span>
+                                                <span id="stKpTitleText">知识点分析明细</span><span class="prd-badge" data-prd="ST-07" title="查看 PRD ST-07：知识点分析明细">ST-07</span>
                                             </div>
                                             <button type="button" class="chapter-toggle" id="stKpToggleChapters"
                                                 aria-controls="stKpChapterSidebar" aria-expanded="true" aria-label="收起章节目录">
@@ -1495,14 +1470,15 @@
                                     </div>
                                 </section>
 
-                                <!-- 个人知识图谱诊断（顽固薄弱 / 前序断层 / 易混淆 / 题型易错点 / 前后序证据 / 已达标，同步学科学情-知识图谱诊断 6 标签结构） -->
+                                <!-- 个人知识图谱诊断（顽固薄弱 / 前序断层 / 易混淆 / 易错点 / 已达标，与班级「知识图谱诊断」标签集合、标签文案、卡片结构一一对应）
+                                     面板结构与班级侧完全一致：每个标签只渲染清单 / 卡片（.kg-diag-bd），不设面板级判定注释（.kg-diag-note）与脚注（.kg-diag-foot），判定口径统一收在 PRD ST-08 -->
                                 <section class="section-container" id="stKpDiagSection">
                                     <div class="section-header">
                                         <div class="section-title">
-                                            个人知识图谱诊断<span class="prd-badge" data-prd="ST-07" title="查看 PRD ST-07：个人知识图谱诊断">ST-07</span>
+                                            个人知识图谱诊断<span class="prd-badge" data-prd="ST-08" title="查看 PRD ST-08：个人知识图谱诊断">ST-08</span>
                                         </div>
                                         <div class="header-actions">
-                                            <span class="section-hint" style="font-weight: 400;">基于该生周期作答证据 · 顽固薄弱 / 前序断层 / 易混淆 / 题型易错点 / 前后序证据与已达标</span>
+                                            <span class="section-hint" style="font-weight: 400;">基于该生周期作答证据</span>
                                         </div>
                                     </div>
 
@@ -1521,12 +1497,8 @@
                                             <span class="kg-diag-count" id="stKpConfCount">0</span>
                                         </button>
                                         <button type="button" class="kg-diag-tab" data-diag="pit" role="tab" aria-selected="false">
-                                            题型易错点
+                                            易错点
                                             <span class="kg-diag-count" id="stKpPitCount">0</span>
-                                        </button>
-                                        <button type="button" class="kg-diag-tab" data-diag="evidence" role="tab" aria-selected="false">
-                                            前后序证据
-                                            <span class="kg-diag-count" id="stKpEvidenceCount">0</span>
                                         </button>
                                         <button type="button" class="kg-diag-tab" data-diag="ach" role="tab" aria-selected="false">
                                             已达标
@@ -1538,45 +1510,26 @@
                                     <div class="kg-diag-panels">
                                         <!-- 1. 顽固薄弱知识点 -->
                                         <div class="kg-diag-panel active" data-diag="stub" role="tabpanel">
-                                            <div class="kg-diag-note">判定：该生同一知识点在 ≥3 次不同任务中失分率 ≥40%</div>
                                             <div class="kg-diag-bd" id="stKpStubList"></div>
-                                            <div class="kg-diag-foot">与单次分析的区别：单次看「这次哪里错」，周期看「哪些错一直没解决」。本期不区分病型，顽固项统一按<b>同点巩固 + 变式复测</b>编排（复盘失分题 → 变式复测 2 次 → 失分率降到 40% 以下退出名单），以<b>个人专项加练</b>落地而非随堂重复讲题。</div>
                                         </div>
 
                                         <!-- 2. 前序断层归因 TOP -->
                                         <div class="kg-diag-panel" data-diag="fault" role="tabpanel">
-                                            <div class="kg-diag-note">按该生掌握度升序 · 回溯前置链，判定根因层</div>
                                             <div class="kg-diag-bd" id="stKpFaultList"></div>
-                                            <div class="kg-diag-foot" id="stKpFaultFoot">判定规则：该生目标知识点掌握度 &lt;60%，且其前置中存在 &lt;70% 的节点 → 根因在前序，沿最弱前置回溯（最多 5 层、跨一级模块停止、环路跳过）至达标节点为止；近 5 层无 &lt;70% 前置则改判本点自身问题。<b>直接讲薄弱点会无效，需先补前序。</b></div>
                                         </div>
 
                                         <!-- 3. 易混淆知识点 -->
                                         <div class="kg-diag-panel" data-diag="conf" role="tabpanel">
-                                            <div class="kg-diag-note">成对辨析清单，替代无效刷题</div>
                                             <div class="kg-diag-bd" id="stKpConfList"></div>
-                                            <div class="kg-diag-foot">易混淆错误的特征是：<b>学生不是不会，而是把两个概念用反了</b>。这类错误刷题收益很低，正确做法是成对辨析 + 让学生自己讲出差别。</div>
                                         </div>
 
                                         <!-- 4. 题型 × 易错点 -->
                                         <div class="kg-diag-panel" data-diag="pit" role="tabpanel">
-                                            <div class="kg-diag-note">该生个人易错点清单，可直接写进面批记录</div>
                                             <div class="kg-diag-bd" id="stKpPitList"></div>
-                                            <div class="kg-diag-foot">易错点比「错因」更细：错因说明<b>为什么错</b>，易错点说明<b>在哪一步错</b>。命中判定来自阅卷标注 + 客观题规则匹配。</div>
                                         </div>
 
-                                        <!-- 5. 前序 / 后序证据总览（个人口径：该生周期内多任务汇总证据） -->
-                                        <div class="kg-diag-panel" data-diag="evidence" role="tabpanel">
-                                            <div class="kg-diag-note">单次作业无法获取前后序作答数据，本模块基于该生周期内多任务汇总证据</div>
-                                            <div class="kg-diag-bd">
-                                                <div class="kg-ev-chips" id="stKpEvidenceChips"></div>
-                                                <div class="kg-ev-list" id="stKpEvidenceList"></div>
-                                            </div>
-                                            <div class="kg-diag-foot">判断红线：<b>无作答证据 = 未知</b>，先诊断再下结论，不得标为未掌握；<b>未学内容仅衔接</b>不布置加练。证据为原型模拟。</div>
-                                        </div>
-
-                                        <!-- 6. 已达标与进步（正向展示：存量认可 + 增量可见，增强学生信心） -->
+                                        <!-- 5. 已达标与进步（正向展示：存量认可 + 增量可见，增强学生信心） -->
                                         <div class="kg-diag-panel" data-diag="ach" role="tabpanel">
-                                            <div class="kg-diag-note" id="stKpAchNote">达标线 ≥80%（随「设置掌握程度」档位联动）</div>
                                             <div class="kg-diag-bd">
                                                 <div class="kg-ach-summary" id="stKpAchSummary"></div>
                                                 <div class="kg-ach-group">
@@ -1594,19 +1547,19 @@
                                                     <span class="kg-ach-more" id="stKpAchPassedMore" hidden></span>
                                                 </div>
                                             </div>
-                                            <div class="kg-diag-foot">进步判定：首末有效场次得分率提升 ≥8%。该生已达标内容建议转为「减量维持」：每周 1 次滚动复测防回退；<b>新晋达标项建议换情境再测一次</b>确认稳定后，再移出重点关注清单。</div>
                                         </div>
                                     </div>
                                 </section>
+                                </section><!-- /#stKpDimensionSection 模块 02 结束：作用域仅「摘要卡 / 失分明细 / 分析明细 / 知识图谱诊断」 -->
 
-                                <!-- 个人错因结构分析（同步学科学情-错因结构分析，该生各次任务失分归因占比） -->
+                                <!-- 个人错因结构分析：独立卡片（不隶属知识点维度分析）。错因只依赖周期任务序列，与知识点/能力维度无关，故本卡不设维度切换 -->
                                 <section class="section-container" id="stKpCauseSection">
                                     <div class="section-header">
                                         <div class="section-title">
-                                            个人错因结构分析<span class="prd-badge" data-prd="ST-08" title="查看 PRD ST-08：个人错因结构分析">ST-08</span>
+                                            个人错因结构分析<span class="prd-badge" data-prd="ST-09" title="查看 PRD ST-09：个人错因结构分析">ST-09</span>
                                         </div>
                                         <div class="header-actions">
-                                            <span class="section-hint">该生各次任务失分归因占比 · 首尾对比识别错因迁移 · <em style="font-style:normal; color:var(--warning);">仅智批作业支持错因分析</em></span>
+                                            <span class="section-hint">该生各次任务失分归因占比 · 首尾对比识别错因迁移 · <em style="font-style:normal; color:var(--warning);">仅主观题智批支持错因分析</em></span>
                                         </div>
                                     </div>
                                     <div class="cause-layout">
@@ -1621,27 +1574,31 @@
                                     </div>
                                 </section>
 
-                                <!-- 个人教学建议（规则表驱动：汇总该生各诊断结论为可执行动作） -->
+                                <!-- 个人教学建议：独立卡片（不隶属知识点维度分析），规则表驱动汇总该生各诊断结论为可执行动作。
+                                     卡片头带维度切换，与模块 02 头共用同一维度状态，切这里等价于切那边 ——
+                                     建议条目随维度整块重算，数值与知识点分析逐项同源 -->
                                 <section class="section-container" id="stKpAdviceSection">
                                     <div class="section-header">
                                         <div class="section-title">
-                                            个人教学建议<span class="prd-badge" data-prd="ST-10" title="查看 PRD ST-10：个人教学建议">ST-10</span>
-                                            <span class="section-hint" style="font-weight: 400;">基于该生周期作答证据 · 每条附数据依据与直达入口</span>
+                                            个人教学建议<span class="prd-badge" data-prd="ST-11" title="查看 PRD ST-11：个人教学建议">ST-11</span>
+                                            <!-- 维度切换紧跟标题组（靠右会让它看起来像独立的第二组控件） -->
+                                            <div class="kg-chip-group st-adv-dims" id="stKpAdviceDims" role="tablist" aria-label="个人教学建议分析维度">
+                                                <span class="kg-chip active" id="stKpAdviceTabKp" role="tab" aria-selected="true" title="按知识点维度出建议（与「知识点维度分析」同源）">知识点</span>
+                                                <span class="kg-chip" id="stKpAdviceTabAbility" role="tab" aria-selected="false" title="按能力维度出建议（与「知识点维度分析」同源）">能力</span>
+                                            </div>
                                         </div>
                                         <div class="header-actions">
-                                            <span class="action-link" id="stKpAdviceExport"><i class="fas fa-file-export"></i> 导出建议单</span>
+                                            <span class="section-hint" id="stKpAdviceHint" style="font-weight: 400;">当前维度：知识点 · 基于该生周期作答证据 · 数据与知识点分析同源</span>
                                         </div>
                                     </div>
                                     <div class="advice-list" id="stKpAdviceList"></div>
                                     <!-- 个人综合教学建议：复用班级版渲染器，关注范围与文案为该生口径。 -->
                                     <div class="advice-summary" id="stKpAdviceSummary"></div>
                                 </section>
-                                </section><!-- /#stKpDimensionSection 模块 02 结束 -->
                             </div>
-                        </section>
-                    </div>
-
-                </div><!-- /#studentTrackView -->
+                        </section><!-- /#st-main 学生详情主区结束 -->
+                    </div><!-- /.st-layout 学生追踪左右分栏结束 -->
+                </div><!-- /#studentTrackView 学生追踪视图结束 -->
             </main>
         </div>
     </div>
@@ -1676,7 +1633,7 @@
                 <div class="section-container" style="margin-top: 0; padding: 24px;">
                     <div class="section-header">
                         <div class="section-title">
-                            <span id="detailsTitleText">作业考试明细</span><span class="prd-badge" data-prd="XK-11" title="查看 PRD XK-11：作业考试明细详情页">XK-11</span>
+                            <span id="detailsTitleText">作业考试明细</span>
                         </div>
                         <div class="header-actions">
                             <div class="segmented-control" style="margin-bottom: 0;">
@@ -1723,6 +1680,24 @@
         </div>
     </div>
 
+    <!-- 学生追踪-知识点分析：个人学情报告导出预览（筛选条右侧「导出」打开；正文为可打印的报告纸张，
+         「导出 PDF」走系统打印另存为 PDF；原型阶段先出可打印报告页，开发阶段可直接输 PDF，无需中间页面） -->
+    <div class="modal-overlay" id="stKpReportOverlay">
+        <div class="st-rpt-modal">
+            <div class="st-rpt-modal-head">
+                <div class="st-rpt-modal-hd-txt">
+                    <span class="st-rpt-modal-title"><i class="fas fa-file-pdf"></i> 个人学情报告</span>
+                    <span class="st-rpt-modal-hint" id="stKpReportHint">--</span>
+                </div>
+                <div class="st-rpt-modal-ops">
+                    <button type="button" class="st-mb-btn primary" id="stKpReportPrint"><i class="fas fa-download"></i> 导出 PDF</button>
+                    <button type="button" class="st-mb-btn ghost" id="stKpReportClose">关闭</button>
+                </div>
+            </div>
+            <div class="st-rpt-modal-body" id="stKpReportBody"></div>
+        </div>
+    </div>
+
     <!-- 学生追踪-知识点分析：学情来源弹窗（点击时间筛选条「已选：N 份」打开；交互同学科学情-学情来源，作业/考试双栏勾选 + 栏头全选计数 + 确定/取消；置于 body 顶层同理避免 fixed 遮罩包含块劫持） -->
     <div class="modal-overlay" id="stKpFilterModalOverlay">
         <div class="filter-modal source-modal">
@@ -1748,6 +1723,7 @@
                             <option selected>2026-2027学年</option>
                             <option>2025-2026学年</option>
                             <option>2024-2025学年</option>
+                            <option>2023-2024学年</option>
                         </select>
                     </div>
                     <div class="date-range" id="stKpMonthPicker" style="display: none;">
@@ -1904,7 +1880,10 @@
     <div class="modal-overlay" id="filterModalOverlay">
         <div class="filter-modal source-modal">
             <header class="modal-header">
-                <h2>学情来源与统计范围</h2>
+                <div class="modal-title-wrap">
+                    <h2>学情来源与统计范围</h2>
+                    <span class="modal-title-note" id="sourceCapNote"><i class="fas fa-circle-info"></i>最多支持分析 20 份作业或考试</span>
+                </div>
                 <i class="fas fa-times close-modal" id="closeModalIcon"></i>
             </header>
             <!-- 统计时间范围：原筛选栏的档位与日期控件整体迁入，与下方勾选同屏一次设定 -->
@@ -1923,6 +1902,7 @@
                     <!-- 日期控件：随所选档位切换（学年→学年 / 月→月 / 周→自然周 / 自定义→区间） -->
                     <div class="date-range" id="yearRangePicker" style="display: none;">
                         <select id="yearPickSelect">
+                            <option selected>2026-2027学年</option>
                             <option>2025-2026学年</option>
                             <option>2024-2025学年</option>
                             <option>2023-2024学年</option>
@@ -1936,7 +1916,7 @@
                         <input type="week" id="weekPickInput" value="2026-W38" min="2023-W35" max="2026-W41" title="支持跨学年选择教权数据范围内任意自然周（2023-W35 ~ 2026-W41）">
                         <span class="week-hint" id="weekPickHint">09-14 ~ 09-20</span>
                     </div>
-                    <div class="date-range" id="customDateRange" style="display: none;" title="支持跨学年选择；环比 = 起始日期前的等长前置窗口，窗口内无任务时不显示环比">
+                    <div class="date-range" id="customDateRange" style="display: none;" title="支持跨学年选择">
                         <input type="date" id="customDateStart" value="2026-09-01" min="2023-09-01" max="2026-10-12">
                         <span class="date-range-sep">-</span>
                         <input type="date" id="customDateEnd" value="2026-09-15" min="2023-09-01" max="2026-10-12">
@@ -1975,12 +1955,16 @@
                 </section>
             </div>
             <footer class="modal-footer">
-                <div class="modal-scope-echo" title="与筛选栏胶囊同源：时间范围 + 已选份数">
-                    <i class="fas fa-circle-check"></i>
-                    <span class="modal-scope-label">当前范围</span>
-                    <span class="modal-scope-range" id="modalRangeEcho">2026年9月</span>
-                    <span class="filter-scope-sep">·</span>
-                    <span id="modalCountEcho">已选 24 份</span>
+                <div class="modal-footer-left">
+                    <div class="modal-scope-echo" id="sourceScopeEcho" title="与筛选栏胶囊同源：已选份数 + 配额状态（时间范围看筛选栏胶囊）">
+                        <i class="fas fa-circle-check"></i>
+                        <span id="modalCountEcho">已选 20 / 20 份</span>
+                        <span class="modal-scope-state" id="sourceQuotaState" aria-live="polite">已达上限</span>
+                    </div>
+                    <button type="button" class="source-quota-reset" id="btnSourceRecent"
+                        title="按日期从新到旧重新选中最近 20 份，覆盖当前勾选">
+                        <i class="fas fa-rotate-left"></i>恢复最近 20 份
+                    </button>
                 </div>
                 <button class="btn btn-ghost" id="btnCancelModal">取消</button>
                 <button class="btn btn-primary" id="btnConfirmModal">确定</button>
@@ -1996,7 +1980,7 @@
             </div>
             <div class="rd-foot">
                 <button type="button" class="btn btn-ghost" id="relDiagClose">关闭</button>
-                <button type="button" class="btn btn-primary" id="relDiagGenDrill"><i class="fas fa-list-check"></i>
+                <button type="button" class="btn btn-primary" id="relDiagGenDrill" hidden><i class="fas fa-list-check"></i>
                     查看分组教学建议</button>
             </div>
         </aside>
@@ -2026,22 +2010,26 @@
         </aside>
     </div>
 
-    <!-- 学生追踪 / 学生学情 Toast 提示 -->
+    <!-- 学生追踪 Toast 提示 -->
     <div class="st-toast" id="stToast"></div>
 
     <!-- PRD 查看器：浮动入口 + 右侧抽屉（无遮罩，原型与 PRD 可同时查看） -->
     <button type="button" class="prd-fab" id="prdFab" title="查看产品需求文档（PRD）｜可按住拖动"><i class="fas fa-book-open"></i><span>PRD</span></button>
     <aside class="prd-drawer" id="prdDrawer" aria-label="PRD 查看器">
-        <div class="prd-resize-handle" id="prdResizeHandle" title="拖动调节抽屉宽度（双击恢复默认）" aria-hidden="true"></div>
+        <div class="prd-resize-handle" id="prdResizeHandle" title="拖动调节抽屉宽度（双击恢复该形态默认宽度）" aria-hidden="true"></div>
+        <div class="prd-width-tip" id="prdWidthTip" aria-hidden="true"></div>
         <div class="prd-drawer-head">
-            <div class="prd-drawer-title"><i class="fas fa-book-open"></i> 产品需求文档（PRD）<span class="prd-drawer-sub">学科学情一期 · 学生追踪-知识点分析 · Markdown 版</span></div>
+            <div class="prd-drawer-title"><i class="fas fa-book-open"></i> 产品需求文档（PRD）<span class="prd-drawer-sub">学科学情二期 · 学生学情与知识点分析 · Markdown 版</span></div>
+            <button type="button" class="prd-mode-btn" id="prdModeBtn" title="切换查看形态：评审版 = 抽屉悬浮在页面上方，不影响页面；开发版 = 抽屉停靠右侧，页面让位并排核对">
+                <span data-prd-mode="demo">评审版</span><span data-prd-mode="dev">开发版</span>
+            </button>
             <i class="fas fa-download prd-head-btn" id="prdExport" title="导出 PRD（Markdown 文档，含全部本地修改）"></i>
             <i class="fas fa-upload prd-head-btn" id="prdImport" title="导入 PRD 修改（Markdown 文档，按「## 编号 标题」回填正文）"></i>
             <i class="fas fa-times prd-drawer-close" id="prdClose" title="关闭"></i>
         </div>
         <div class="prd-searchbar">
             <i class="fas fa-search"></i>
-            <input type="text" id="prdSearchInput" placeholder="搜索章节标题 / 正文关键词，如「环比」「顽固」「需关注」" autocomplete="off">
+            <input type="text" id="prdSearchInput" placeholder="搜索章节标题 / 正文关键词，如「顽固」「错因」" autocomplete="off">
             <i class="fas fa-times prd-search-clear" id="prdSearchClear" title="清空"></i>
             <div class="prd-search-results" id="prdSearchResults"></div>
         </div>
@@ -2051,7 +2039,7 @@
         </div>
     </aside>
 
-    <script src="js/app.js"></script>
+    <script src="js/app.js?v=20261208r"></script>
 <!-- proto-review-bundle -->
 <script data-proto-review="appearance">
 /* PRD 内容色板与序号外观；编辑、导出和发布共用。 */
