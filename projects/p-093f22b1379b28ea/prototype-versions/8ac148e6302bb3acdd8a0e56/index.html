@@ -15,7 +15,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>学科学情分析系统 · 一期</title>
-    <link rel="stylesheet" href="styles/app.css">
+    <link rel="stylesheet" href="styles/app.css?v=20261214">
     <link rel="stylesheet" href="styles/fontawesome.css">
     <link rel="stylesheet" href="styles/fonts.css">
     <!-- ECharts 5.4.2：本地 vendor 副本，无外部网络请求 -->
@@ -405,11 +405,12 @@
                                 </ul>
                             </div>
                         </div>
-                        <!-- 学科下拉：演示为双学科教务权限（数学 / 语文）。数学有完整知识体系；语文有任务、有批改但无知识体系，切过去走 L2-a 缺省页（口径见 PRD XK-13），不出现「无可选学科」 -->
+                        <!-- 学科下拉：演示为三学科教务权限（数学 / 语文 / 英语）。数学有完整知识体系；语文有任务、有批改但无知识体系，切过去走「无知识点」空态；英语本周期没有任何作业考试，切过去走「无数据」空态（口径见 PRD XK-13），不出现「无可选学科」 -->
                         <div class="select-group">
-                            <select id="subjectSelect" title="教师教务权限内的学科（演示：数学 / 语文双学科）">
+                            <select id="subjectSelect" title="教师教务权限内的学科（演示：数学 / 语文 / 英语）">
                                 <option selected>数学</option>
                                 <option>语文</option>
+                                <option>英语</option>
                             </select>
                         </div>
                     </div>
@@ -495,8 +496,8 @@
 
                 <!-- 页签面板：知识点分析（维度子导航已内嵌主页签栏，此面板不再有独立维度行） -->
                 <div class="subject-tab-panel" id="analysisTabPanel" hidden>
-                <!-- 分析内容区：章节目录仅位于分析明细模块内 -->
-                <div class="content-inner-layout">
+                <!-- 分析内容区：章节目录仅位于分析明细模块内（无知识点 E1 时整块让位给空态卡） -->
+                <div class="content-inner-layout" id="analysisContent">
                     <!-- Main Dynamic Pane -->
                     <div class="right-content-pane">
                         <!-- Summary Cards -->
@@ -526,7 +527,8 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="glass-card" id="cardSummary4">
+                            <!-- 一期隐藏：班级平均得分率 / 年级平均得分率摘要卡（结构与写值逻辑保留，恢复时去掉这两处 hidden 即可） -->
+                            <div class="glass-card" id="cardSummary4" hidden>
                                 <div class="card-content">
                                     <h3>班级平均得分率</h3>
                                     <div class="value"><span id="valSummary4">71.1</span><span
@@ -534,8 +536,8 @@
                                     </div>
                                 </div>
                             </div>
-                            <!-- 年级平均得分率（随班级筛选联动：选中具体班级 → 与班级卡并列；全部班级 → 仅本卡） -->
-                            <div class="glass-card" id="cardSummary6">
+                            <!-- 年级平均得分率（原设计随班级筛选联动：选中具体班级 → 与班级卡并列；全部班级 → 仅本卡；一期一并隐藏） -->
+                            <div class="glass-card" id="cardSummary6" hidden>
                                 <div class="card-content">
                                     <h3 id="summaryTitle6">年级平均得分率</h3>
                                     <div class="value"><span id="valSummary6">70</span><span
@@ -800,10 +802,10 @@
                                     错因结构分析<span class="prd-badge" data-prd="XK-08" title="查看 PRD XK-08：错因结构分析">XK-08</span>
                                 </div>
                                 <div class="header-actions">
-                                    <span class="section-hint">各次任务失分归因占比 · 首尾对比识别错因迁移 · <em style="font-style:normal; color:var(--warning);">仅智批作业支持错因分析</em></span>
+                                    <span class="section-hint">各次任务失分归因占比 · 首尾对比识别错因迁移 · <em style="font-style:normal; color:var(--warning);">仅主观题智批支持错因分析</em></span>
                                 </div>
                             </div>
-                            <div class="cause-layout">
+                            <div class="cause-layout" id="causeLayout">
                                 <div class="cause-chart-panel">
                                     <div id="causeStackChart" style="height: 340px;"></div>
                                     <div class="chart-legend" id="causeLegend"></div>
@@ -813,6 +815,12 @@
                                     <div class="insight-list" id="causeFindingList"></div>
                                     <p class="cause-insight-note"><i class="fas fa-circle-info"></i>升降与幅度由<b>首末占比差</b>判定；「逐场持续 / 波动」由<b>逐场占比序列的相邻差分</b>判定（与堆叠图同源），并非仅凭首末两点推断。</p>
                                 </div>
+                            </div>
+                            <!-- 错因空态 E2（PRD XK-13）：错因只来自智批标注，没有就整块换占位卡，不画空坐标轴 -->
+                            <div class="empty-state empty-state--inline" id="causeEmptyState" hidden>
+                                <img class="empty-state-img" src="assets/empty-no-data.png" alt="暂无错因数据" draggable="false">
+                                <p class="empty-state-title">暂无数据，仅主观题智批支持</p>
+                                <p class="empty-state-desc">所选任务的成绩来自登分或尚未标注错因，无法生成错因构成与迁移分析。</p>
                             </div>
                         </section>
 
@@ -833,41 +841,30 @@
 
                     </div>
                 </div>
+
+                <!-- 无知识点 · E1（口径见 PRD XK-13）：只让「知识点分析」页签让位，「学情汇总」照常有数据。
+                     有任务有批改但无知识点（体系未接入 / 题目未关联），因此整块不出知识点图表，也不给 0。
+                     只有图 + 一句主文案：不带模块标题与 XK-13 徽章（本页签已是「知识点分析」，再标一遍即重复），
+                     也不带补充说明（两种原因对教师都指向同一动作「先把知识点设置好」，多写一行只是噪音）。
+                     E0 现在同样是「图 + 一句话」两层，两者只在作用范围（整页 / 单个页签）与触发条件上不同 -->
+                <div class="empty-state" id="analysisEmptySection" hidden>
+                    <img class="empty-state-img" src="assets/empty-no-data.png" alt="暂无知识点数据" draggable="false">
+                    <p class="empty-state-title" id="analysisEmptyTitle">暂无知识点，请先设置</p>
+                </div>
                 </div><!-- /#analysisTabPanel -->
 
-                <!-- 学科知识体系未接入 · L2-a 缺省页（口径见 PRD XK-13）：演示双学科权限下切到语文时展示。
-                     只做一句说明，不给任何操作指引（产品侧原因，教师无法自助处置）；有任务无体系 ≠ 无数据，因此不显示 0 -->
-                <section class="section-container subject-offline" id="subjectOfflineSection" hidden>
-                    <div class="section-header">
-                        <div class="section-title">知识点分析<span class="prd-badge" data-prd="XK-13" title="查看 PRD XK-13：缺省页与空态方案">XK-13</span></div>
-                    </div>
-                    <div class="subject-offline-card">
-                        <div class="subject-offline-icon"><i class="fas fa-book-open" aria-hidden="true"></i></div>
-                        <div class="subject-offline-main">
-                            <h3 id="subjectOfflineTitle">语文学科知识体系未覆盖</h3>
-                            <p id="subjectOfflineDesc">本周期已有 2 份语文学科任务完成批改，但题库尚未接入语文学科知识体系，暂不提供知识点分析。</p>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- 已选 0 份 · L0-b 缺省页（口径见 PRD XK-13）：学情来源被全部取消勾选时展示。
-                     注意与 L0 区分：这不是「本周期无任务」，任务池里有任务，只是用户没选
-                     筛选栏与学情来源入口始终可见，因此这里给一个可自助的出口（重新选择任务） -->
-                <section class="section-container subject-offline" id="sourceEmptySection" hidden>
-                    <div class="section-header">
-                        <div class="section-title">知识点分析<span class="prd-badge" data-prd="XK-13" title="查看 PRD XK-13：缺省页与空态方案">XK-13</span></div>
-                    </div>
-                    <div class="subject-offline-card">
-                        <div class="subject-offline-icon"><i class="fas fa-file-signature" aria-hidden="true"></i></div>
-                        <div class="subject-offline-main">
-                            <h3>未选择分析数据</h3>
-                            <p>已取消全部任务勾选，当前无可分析数据。</p>
-                            <div class="subject-offline-actions">
-                                <button type="button" class="subject-offline-btn" id="btnReselectTasks">重新选择任务</button>
-                            </div>
-                        </div>
-                    </div>
-                </section>
+                <!-- 页面级空态 · E0 无数据（口径见 PRD XK-13）：学情汇总与知识点分析两个页签都无内容时使用。
+                     只有这一级会遮掉学科主页签；无知识点（E1）已改为只让位知识点分析页签，见 #analysisEmptySection。
+                     与 E1 同构：不带模块标题与 XK-13 徽章（此时上下文由筛选栏里的学科 / 时间 / 班级提供，
+                     再标一遍「学情分析」只是复述），也不带补充说明——「本周期没有任务」教师无从处置，
+                     写出来只是复述主文案。唯一例外是「已取消全部勾选」：那是教师自己造成的、且能自行改回，
+                     故由 renderPageEmpty 给一句说明 + 「重新选择任务」按钮 -->
+                <div class="empty-state" id="pageEmptySection" hidden>
+                    <img class="empty-state-img" src="assets/empty-no-data.png" alt="暂无数据" draggable="false">
+                    <p class="empty-state-title" id="pageEmptyTitle">当前统计范围暂无数据</p>
+                    <p class="empty-state-desc" id="pageEmptyDesc" hidden></p>
+                    <button type="button" class="empty-state-btn" id="btnReselectTasks" hidden>重新选择任务</button>
+                </div>
                 </div><!-- /#subjectView -->
 
                 <!-- ===== 学生追踪视图（sub-nav: 学生追踪，依据原型截图还原） ===== -->
@@ -1378,9 +1375,13 @@
     <!-- PRD 查看器：浮动入口 + 右侧抽屉（无遮罩，原型与 PRD 可同时查看） -->
     <button type="button" class="prd-fab" id="prdFab" title="查看产品需求文档（PRD）｜可按住拖动"><i class="fas fa-book-open"></i><span>PRD</span></button>
     <aside class="prd-drawer" id="prdDrawer" aria-label="PRD 查看器">
-        <div class="prd-resize-handle" id="prdResizeHandle" title="拖动调节抽屉宽度（双击恢复默认）" aria-hidden="true"></div>
+        <div class="prd-resize-handle" id="prdResizeHandle" title="拖动调节抽屉宽度（双击恢复当前形态默认宽度）" aria-hidden="true"></div>
+        <div class="prd-width-tip" id="prdWidthTip"></div>
         <div class="prd-drawer-head">
             <div class="prd-drawer-title"><i class="fas fa-book-open"></i> 产品需求文档（PRD）<span class="prd-drawer-sub">学科学情一期 · 班级层分析 · Markdown 版</span></div>
+            <button type="button" class="prd-mode-btn" id="prdModeBtn" title="切换查看形态：评审版 = 抽屉悬浮在页面上方，不影响页面；开发版 = 抽屉停靠右侧，页面让位并排核对">
+                <span data-prd-mode="demo">评审版</span><span data-prd-mode="dev">开发版</span>
+            </button>
             <i class="fas fa-download prd-head-btn" id="prdExport" title="导出 PRD（Markdown 文档，含全部本地修改）"></i>
             <i class="fas fa-upload prd-head-btn" id="prdImport" title="导入 PRD 修改（Markdown 文档，按「## 编号 标题」回填正文）"></i>
             <i class="fas fa-times prd-drawer-close" id="prdClose" title="关闭"></i>
@@ -1397,7 +1398,7 @@
         </div>
     </aside>
 
-    <script src="js/app.js"></script>
+    <script src="js/app.js?v=20261214b"></script>
 <!-- proto-review-bundle -->
 <script data-proto-review="appearance">
 /* PRD 内容色板与序号外观；编辑、导出和发布共用。 */
