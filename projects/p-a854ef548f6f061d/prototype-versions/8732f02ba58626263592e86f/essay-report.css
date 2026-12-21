@@ -1,0 +1,490 @@
+/* ════════ 班级作文报告私有样式（.rp-scope 作用域；设计令牌见 report.css） ════════ */
+        /* ════════ 班级作文报告私有样式（设计令牌复用 report.css 的 --rp-*） ════════ */
+        .rp-scope .es-qcard { position: relative; background: #fff; border: 1px solid var(--rp-line); border-radius: var(--rp-radius); margin-bottom: var(--rp-gap); scroll-margin-top: var(--rp-mod-offset, 94px); }
+        .rp-scope .es-q-head { display: flex; align-items: center; gap: var(--rp-gap); flex-wrap: wrap; padding: 8px var(--rp-pad-x); border-bottom: 1px solid var(--rp-line); }
+        .rp-scope .es-q-title { font-size: 15px; font-weight: 600; }
+        /* 切题 pill 推到行尾：与左侧「题目属性 tag」拉开视觉归属，折行时仍紧跟其后 */
+        .rp-scope .es-q-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+        .rp-scope .es-pill { border: 1px solid var(--rp-border); background: #fff; color: var(--rp-text2); border-radius: var(--rp-radius); padding: 3px 10px; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .rp-scope .es-pill:hover { border-color: var(--rp-primary-bd); color: var(--rp-primary); }
+        .rp-scope .es-pill.on { background: var(--rp-primary-bg); border-color: var(--rp-primary-bd); color: var(--rp-primary); font-weight: 600; }
+        /* 题目信息区：默认折叠为一行（题干首行），点「展开」显示学科 / 题号 / 文体 / 满分 / 字数 / 智批与完整题干；
+           打印时 CSS 强制展开，纸上信息不减 */
+        .rp-scope .es-q-info { position: relative; padding: 7px var(--rp-pad-x) 9px; font-size: 13px; color: var(--rp-text2); line-height: 1.65; }
+        .rp-scope .es-q-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 7px; }
+        .rp-scope .es-q-info.collapsed .es-q-tags { display: none; }
+        /* 折叠态：题干截断为一行；「展开 / 收起」按钮常驻题干下方水平居中（不再绝对定位到右上角），
+           折叠与展开两种状态下按钮位置完全一致，避免视线在左右之间来回跳 */
+        .rp-scope .es-q-info.collapsed .es-q-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+        .rp-scope .es-q-toggle { display: flex; align-items: center; justify-content: center; gap: 3px; width: 100%; margin-top: 7px; padding: 0; border: 0; background: none; color: var(--rp-primary); font-size: 12px; cursor: pointer; }
+        .rp-scope .es-q-toggle i { font-style: normal; font-size: 10px; }
+        .rp-scope .es-tag { display: inline-block; font-size: 11px; font-weight: 600; border-radius: var(--rp-radius-sm); padding: 1px 7px; border: 1px solid var(--rp-border); color: var(--rp-text2); background: var(--rp-fill); }
+        .rp-scope .es-tag.subj-en { color: var(--rp-primary); background: var(--rp-primary-bg); border-color: var(--rp-primary-bd); }
+        .rp-scope .es-tag.subj-cn { color: var(--rp-warn); background: var(--rp-amber-100); border-color: #ffd591; }
+        .rp-scope .es-tag.err { color: var(--rp-bad); background: var(--rp-red-100); border-color: #fca5a5; }
+        .rp-scope .es-tag.ok { color: var(--rp-good); background: var(--rp-green-100); border-color: #86efac; }
+        .rp-scope .es-tag.hl { color: var(--rp-violet-500); background: var(--rp-violet-100); border-color: #c4b5fd; }
+        .rp-scope .es-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--rp-gap); align-items: start; }
+        .rp-scope .es-grid2w { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--rp-gap); align-items: start; }
+        /* v3：对照卡（病句 / 润色 / 句式）不再单列纵排，两列网格铺排，模块高度减半 */
+        .rp-scope .es-pairs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px var(--rp-gap); align-items: start; }
+        .rp-scope .es-pairs > .es-pair { margin-bottom: 0; }
+        .rp-scope .es-cell { border: 1px solid var(--rp-line); border-radius: var(--rp-radius); padding: 8px 10px; background: #fff; }
+        .rp-scope .es-cell-t { font-size: 13px; font-weight: 600; color: var(--rp-text2); margin-bottom: 5px; display: flex; align-items: baseline; gap: 8px; }
+        .rp-scope .es-cell-t small { font-weight: 400; color: var(--rp-text3); }
+        /* 表格统一走 report.css 的 .tbl 语言（1px 描边 + 表头浅灰），不再单独维护一套「仅底边线」表 */
+        .rp-scope .tbl tr.hl-row td { background: var(--rp-amber-100); }
+        .rp-scope .es-rank-list { display: flex; flex-direction: column; gap: 4px; }
+        .rp-scope .es-rank-item { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+        .rp-scope .es-rank-no { width: 20px; height: 20px; border-radius: 50%; background: var(--rp-line); color: var(--rp-text2); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .rp-scope .es-rank-item.top .es-rank-no { background: var(--rp-primary); color: #fff; }
+        .rp-scope .es-rank-item.low .es-rank-no { background: var(--rp-red-100); color: var(--rp-bad); }
+        .rp-scope .es-rank-item .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rp-scope .es-rank-item .sc { font-weight: 700; font-variant-numeric: tabular-nums; }
+        /* 语文模块 6「作文素材推荐」：成语 / 名言 / 素材三栏并排，栏内条目去重合并、按推荐人数降序；
+           成语为词条徽章，名言为「正文 + 出处」卡，素材为「标题 + 描述」卡，人数悬停可看学生名单 */
+        .rp-scope .es-mats3 { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.05fr) minmax(0, 1.1fr); gap: var(--rp-gap); align-items: start; }
+        .rp-scope .es-mcol { border: 1px solid var(--rp-line); border-radius: var(--rp-radius); background: #fff; padding: 8px 10px; break-inside: avoid; }
+        .rp-scope .es-mcol-t { font-size: 13px; font-weight: 600; color: var(--rp-text2); margin-bottom: 6px; display: flex; align-items: baseline; gap: 8px; }
+        .rp-scope .es-mcol-t small { font-weight: 400; color: var(--rp-text3); }
+        .rp-scope .es-idioms { display: flex; flex-wrap: wrap; gap: 5px; }
+        .rp-scope .es-idiom { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius-sm); background: var(--rp-fill); font-size: 12.5px; color: var(--rp-text); break-inside: avoid; }
+        .rp-scope .es-idiom b { color: var(--rp-good); font-size: 11px; font-variant-numeric: tabular-nums; }
+        .rp-scope .es-quote { padding: 6px 9px; border: 1px solid var(--rp-line); border-left: 3px solid var(--rp-violet-500); border-radius: var(--rp-radius); background: #fff; break-inside: avoid; }
+        .rp-scope .es-quote + .es-quote { margin-top: 5px; }
+        .rp-scope .es-quote-c { font-size: 12.5px; line-height: 1.7; color: var(--rp-text); }
+        .rp-scope .es-quote-f { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; }
+        .rp-scope .es-quote-a { font-size: 11.5px; color: var(--rp-text3); }
+        .rp-scope .es-mats { display: flex; flex-direction: column; gap: 5px; }
+        .rp-scope .es-mat { border: 1px solid var(--rp-line); border-left: 3px solid var(--rp-primary); border-radius: var(--rp-radius); padding: 7px 10px; background: #fff; break-inside: avoid; }
+        .rp-scope .es-mat-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 3px; }
+        .rp-scope .es-mat-t { font-size: 13px; font-weight: 700; color: var(--rp-text); }
+        .rp-scope .es-mat-c { margin-left: auto; flex: none; font-size: 11.5px; color: var(--rp-text3); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-mat-c b { color: var(--rp-primary); }
+        .rp-scope .es-mat-d { font-size: 12.5px; line-height: 1.7; color: var(--rp-text2); }
+        .rp-scope .es-pair { border: 1px solid var(--rp-line); border-left: 3px solid var(--rp-warn); border-radius: var(--rp-radius); padding: 7px 10px; margin-bottom: 6px; background: #fff; }
+        .rp-scope .es-pair.pri { border-left-color: var(--rp-primary); }   /* 表达升级 / 润色 */
+        .rp-scope .es-pair.ok { border-left-color: var(--rp-good); }              /* 亮点 */
+        .rp-scope .es-pair-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+        .rp-scope .es-pair-head + .es-note { margin-top: 0; }
+        .rp-scope .es-pair-head .who { margin-left: auto; font-size: 12px; color: var(--rp-text3); }
+        .rp-scope .es-sent { display: flex; gap: 8px; font-size: 13px; line-height: 1.7; align-items: baseline; }
+        .rp-scope .es-lb { flex-shrink: 0; font-size: 11px; color: var(--rp-text3); border: 1px solid var(--rp-line); border-radius: var(--rp-radius-sm); padding: 0 5px; }
+        .rp-scope .es-del { color: var(--rp-bad); text-decoration: line-through; text-decoration-color: rgba(207, 19, 34, .55); }
+        .rp-scope .es-ins { color: var(--rp-good); text-decoration: none; font-weight: 600; }
+        .rp-scope .es-note { font-size: 12px; color: var(--rp-text3); margin-top: 4px; padding-left: 2px; }
+        /* ── 模块 6「学生佳句」：三类维度各自独立分组，按实际内容汇聚为页签 ──
+           层级：维度页签（高级句式 / 高级词汇 / 生动描写）→ 维度块 → 分类块 → 「姓名 + 句子」条目。
+           同一时刻只显示一个维度块；块内左色条 + 浅色标题栏区分归属，条目行左挂姓名徽章 ── */
+        /* 学生佳句维度页签：按本次实际内容生成的维度切换条（最多三个），面板用 hidden 切换；
+           页签色与所属维度一致（句式紫 / 词汇蓝 / 描写青），与维度块色条同源 */
+        .rp-scope .es-bt-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .rp-scope .es-bt-tab { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--rp-border); border-radius: 999px; background: #fff; color: var(--rp-text2); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.6; cursor: pointer; }
+        .rp-scope .es-bt-tab:hover { color: var(--bt-c); border-color: var(--bt-c); }
+        .rp-scope .es-bt-tab.on { color: #fff; background: var(--bt-c); border-color: var(--bt-c); }
+        .rp-scope .es-bt-tab:focus-visible { outline: 2px solid var(--bt-c); outline-offset: 1px; }
+        .rp-scope .es-bt-tab[data-dim="syn"] { --bt-c: var(--rp-violet-500); }
+        .rp-scope .es-bt-tab[data-dim="voc"] { --bt-c: var(--rp-primary); }
+        .rp-scope .es-bt-tab[data-dim="des"] { --bt-c: var(--rp-teal-600); }
+        .rp-scope .es-bt-n { white-space: nowrap; }
+        .rp-scope .es-bt-c { font-size: 11.5px; font-weight: 600; opacity: .78; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .rp-scope .es-bd { border: 1px solid var(--rp-line); border-left: 3px solid var(--bd-c); border-radius: var(--rp-radius); background: #fff; }
+        .rp-scope .es-bd[data-dim="syn"] { --bd-c: var(--rp-violet-500); --bd-bg: var(--rp-violet-100); --bd-bd: #c4b5fd; }
+        .rp-scope .es-bd[data-dim="voc"] { --bd-c: var(--rp-primary); --bd-bg: var(--rp-primary-bg); --bd-bd: var(--rp-primary-bd); }
+        .rp-scope .es-bd[data-dim="des"] { --bd-c: var(--rp-teal-600); --bd-bg: var(--rp-teal-100); --bd-bd: #5eead4; }
+        .rp-scope .es-bd-h { display: flex; align-items: baseline; gap: var(--rp-gap); flex-wrap: wrap; padding: 7px 12px; border-bottom: 1px solid var(--rp-line); background: var(--bd-bg); }
+        .rp-scope .es-bd-n { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: var(--bd-c); }
+        .rp-scope .es-bd-n i { width: 6px; height: 6px; border-radius: 50%; background: var(--bd-c); flex: none; }
+        .rp-scope .es-bd-m { font-size: 11.5px; color: var(--rp-text3); }
+        .rp-scope .es-bd-c { margin-left: auto; font-size: 11.5px; color: var(--rp-text3); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-bd-b { padding: 9px 12px 11px; }
+        /* 分类块：同维度内按类型 / 词条分组，组间以虚线分隔，不叠多层边框 */
+        .rp-scope .es-bgrp + .es-bgrp { margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--rp-line); }
+        .rp-scope .es-bgrp-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
+        .rp-scope .es-bgrp-t { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--rp-text); }
+        /* 分类标签：句式类型 / 描写类型 / 词汇·短语标记 */
+        .rp-scope .es-bgrp-k { display: inline-block; font-size: 11px; font-weight: 600; color: var(--bd-c); background: var(--bd-bg); border: 1px solid var(--bd-bd); border-radius: var(--rp-radius-sm); padding: 0 6px; }
+        /* 词条本体：高级词汇维度的分类名即词条本身 */
+        .rp-scope .es-bgrp-t.is-word { font-size: 13.5px; font-weight: 700; color: var(--bd-c); letter-spacing: .2px; }
+        .rp-scope .es-bgrp-c { font-size: 11.5px; color: var(--rp-text3); }
+        .rp-scope .es-bgrp-c b { color: var(--rp-text2); font-variant-numeric: tabular-nums; }
+        /* 条目行：姓名徽章 + 句子，姓名左挂、句子自适应换行 */
+        .rp-scope .es-bq-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+        .rp-scope .es-bq { display: flex; align-items: baseline; gap: 8px; }
+        .rp-scope .es-bq-n { flex: 0 0 auto; font-size: 12px; font-weight: 600; color: var(--bd-c); background: var(--bd-bg); border: 1px solid var(--bd-bd); border-radius: var(--rp-radius-sm); padding: 1px 8px; white-space: nowrap; }
+        .rp-scope .es-bq-s { font-size: 13px; color: var(--rp-text); line-height: 1.75; }
+        .rp-scope .es-bq-s em { font-style: normal; font-weight: 700; color: var(--bd-c); }
+        /* ── 模块 7「优秀范文明细」（两科共用）：默认得分率 ≥ 75% 名单，
+             工具条给名单计数与手动添加 / 恢复默认，「添加学生」开居中弹窗选候选学生，
+             行内「查看报告」开个人报告、「移除」把该生移出名单并回到候选弹窗 ── */
+        .rp-scope .es-xl-bar { display: flex; align-items: center; gap: var(--rp-gap); flex-wrap: wrap; margin-bottom: 8px; }
+        .rp-scope .es-xl-cnt { font-size: 13px; color: var(--rp-text2); }
+        .rp-scope .es-xl-cnt b { color: var(--rp-text); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-xl-cnt small { margin-left: 6px; font-size: 12px; color: var(--rp-text3); }
+        .rp-scope .es-xl-acts { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+        .rp-scope .es-xl-reset { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--rp-primary); cursor: pointer; }
+        .rp-scope .es-xl-reset:hover { text-decoration: underline; }
+        /* 添加学生候选弹窗：挂 body 下（与 .es-stu-mask 同层级），遮罩自带 .rp-scope */
+        .es-xl-mask { position: fixed; inset: 0; z-index: 1010; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 23, 42, .42); }
+        .rp-scope .es-xl-modal { display: flex; flex-direction: column; width: min(680px, 100%); max-height: 82vh; background: #fff; border-radius: 10px; box-shadow: 0 20px 56px rgba(15, 23, 42, .26); overflow: hidden; }
+        .rp-scope .es-xl-mh { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 11px 16px; border-bottom: 1px solid var(--rp-border); }
+        .rp-scope .es-xl-mh b { font-size: 15px; font-weight: 700; }
+        .rp-scope .es-xl-mc { font-size: 12px; color: var(--rp-text3); }
+        .rp-scope .es-xl-mx { margin-left: auto; border: 0; background: none; padding: 0 2px; font-size: 20px; line-height: 1; color: var(--rp-text3); cursor: pointer; }
+        .rp-scope .es-xl-mx:hover { color: var(--rp-text); }
+        .rp-scope .es-xl-mb { padding: 12px 16px; overflow: auto; }
+        .rp-scope .es-xl-mf { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-top: 1px solid var(--rp-line); background: var(--rp-fill); }
+        .rp-scope .es-xl-mf-t { font-size: 12px; color: var(--rp-text3); }
+        .rp-scope .es-xl-mf .rp-btn { margin-left: auto; }
+        .rp-scope .es-xl-cands { display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow: auto; }
+        .rp-scope .es-xl-mb .es-xl-cands { max-height: none; overflow: visible; gap: 8px; }
+        .rp-scope .es-xl-cand { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--rp-primary-bd); border-radius: 999px; background: #fff; color: var(--rp-text); font: inherit; font-size: 12px; line-height: 1.6; cursor: pointer; }
+        .rp-scope .es-xl-mb .es-xl-cand { padding: 5px 12px; font-size: 13px; }
+        .rp-scope .es-xl-cand:hover { background: var(--rp-primary); border-color: var(--rp-primary); color: #fff; }
+        .rp-scope .es-xl-cand .rt { font-size: 11px; color: var(--rp-text3); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-xl-cand .plus { font-size: 12px; font-weight: 700; color: var(--rp-primary); }
+        .rp-scope .es-xl-cand:hover .rt, .rp-scope .es-xl-cand:hover .plus { color: #fff; }
+        .rp-scope .es-xl-tbl .es-xl-nm { font-weight: 600; }
+        .rp-scope .es-xl-ops { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+        .rp-scope .es-xl-del { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--rp-text3); cursor: pointer; }
+        .rp-scope .es-xl-del:hover { color: var(--rp-bad); text-decoration: underline; }
+        /* 语文名单表（与班级作文报告【定性分析】同列）：定宽列避免长文本撑爆，短列居中、
+           长文本列左对齐并可折行，行内垂直居中；行高与竖向内边距同 .tbl 保持一致 */
+        .rp-scope .es-xl-cn { table-layout: fixed; }
+        .rp-scope .es-xl-cn th, .rp-scope .es-xl-cn td { padding: 6px 7px; vertical-align: middle; word-break: break-word; overflow-wrap: anywhere; }
+        .rp-scope .es-xl-cn .es-xl-c-nm { text-align: center; white-space: nowrap; }
+        .rp-scope .es-xl-cn .es-xl-c-t { text-align: left; color: var(--rp-text2); }
+        .rp-scope .es-xl-cn .es-xl-c-lv { text-align: center; white-space: nowrap; }
+        .rp-scope .es-xl-cn th:first-child { text-align: center; }
+        /* 按钮统一走 report.css 的 .rp-btn.sm，不再维护私有 .es-btn-sm */
+        /* 空态：一行提示的常规呼吸量，不靠空白撑高度 */
+        .rp-scope .es-empty { padding: 12px 16px; text-align: center; color: var(--rp-text3); font-size: 13px; }
+        /* ── 评分维度卡（两科共用）：三维横向三列，每卡 = 维度头（名称 + 星级）+ 内容区
+             星级替代「均分 / 满分」数字，5 星制支持半星，均分 / 满分收进悬停提示；
+             语文卡内是子项行（名称 / 条 / 百分比）；英语无子项，卡内只一条得分率通栏（.cn-dim-rate） ── */
+        .rp-scope .cn-dims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--rp-sub); }
+        .rp-scope .cn-dim { border: 1px solid var(--rp-line); border-radius: var(--rp-radius); padding: 0 14px 9px; background: #fff; }
+        .rp-scope .cn-dim-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 10px 0 8px; border-bottom: 1px solid var(--rp-line); }
+        .rp-scope .cn-dim-n { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+        .rp-scope .cn-dim-n i { width: 3px; height: 14px; border-radius: 2px; }
+        .rp-scope .cn-dim-s { font-size: 20px; line-height: 1; letter-spacing: 2px; }
+        /* 星级（半星制）：双层 ★ 文本——底层灰星定宽、上层彩星按百分比裁宽，0.5 星粒度无需专用图标 */
+        .rp-scope .stars { position: relative; display: inline-block; line-height: 1; white-space: nowrap; }
+        .rp-scope .stars .stars-bg { color: var(--rp-border); }
+        .rp-scope .stars .stars-fg { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; }
+        .rp-scope .cn-it { display: grid; grid-template-columns: 74px minmax(0, 1fr) 46px; column-gap: 14px; align-items: center; padding-top: 8px; }
+        .rp-scope .cn-it-n { font-size: 13px; color: var(--rp-text); }
+        .rp-scope .cn-bar { height: 6px; border-radius: var(--rp-radius-sm); background: var(--rp-line); overflow: hidden; }
+        .rp-scope .cn-bar i { display: block; height: 100%; border-radius: var(--rp-radius-sm); }
+        .rp-scope .cn-it-v { font-size: 13px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+        .rp-scope .cn-it-v small { font-size: 11px; font-weight: 500; color: var(--rp-text3); }
+        /* 英语三维卡：复用 .cn-dim 维度卡，但无 13 子项，卡内只放一条得分率通栏 */
+        .rp-scope .cn-dim-rate { display: flex; align-items: center; gap: 12px; padding-top: 11px; }
+        .rp-scope .cn-dim-rate .cn-bar { flex: 1 1 auto; height: 8px; }
+        .rp-scope .cn-dim-rate .cn-it-v { flex: 0 0 auto; min-width: 36px; }
+        /* 维度卡补充（模块 3，两科共用）：英语另有年级对比行；两科维度卡底部均挂星级分层名单（5 档） */
+        .rp-scope .cn-dim-cmp { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 11.5px; color: var(--rp-text3); }
+        .rp-scope .cn-dim-cmp b { color: var(--rp-text2); font-variant-numeric: tabular-nums; }
+        .rp-scope .cn-dim-cmp .up { color: var(--rp-good); font-weight: 600; }
+        .rp-scope .cn-dim-cmp .down { color: var(--rp-warn); font-weight: 600; }
+        .rp-scope .cn-dim-cmp .flat { color: var(--rp-text3); }
+        .rp-scope .cn-dim-cmp .n { color: var(--rp-text3); }
+        /* 年级对比行里的年级星级：小一号，与行内 11.5px 文案对齐 */
+        .rp-scope .cn-dim-cmp .stars { font-size: 12px; letter-spacing: 1px; }
+        .rp-scope .cn-stars { margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--rp-line); display: flex; flex-direction: column; gap: 3px; }
+        .rp-scope .cn-star-row { display: grid; grid-template-columns: 58px 40px minmax(0, 1fr); gap: 6px; align-items: baseline; font-size: 11.5px; }
+        .rp-scope .cn-star-row.is-empty { opacity: .45; }
+        .rp-scope .cn-star-n { color: var(--rp-amber-500); font-size: 11px; letter-spacing: .5px; white-space: nowrap; }
+        .rp-scope .cn-star-c { color: var(--rp-text2); font-variant-numeric: tabular-nums; }
+        .rp-scope .cn-star-ls { color: var(--rp-text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* ── KPI 卡悬停名单（未交 / 无报告 / 最高分）：整卡 hover 或键盘聚焦触发，打印不出现 ── */
+        .rp-scope .kpi-tipable { position: relative; cursor: help; }
+        .rp-scope .kpi-tipable:hover, .rp-scope .kpi-tipable:focus { border-color: var(--rp-primary-bd); outline: none; }
+        /* 卡头角标：提示“卡内还有一层名单”，不抢主数字 */
+        .rp-scope .kpi-tipable .k-lb::after { content: '▾'; margin-left: 1px; font-size: 10px; line-height: 1; color: var(--rp-text3); opacity: .8; }
+        /* k-ref 里的量化数字（人数 / 并列数 / 最低分）：蓝色高亮，与说明文字拉开层级 */
+        .rp-scope .k-ref .k-num { font-style: normal; font-weight: 700; color: var(--rp-primary); font-variant-numeric: tabular-nums; }
+        .rp-scope .k-tip { display: none; position: absolute; left: 0; top: calc(100% + 4px); z-index: 40; width: max-content; max-width: 264px;
+            padding: 6px 9px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius); background: #fff;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .1); font-size: 12px; line-height: 1.6; color: var(--rp-text2); text-align: left; cursor: default; }
+        .rp-scope .kpi-tipable:hover .k-tip, .rp-scope .kpi-tipable:focus .k-tip, .rp-scope .kpi-tipable:focus-within .k-tip { display: block; }
+        .rp-scope .k-tip .kt-b + .kt-b { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--rp-fill2); }
+        .rp-scope .k-tip .kt-h { display: block; font-weight: 600; color: var(--rp-text); }
+        .rp-scope .k-tip .kt-l { display: block; }
+        .rp-scope .k-tip i { margin-left: 2px; font-style: normal; font-size: 11px; color: var(--rp-text3); }
+        .rp-scope .k-tip i.na { margin-left: 0; }
+        /* ── 汇总结论：取消表格样式，纯文本逐条单行（判定项：结论（本次取值））——
+              无外框 / 无分隔线 / 无列对齐，判定规则统一收进标题旁「?」 ── */
+        .rp-scope .es-cl { margin-top: var(--rp-sub); }
+        .rp-scope .es-cl-h { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; line-height: 1.6; margin-bottom: 2px; }
+        .rp-scope .es-cl-tag { flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--rp-primary); background: var(--rp-primary-bg); border: 1px solid var(--rp-primary-bd); border-radius: var(--rp-radius-sm); padding: 1px 7px; }
+        .rp-scope .es-cl-h b { font-weight: 600; }
+        .rp-scope .es-cl-l { margin: 0; font-size: 13px; line-height: 1.9; color: var(--rp-text2); }
+        .rp-scope .es-cl-l b { font-weight: 600; color: var(--rp-text); }
+        .rp-scope .es-cl-l .cc { font-weight: 600; color: var(--rp-text); }
+        .rp-scope .es-cl-l .cv { color: var(--rp-text3); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-cl-l.hit .cc { color: var(--rp-warn); }
+        /* ── 分数分段（语文一~五类文 / 英语第一~五档）：分段条 + 可点段标签 + 段内名单 ── */
+        .rp-scope .es-seg-bar { display: flex; gap: 2px; height: 30px; }
+        .rp-scope .es-seg-part { flex: 1 1 0; min-width: 4px; padding: 0; border: 0; border-radius: var(--rp-radius-sm); overflow: hidden; color: #fff; font: inherit; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; text-shadow: 0 1px 1px rgba(0, 0, 0, .28); }
+        .rp-scope .es-seg-part:hover { filter: brightness(1.06); }
+        /* 选中态：白描边 + 一圈灰环，在彩色条上仍可辨 */
+        .rp-scope .es-seg-part.on { box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--rp-text3); }
+        .rp-scope .es-seg-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .rp-scope .es-seg-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius); background: #fff; color: var(--rp-text2); font: inherit; font-size: 12px; cursor: pointer; }
+        .rp-scope .es-seg-tag i { align-self: center; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+        .rp-scope .es-seg-tag b { font-size: 13px; font-weight: 700; color: var(--rp-text); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-seg-tag small { font-size: 11px; color: var(--rp-text3); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-seg-tag:hover { border-color: var(--rp-primary-bd); color: var(--rp-primary); }
+        .rp-scope .es-seg-tag.on { background: var(--rp-primary-bg); border-color: var(--rp-primary-bd); color: var(--rp-primary); font-weight: 600; }
+        .rp-scope .es-seg-tag.on b { color: var(--rp-primary); }
+        /* 空段：仍列出以显示分布缺口，但灰显不可点 */
+        .rp-scope .es-seg-tag.off { opacity: .42; cursor: default; }
+        .rp-scope .es-seg-tag.off:hover { border-color: var(--rp-border); color: var(--rp-text2); }
+                /* 段内名单：一格一人的卡片块。姓名与分数锁在同一块内（块边界即分组边界），
+                   下方进度条示意该生得分率；避免多列并排时把 A 的姓名与 B 的分数读成一组 */
+                .rp-scope .es-seg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 8px; align-content: start; min-height: 84px; }
+                /* 卡片宽度必须落在栅格列内：作用域内 box-sizing 是 content-box（见 report.css 的 UA 补偿），
+                   再叠 width:100% 会把 10px×2 内边距 + 1px×2 描边撑到列宽之外，向右侵入 8px 间隙压住邻卡。
+                   故显式 border-box，并去掉多余的 width:100%（栅格项默认 stretch 已铺满列宽） */
+                .rp-scope .es-seg-stu { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm sc" "pg pg"; align-items: baseline; gap: 3px 8px; box-sizing: border-box; min-width: 0; padding: 7px 10px 8px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius); background: #fff; color: var(--rp-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+                .rp-scope .es-seg-stu:hover { border-color: var(--rp-primary-bd); background: var(--rp-primary-bg); }
+                .rp-scope .es-seg-stu:focus-visible { outline: 2px solid var(--rp-primary-bd); outline-offset: 1px; }
+                .rp-scope .es-seg-stu .nm { grid-area: nm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+                .rp-scope .es-seg-stu .sc { grid-area: sc; display: inline-flex; align-items: baseline; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--rp-primary); white-space: nowrap; }
+                .rp-scope .es-seg-stu .sc small { font-weight: 500; font-size: 11px; color: var(--rp-text3); }
+                .rp-scope .es-seg-stu .sc .rt { font-style: normal; font-size: 11.5px; font-weight: 500; color: var(--rp-text3); }
+                .rp-scope .es-seg-stu .pg { grid-area: pg; display: block; height: 3px; margin-top: 5px; border-radius: 2px; background: var(--rp-line); overflow: hidden; }
+                .rp-scope .es-seg-stu .pg i { display: block; height: 100%; border-radius: 2px; background: var(--rp-primary); opacity: .75; }
+        /* ── 错误类型分组柱形（模块 4）：班级 × 年级双柱，类序按班级人次降序；
+             柱高按各系列自身最高人次归一（年级人次量级远大于班级，同一把尺会把班级柱压平），
+             柱顶标实际人次、柱下注「班 N · 级 M」；整组可点，兼作模块 5 的筛选器 ── */
+        .rp-scope .es-cbar-legend { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; font-size: 11.5px; color: var(--rp-text2); }
+        .rp-scope .es-cbar-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+        .rp-scope .es-cbars { display: flex; align-items: flex-end; gap: 4px; max-width: 1040px; padding-bottom: 8px; border-bottom: 1px solid var(--rp-line); }
+        .rp-scope .es-cbar-g { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 5px; border-radius: var(--rp-radius-sm); cursor: pointer; }
+        .rp-scope .es-cbar-g:hover { background: var(--rp-fill2); }
+        .rp-scope .es-cbar-g.on { background: var(--rp-primary-bg); }
+        .rp-scope .es-cbar-pair { display: flex; align-items: flex-end; gap: 3px; height: 132px; }
+        .rp-scope .es-cbar { position: relative; width: 13px; min-height: 2px; border-radius: 2px 2px 0 0; background: var(--rp-primary); opacity: .85; }
+        .rp-scope .es-cbar.is-grade { background: var(--rp-primary-bd); }
+        .rp-scope .es-cbar-g.on .es-cbar { opacity: 1; }
+        .rp-scope .es-cbar i { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10.5px; color: var(--rp-text2); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-cbar-lab { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--rp-text2); }
+        .rp-scope .es-cbar-g.on .es-cbar-lab { color: var(--rp-primary); font-weight: 600; }
+        .rp-scope .es-cbar-sub { font-size: 10.5px; color: var(--rp-text3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        /* ── 类型标签 + 定高内滚面板（英语模块 5 典型错误例句 / 语文模块 5 问题榜共用）：
+             类型按人次降序排成标签，每次只展开一个类型的全部条目；面板定高、内部滚动，
+             切换类型不改变模块占高，下方模块不跳位 ── */
+        .rp-scope .es-tt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+        .rp-scope .es-tt-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--rp-border); border-radius: 13px;
+            background: #fff; color: var(--rp-text2); font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.6; cursor: pointer; }
+        .rp-scope .es-tt-chip b { padding: 0 6px; border-radius: 8px; background: var(--rp-red-100); color: var(--rp-bad); font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .rp-scope .es-tt-chip:hover { border-color: #fca5a5; color: var(--rp-bad); background: #fef2f2; }
+        .rp-scope .es-tt-chip:focus-visible { outline: 2px solid var(--rp-primary-bd); outline-offset: 1px; }
+        .rp-scope .es-tt-chip.on { background: var(--rp-bad); border-color: var(--rp-bad); color: #fff; }
+        .rp-scope .es-tt-chip.on b { background: rgba(255, 255, 255, .22); color: #fff; }
+        
+        .rp-scope .es-tt-body { height: 240px; border: 1px solid var(--rp-line); border-radius: var(--rp-radius); background: #fff; overflow: hidden; }
+        .rp-scope .es-tt-pane { display: none; flex-direction: column; height: 100%; }
+        .rp-scope .es-tt-pane.on { display: flex; }
+        /* 类型头仅打印可见：纸上标签条不输出，每类面板自带类型与计数头 */
+        .rp-scope .es-tt-ph { display: none; align-items: center; gap: 8px; padding: 8px 12px; background: var(--rp-fill2); border-bottom: 1px solid var(--rp-line); }
+        .rp-scope .es-tt-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; padding: 7px 12px; border-bottom: 1px solid var(--rp-line); background: var(--rp-fill); }
+        .rp-scope .es-tt-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #c3cfe2 var(--rp-fill2); }
+        .rp-scope .es-tt-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+        .rp-scope .es-tt-scroll::-webkit-scrollbar-track { background: var(--rp-fill2); }
+        .rp-scope .es-tt-scroll::-webkit-scrollbar-thumb { border-radius: var(--rp-radius-sm); background: #c3cfe2; }
+        .rp-scope .es-tt-scroll::-webkit-scrollbar-thumb:hover { background: #9fb2d0; }
+        /* 表头吸顶：改 separate 布边（collapse 下 sticky 边框会随内容滚走），1px 网格观感不变 */
+        .rp-scope .es-tt-scroll .tbl { border-collapse: separate; border-spacing: 0; }
+        .rp-scope .es-tt-scroll .tbl th, .rp-scope .es-tt-scroll .tbl td { border: 0; border-right: 1px solid var(--rp-line); border-bottom: 1px solid var(--rp-line); }
+        .rp-scope .es-tt-scroll .tbl th { position: sticky; top: 0; z-index: 2; border-top: 1px solid var(--rp-line); }
+        .rp-scope .es-tt-scroll .tbl th:first-child, .rp-scope .es-tt-scroll .tbl td:first-child { border-left: 1px solid var(--rp-line); }
+        .rp-scope .es-err-c { font-size: 12.5px; color: var(--rp-text2); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-err-c b { color: var(--rp-text); }
+        .rp-scope .es-err-stus { flex: 1 1 200px; min-width: 0; font-size: 12px; color: var(--rp-text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* 英语典型错误例句：序号 / 纠错详情（词级差异）/ 说明与知识点 / 原句与修订 / 姓名 */
+        .rp-scope .es-err-tbl { table-layout: fixed; min-width: 740px; }
+        .rp-scope .es-err-tbl .c-num { width: 44px; }
+        .rp-scope .es-err-tbl .c-diff { width: 168px; }
+        .rp-scope .es-err-tbl .c-note { width: 200px; }
+        .rp-scope .es-err-tbl .c-author { width: 84px; }
+        .rp-scope .es-err-tbl td { font-size: 12.5px; }
+        .rp-scope .es-err-tbl td.et { font-size: 12px; color: var(--rp-text2); }
+        /* 纠错详情：只给最小改动词段（原词删除线红 → 改词绿），多处改动逐段换行；
+           ∅ 表示该侧无词（整词删除 / 整词补入，悬停 title 有中文说明） */
+        .rp-scope .es-diff { display: flex; flex-wrap: wrap; gap: 3px 4px; }
+        .rp-scope .es-diff-chip { display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%; padding: 1px 6px;
+            border: 1px solid var(--rp-border); border-radius: 6px; background: var(--rp-fill); font-size: 12px; line-height: 1.6; }
+        .rp-scope .es-diff-chip .o { color: var(--rp-bad); text-decoration: line-through; text-decoration-color: rgba(207, 19, 34, .55); overflow-wrap: anywhere; }
+        .rp-scope .es-diff-chip .n { color: var(--rp-good); font-weight: 700; overflow-wrap: anywhere; }
+        .rp-scope .es-diff-chip .nil { font-size: 11.5px; color: var(--rp-text3); }
+        .rp-scope .es-diff-chip .ar { font-style: normal; font-size: 10.5px; color: var(--rp-text3); }
+        .rp-scope .es-diff-same { font-size: 12px; color: var(--rp-text3); }
+        /* 原句与修订同格对照：删除线原句 → 修订句，宽屏一行读完，窄屏自然折行 */
+        .rp-scope .es-err-tbl td.es-pair { line-height: 1.75; }
+        .rp-scope .es-pair .es-ins { margin-left: 6px; }
+        .rp-scope .es-pair .es-ins::before { content: '→'; margin-right: 5px; font-weight: 400; color: var(--rp-text3); }
+        .rp-scope .es-err-tbl td.au { font-size: 12px; color: var(--rp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* 语文问题榜批注表：批注内容自适应，段落 / 学生定宽；每条批注只挂一位来源学生，不设人次列 */
+        .rp-scope .cn-anno-tbl { table-layout: fixed; min-width: 520px; }
+        .rp-scope .cn-anno-tbl .c-num { width: 44px; }
+        .rp-scope .cn-anno-tbl .c-pos { width: 76px; }
+        .rp-scope .cn-anno-tbl .c-stu { width: 110px; }
+        .rp-scope .cn-anno-tbl td { font-size: 12.5px; }
+        .rp-scope .cn-anno-tbl td.pos { font-size: 12px; color: var(--rp-text3); font-variant-numeric: tabular-nums; }
+        .rp-scope .cn-anno-tbl .stus { font-size: 12px; color: var(--rp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* 语文共性亮点：与问题榜同一套类型标签 + 定高内滚面板，标签改绿色调；
+           一卡一条 = 一位学生的亮点（来源学生 + 段落 + 评语），不做跨学生归并 */
+        .rp-scope .es-tt-good .es-tt-chip b { background: var(--rp-green-100); color: var(--rp-good); }
+        .rp-scope .es-tt-good .es-tt-chip:hover { border-color: #86efac; color: var(--rp-good); background: #f0fdf4; }
+        .rp-scope .es-tt-good .es-tt-chip.on { background: var(--rp-good); border-color: var(--rp-good); color: #fff; }
+        .rp-scope .es-tt-good .es-tt-chip.on b { background: rgba(255, 255, 255, .22); color: #fff; }
+        .rp-scope .cn-hl-list { padding: 8px 10px; }
+        .rp-scope .cn-hl-card { padding: 7px 10px; margin-bottom: 6px; border: 1px solid var(--rp-line); border-left: 3px solid var(--rp-good); border-radius: var(--rp-radius); background: #fff; break-inside: avoid; }
+        .rp-scope .cn-hl-card:last-child { margin-bottom: 0; }
+        .rp-scope .cn-hl-head { display: flex; align-items: center; gap: 8px; }
+        .rp-scope .cn-hl-who { font-size: 12.5px; font-weight: 700; color: var(--rp-text); }
+        .rp-scope .cn-hl-pos { margin-left: auto; font-size: 11.5px; color: var(--rp-text3); font-variant-numeric: tabular-nums; }
+        .rp-scope .cn-hl-quote { margin-top: 4px; font-size: 12.5px; line-height: 1.7; color: var(--rp-text2); }
+        /* 窄屏表格保不住 5 列的最小宽度，横滚时得告诉读者右边还有列 */
+        .rp-scope .es-sent-hint { display: none; margin-top: 5px; font-size: 11.5px; color: var(--rp-text3); }
+        @media screen and (max-width: 900px) { .rp-scope .es-sent-hint { display: block; } }
+        @media screen and (max-width: 1024px) { .rp-scope .cn-dims { grid-template-columns: 1fr; } }
+        /* 平板竖屏：先把纠错详情与说明列收窄，宽度让给原句与修订，避免英文整句折成三行 */
+        @media screen and (max-width: 1100px) { .rp-scope .es-err-tbl .c-diff { width: 132px; } .rp-scope .es-err-tbl .c-note { width: 150px; } }
+        /* 窄屏单列仍用 minmax(0,1fr)：1fr 的 min=auto 会被表内 min-width 撑破整页宽，横滚应收在面板内 */
+        @media screen and (max-width: 900px) { .rp-scope .es-grid2, .rp-scope .es-grid2w, .rp-scope .es-pairs, .rp-scope .es-mats3, .rp-scope .es-model-grid { grid-template-columns: minmax(0, 1fr); } }
+        @media screen and (max-width: 640px) { .rp-scope .cn-it { grid-template-columns: 62px minmax(0, 1fr) 40px; column-gap: 10px; } .rp-scope .es-tt-body { height: 220px; }
+                    /* 维度对比条窄屏折行：nowrap 标签的 min-content 会撑破 flex 行造成整页横溢 */
+                    .rp-scope .es-cbars { flex-wrap: wrap; gap: 6px 4px; }
+                    .rp-scope .es-cbar-g { flex: 1 1 18%; }
+                    .rp-scope .es-cbar-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; } }
+        /* 窄屏标题行已拥挤：pill 回到左对齐，避免右侧留大片空白 */
+        @media screen and (max-width: 480px) { .rp-scope .es-q-pills { margin-left: 0; } }
+        /* ── 学生个人智批报告弹窗（点击档位名单 / 明细表上的学生打开）── */
+        .es-stu-mask { position: fixed; inset: 0; z-index: 1010; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 23, 42, .42); }
+        .es-stu-mask[hidden] { display: none; }
+        .rp-scope .es-stu-modal { display: flex; flex-direction: column; width: min(1120px, 100%); max-height: 90vh; background: #fff; border-radius: 10px; box-shadow: 0 20px 56px rgba(15, 23, 42, .26); overflow: hidden; }
+        .rp-scope .es-stu-head { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--rp-border); }
+        .rp-scope .es-stu-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+        .rp-scope .es-stu-head .es-stu-sub { font-size: 12px; color: var(--rp-text3); }
+        .rp-scope .es-stu-x { margin-left: 0; width: 26px; height: 26px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius-sm); background: #fff; color: var(--rp-text2); font-size: 17px; line-height: 1; cursor: pointer; }
+        .rp-scope .es-stu-x:hover { border-color: var(--rp-primary-bd); color: var(--rp-primary); }
+        .rp-scope .es-stu-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 10px 16px; border-bottom: 1px solid var(--rp-border); background: var(--rp-fill); font-size: 12.5px; color: var(--rp-text2); }
+        .rp-scope .es-stu-info .who { font-size: 15px; font-weight: 700; color: var(--rp-text); }
+        .rp-scope .es-stu-info .sc b { font-size: 22px; font-weight: 700; color: var(--rp-primary); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-stu-info .rt { font-variant-numeric: tabular-nums; }
+        .rp-scope .es-stu-info .lv { padding: 1px 8px; border: 1px solid var(--rp-primary-bd); border-radius: var(--rp-radius-sm); background: var(--rp-primary-bg); color: var(--rp-primary); font-weight: 600; }
+        .rp-scope .es-stu-body { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); flex: 1; min-height: 0; }
+        .rp-scope .es-stu-left { min-width: 0; overflow: auto; padding: 12px 16px 18px; border-right: 1px solid var(--rp-border); }
+        .rp-scope .es-stu-right { min-width: 0; overflow: auto; padding: 12px 16px 18px; background: var(--rp-fill); }
+        .rp-scope .es-stu-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--rp-text); }
+        .rp-scope .es-stu-h::before { content: ''; width: 3px; height: 13px; border-radius: 2px; background: var(--rp-primary); }
+        .rp-scope .es-stu-h small { font-weight: 400; color: var(--rp-text3); }
+        .rp-scope .es-stu-sec + .es-stu-sec { margin-top: 16px; }
+        .rp-scope .es-stu-note { margin: 0 0 10px; padding: 7px 10px; border: 1px dashed var(--rp-border); border-radius: var(--rp-radius); background: #fff; font-size: 12px; color: var(--rp-text3); }
+        .rp-scope .es-stu-item { padding: 8px 10px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius); background: #fff; }
+        .rp-scope .es-stu-item + .es-stu-item { margin-top: 6px; }
+        .rp-scope .es-stu-item .t { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 12px; color: var(--rp-text2); }
+        .rp-scope .es-stu-item .t b { color: var(--rp-text); }
+        .rp-scope .es-stu-item .orig { display: block; font-size: 13px; color: var(--rp-text); line-height: 1.6; }
+        .rp-scope .es-stu-item .corr { display: block; margin-top: 4px; font-size: 13px; line-height: 1.6; }
+        .rp-scope .es-stu-item .corr ins { text-decoration: none; color: #15803d; background: var(--rp-green-100); border-radius: var(--rp-radius-sm); padding: 0 3px; }
+        .rp-scope .es-stu-item .corr del { color: var(--rp-text2); }
+        .rp-scope .es-stu-item .why { display: block; margin-top: 4px; font-size: 12px; color: var(--rp-text3); line-height: 1.6; }
+        .rp-scope .es-stu-dim { display: grid; grid-template-columns: 92px minmax(0, 1fr) 96px; align-items: center; gap: 10px; padding: 4px 0; font-size: 12.5px; }
+        .rp-scope .es-stu-dim .dn { color: var(--rp-text2); }
+        .rp-scope .es-stu-dim .db { height: 16px; border-radius: var(--rp-radius-sm); background: var(--rp-fill2); overflow: hidden; }
+        .rp-scope .es-stu-dim .db i { display: block; height: 100%; border-radius: var(--rp-radius-sm); background: var(--rp-primary); opacity: .85; }
+        .rp-scope .es-stu-dim .dv { text-align: right; font-variant-numeric: tabular-nums; color: var(--rp-text3); }
+        .rp-scope .es-stu-dim .dv b { color: var(--rp-text); font-size: 13px; }
+        .rp-scope .es-stu-dim.sub .dn { padding-left: 12px; color: var(--rp-text3); font-size: 12px; }
+        .rp-scope .es-stu-dim.sub .db { height: 9px; }
+        .rp-scope .es-stu-dim.sub .db i { background: var(--rp-primary); opacity: .55; }
+        .rp-scope .es-stu-empty { padding: 12px; border: 1px dashed var(--rp-border); border-radius: var(--rp-radius); color: var(--rp-text3); font-size: 12.5px; text-align: center; }
+        /* 弹窗内：批注编号圆 / 标签行 / 右栏 tab / 基础数据行 / 综合评价 / 维度星级卡（对齐个人智批报告结构）*/
+        .rp-scope .es-stu-num { flex-shrink: 0; width: 18px; height: 18px; line-height: 18px; border-radius: 50%; background: var(--rp-primary); color: #fff; font-size: 11px; font-weight: 700; text-align: center; }
+        .rp-scope .es-stu-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--rp-border); background: var(--rp-fill); }
+        .rp-scope .es-stu-tag { padding: 1px 8px; border-radius: var(--rp-radius-sm); font-size: 11.5px; font-weight: 600; }
+        .rp-scope .es-stu-tag.err { color: var(--rp-bad); background: var(--rp-red-100); border: 1px solid #fecaca; }
+        .rp-scope .es-stu-tag.ok { color: #15803d; background: var(--rp-green-100); border: 1px solid #86efac; }
+        .rp-scope .es-stu-tabs { display: flex; gap: 2px; margin: 0 0 10px; border-bottom: 1px solid var(--rp-border); }
+        .rp-scope .es-stu-tab { padding: 6px 14px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--rp-text3); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .rp-scope .es-stu-tab:hover { color: var(--rp-text2); }
+        .rp-scope .es-stu-tab.on { color: var(--rp-primary); border-bottom-color: var(--rp-primary); }
+        .rp-scope .es-stu-pane { display: none; }
+        .rp-scope .es-stu-pane.on { display: block; }
+        .rp-scope .es-stu-basic { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 10px; margin-bottom: 10px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius); background: #fff; font-size: 12.5px; color: var(--rp-text3); }
+        .rp-scope .es-stu-basic b { color: var(--rp-text); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-stu-overall { padding: 9px 11px; margin-bottom: 10px; border-left: 3px solid var(--rp-primary); border-radius: 0 var(--rp-radius) var(--rp-radius) 0; background: var(--rp-primary-bg); font-size: 12.5px; line-height: 1.7; color: var(--rp-text2); }
+        .rp-scope .es-stu-overall b { color: var(--rp-text); }
+        .rp-scope .es-stu-dimcard { padding: 9px 11px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius); background: #fff; }
+        .rp-scope .es-stu-dimcard + .es-stu-dimcard { margin-top: 8px; }
+        .rp-scope .es-stu-dimcard .dh { display: flex; align-items: center; gap: 8px; }
+        .rp-scope .es-stu-dimcard .dn2 { font-size: 13px; font-weight: 700; color: var(--rp-text); }
+        .rp-scope .es-stu-dimcard .st { font-size: 12px; letter-spacing: 1px; }
+        .rp-scope .es-stu-dimcard .dc { margin-top: 5px; font-size: 12px; line-height: 1.65; color: var(--rp-text2); }
+        .rp-scope .es-stu-dimcard .es-stu-dim { padding: 2px 0; }
+        /* 弹窗顶部：学生切换器（上一位 / 姓名下拉 / 下一位），与个人报告顶部形态一致 */
+        .rp-scope .es-stu-t { display: flex; flex-direction: column; gap: 2px; }
+        .rp-scope .es-stu-switch { position: relative; display: flex; align-items: center; gap: 6px; margin: 0 auto; }
+        .rp-scope .es-stu-nav { width: 24px; height: 24px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius-sm); background: #fff; color: var(--rp-text2); font-size: 15px; line-height: 1; cursor: pointer; }
+        .rp-scope .es-stu-nav:hover:not(:disabled) { border-color: var(--rp-primary-bd); color: var(--rp-primary); }
+        .rp-scope .es-stu-nav:disabled { opacity: .4; cursor: not-allowed; }
+        .rp-scope .es-stu-pick { position: relative; }
+        .rp-scope .es-stu-pick-btn { display: flex; align-items: center; gap: 8px; min-width: 150px; height: 26px; padding: 0 8px 0 10px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius-sm); background: #fff; color: var(--rp-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .rp-scope .es-stu-pick-btn:hover { border-color: var(--rp-primary-bd); }
+        .rp-scope .es-stu-pick-btn i { margin-left: auto; font-style: normal; font-size: 10px; color: var(--rp-text3); }
+        .rp-scope .es-stu-pick-meta { font-size: 11px; font-weight: 400; color: var(--rp-text3); white-space: nowrap; }
+        .rp-scope .es-stu-pick-list { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); z-index: 30; width: 300px; max-height: 268px; overflow: auto; padding: 4px; border: 1px solid var(--rp-border); border-radius: var(--rp-radius); background: #fff; box-shadow: 0 8px 24px rgba(15, 23, 42, .16); }
+        .rp-scope .es-stu-pick-item { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--rp-radius-sm); background: none; color: var(--rp-text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+        .rp-scope .es-stu-pick-item:hover { background: var(--rp-primary-bg); }
+        .rp-scope .es-stu-pick-item.on { background: var(--rp-primary-bg); color: var(--rp-primary); font-weight: 700; }
+        .rp-scope .es-stu-pick-item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rp-scope .es-stu-pick-item .num { font-size: 11px; color: var(--rp-text3); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-stu-pick-item .sc { font-variant-numeric: tabular-nums; color: var(--rp-text2); }
+        .rp-scope .es-stu-pick-item .lv { font-size: 11px; color: var(--rp-text3); }
+        @media screen and (max-width: 900px) { .rp-scope .es-stu-body { grid-template-columns: 1fr; } .rp-scope .es-stu-left { border-right: 0; border-bottom: 1px solid var(--rp-border); } }
+        @media print { .rp-scope .es-q-pills { display: none; } .rp-scope .cn-bar, .rp-scope .cn-bar i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .rp-scope .es-grid2, .rp-scope .es-grid2w, .rp-scope .es-pairs, .rp-scope .es-mats3, .rp-scope .es-model-grid, .rp-scope .es-model-col { break-inside: avoid; }
+            .rp-scope .es-bq, .rp-scope .es-bgrp-h { break-inside: avoid; }
+            /* 档位名单整块不跨页：避免姓名条被页边横切半截 */
+            .rp-scope .es-seg-body { break-inside: avoid; }
+            .rp-scope .es-seg .es-cell-t { break-after: avoid; }
+            .rp-scope .es-q-info.collapsed .es-q-tags { display: flex; } .rp-scope .es-q-info.collapsed .es-q-text { display: block; overflow: visible; padding-right: 0; -webkit-line-clamp: none; } .rp-scope .es-q-toggle { display: none; }
+            .rp-scope .es-seg-part, .rp-scope .es-seg-tag i, .rp-scope .es-seg-tag.on { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .rp-scope .k-tip { display: none !important; }
+            /* 纸质稿必须是全集：类型标签条不输出，每类面板强制回展并自带类型头，
+               定高与内滚释放（不依赖脚本状态），表头取消吸顶 */
+            .rp-scope .es-cbar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .rp-scope .es-sent-hint, .rp-scope .es-tt-bar { display: none !important; }
+            .rp-scope .es-tt-body { height: auto; overflow: visible; }
+            .rp-scope .es-tt-pane { display: block !important; height: auto; }
+            .rp-scope .es-tt-pane + .es-tt-pane { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--rp-border); }
+            .rp-scope .es-tt-ph { display: flex; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .rp-scope .es-tt-meta { background: none; }
+            .rp-scope .es-tt-scroll { overflow: visible; }
+            .rp-scope .es-tt-scroll .tbl th { position: static; }
+            .rp-scope .es-tt-scroll .tbl tr { break-inside: avoid; }
+            /* 语文亮点面板与问题榜同规则全量回展，单条亮点卡不跨页断开 */
+            .rp-scope .cn-hl-list { padding: 0; }
+            .rp-scope .es-tag.err, .rp-scope .es-tag.ok { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            /* 打印时筛选提示条已隐藏，选中类不能再带浅蓝底，否则出现无说明的高亮 */
+            .rp-scope .es-cbar-g.on { background: none; }
+            .rp-scope .es-cbar-g.on .es-cbar-lab { color: inherit; font-weight: inherit; }
+            /* 星级分层名单打印展开全文：屏幕上单行省略（悬停看全），纸质稿必须能看全名单 */
+            .rp-scope .cn-star-ls { white-space: normal; overflow: visible; text-overflow: clip; }
+            .rp-scope .cn-stars, .rp-scope .cn-star-row { break-inside: avoid; }
+            /* 学生佳句页签：纸上不输出页签条，各维度面板全部回展为全集（不依赖脚本状态） */
+            .rp-scope .es-bt-bar { display: none !important; }
+            .rp-scope .es-bt-pane { display: block !important; }
+            .rp-scope .es-bt-pane + .es-bt-pane { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--rp-line); }
+            /* 弹窗不进纸面：个人智批报告是屏上交互，导出稿只留模块内容 */
+            .es-stu-mask, .es-xl-mask { display: none !important; }
+            /* 优秀范文明细：名单行不跨页断开（工具条 / 候选区 / 操作列由 .no-print 隐藏）；
+               语文定性分析表去掉操作列后改自动列宽，避免定宽百分比因隐列留白 */
+            .rp-scope .es-xl-tbl tr { break-inside: avoid; }
+            .rp-scope .es-xl-cn { table-layout: auto; }
+            .rp-scope .es-xl-cn th, .rp-scope .es-xl-cn td { padding: 4px 5px; } }

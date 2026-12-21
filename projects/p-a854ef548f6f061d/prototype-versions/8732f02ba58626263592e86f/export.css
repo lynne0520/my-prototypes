@@ -1,0 +1,102 @@
+/* ════════════════════════════════════════════════════════════════
+   export.css · 报告导出壳页（export-class / export-grade / export-essay）
+   - 屏幕上以 A4 横向纸面预览源报告 #rp-main 的渲染结果（由 export.js 经 postMessage 取回）
+   - 这里只做「纸面容器 + 工具栏 + 屏幕控件抹除」，报告本体样式仍完全复用 report.css，
+     不另起一套令牌；要调细节直接改本文件或 report.css 的 @media print
+   ════════════════════════════════════════════════════════════════ */
+:root { --xp-page-w: 1100px; }
+
+body.xp-body { background: #e9ecf1; margin: 0; }
+
+/* ── 工具栏（不打印）── */
+.xp-bar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: var(--rp-gap);
+    padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--rp-border);
+}
+.xp-bar .xp-title { font-size: 14px; font-weight: 600; color: var(--rp-text); }
+.xp-bar .xp-meta { font-size: 12px; color: var(--rp-text3); }
+.xp-bar .xp-act { margin-left: auto; display: flex; gap: var(--rp-gap); }
+.xp-tip { font-size: 12px; color: var(--rp-text3); padding: 6px 16px 0; }
+
+/* ── 纸面 ── */
+.xp-page {
+    width: var(--xp-page-w); max-width: calc(100% - 32px); box-sizing: border-box;
+    margin: 12px auto 24px; padding: 14px 16px; background: #fff;
+    border: 1px solid #d3d8e0; box-shadow: 0 4px 18px rgba(48, 49, 51, .08);
+}
+.xp-page .xp-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 8px; margin-bottom: var(--rp-gap); border-bottom: 2px solid var(--rp-text); }
+.xp-page .xp-head h1 { margin: 0; font-size: 18px; font-weight: 700; }
+.xp-page .xp-head .sub { font-size: 12px; color: var(--rp-text2); }
+.xp-page .xp-head .when { margin-left: auto; font-size: 12px; color: var(--rp-text3); }
+.xp-empty { padding: 40px 16px; text-align: center; color: var(--rp-text3); font-size: 13px; }
+
+/* ── 屏幕控件在纸上无意义：统一抹除（与 report.css @media print 同一份清单 + 作文页私有控件）── */
+.xp-page .no-print, .xp-page .prd-badge, .xp-page .mod-help, .xp-page .seg, .xp-page .switch,
+.xp-page .li-act, .xp-page .rp-btn, .xp-page .es-q-toggle, .xp-page .es-q-pills, .xp-page .chart-alt,
+.xp-page .chart-note { display: none !important; }
+/* tab 内容全部平铺；折叠区全部展开；作文题目信息区展开 */
+.xp-page .tab-pane { display: block !important; margin-top: var(--rp-sub); }
+.xp-page details > summary { pointer-events: none; }
+.xp-page .es-q-info.collapsed .es-q-tags { display: flex; }
+.xp-page .es-q-info.collapsed .es-q-text { display: block; overflow: visible; padding-right: 0; -webkit-line-clamp: none; }
+/* 表格行点击下钻在纸上不存在 */
+.xp-page .tbl tr[data-q] { cursor: default; }
+/* 模块卡（班级教师版 m2~m9）：壳页已强制展开全部 details，卡面结论保留作导语，折叠箭头抹除 */
+.xp-page .mod-face-tog { display: none !important; }
+.xp-page details.mod-card > summary.mod-face { background: none; cursor: default; }
+.xp-page details.mod-card > summary.mod-face { break-after: avoid; }
+/* ── 错因分析：题卡全部展开、屏幕控件抹除；年级班际对照表完整平铺 ──
+   卡体常驻 DOM，导出时不依赖屏幕展开状态；宽表在纸面取消固定首列与横向滚动 */
+.xp-page .m5-qcard-b { display: block !important; }
+.xp-page .m5-qcard-h { cursor: default; }
+.xp-page .m5-qtog, .xp-page .m5-cause-filter, .xp-page .m5-stu-search { display: none !important; }
+.xp-page .m5-stu-list { max-height: none; overflow: visible; }
+/* 题干在报告页是「单行省略 + 悬停展开」，导出稿是定格纸面，没有悬停可用，改为直接展开全文 */
+.xp-page .m5-qstem { white-space: normal; overflow: visible; text-overflow: clip; }
+.xp-page .m5-cellb { display: inline; width: auto; min-width: 0; padding: 0; border: 0; background: none; cursor: default; }
+.xp-page #m4 .rp-cols.side { grid-template-columns: 1fr; }
+.xp-page #m4 .tbl-wrap { overflow: visible; }
+.xp-page .gc-class-cmp { min-width: 0; table-layout: auto; font-size: 10px; }
+.xp-page .gc-class-cmp th, .xp-page .gc-class-cmp td,
+.xp-page .gc-class-cmp .gc-qs { width: auto; min-width: 0; padding: 4px 5px; }
+.xp-page .gc-class-cmp thead th:first-child,
+.xp-page .gc-class-cmp tbody td:first-child,
+.xp-page .gc-class-cmp tfoot td:first-child { position: static; box-shadow: none; }
+.xp-page .mod { border-color: #d3d8e0; }
+.xp-page .chart-box { overflow: visible; }
+.xp-page .chart-box svg { width: 100%; height: auto; }
+
+/* ── 模块 2 讲评清单整合表：预览是屏幕媒体，@media print 不生效，
+   这里按同一策略缩列缩字号落进 1100px 纸宽；题干无悬停可用，回到完整多行 ── */
+.xp-page .lect-wrap { overflow: visible; border-color: #d3d8e0; }
+.xp-page .lect-tbl { --lect-cols: 40px 72px 50px minmax(160px, 1fr) 80px 62px 52px 52px 68px 68px 50px 168px; min-width: 0; font-size: 11px; }
+.xp-page .lect-tbl.no-best { --lect-cols: 40px 72px 50px minmax(160px, 1fr) 80px 62px 52px 68px 50px 168px; }
+.xp-page .lect-head, .xp-page .lect-tbl .lect-item { padding: 4px 8px; gap: 0 8px; }
+.xp-page .lect-head { background: none; font-size: 10.5px; }
+.xp-page .lect-tbl .li-stem { display: block; -webkit-line-clamp: unset; font-size: 10.5px; }
+.xp-page .lect-tbl .li-c { font-size: 10.5px; }
+.xp-page .lect-tbl .li-sub { font-size: 9px; }
+.xp-page .lect-tbl .qno { font-size: 11px; }
+.xp-page .lect-tbl .q-type { font-size: 9px; line-height: 13px; padding: 0 4px; }
+.xp-page .lect-tbl .src-chip { font-size: 9px; line-height: 13px; padding: 0 4px; }
+.xp-page .lect-tbl .tag-lv { font-size: 9.5px; padding: 0 5px; }
+/* 名单面板与展开箭头属屏幕交互，纸上不出（与 report.css @media print 同清单）；人数徽标保留 */
+.xp-page .lect-tbl .li-need { display: none !important; }
+.xp-page .lect-tbl .src-cv { display: none; }
+.xp-page .lect-tbl .src-chip.act { pointer-events: none; }
+
+/* ── 打印：只出纸面 ── */
+@page { size: A4 landscape; margin: 10mm; }
+@media print {
+    body.xp-body { background: #fff; }
+    .xp-bar, .xp-tip { display: none !important; }
+    .xp-page { width: auto; max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; }
+    /* 模块跨页续排（与 report.css @media print 同策略）：整模 avoid 制造半页留白；
+       题卡高度可控保留 avoid，模块标题后禁断防孤行 */
+    .xp-page .mod { break-inside: auto; }
+    .xp-page .mod-h, .xp-page .sub-h { break-after: avoid; }
+    .xp-page .es-qcard { break-inside: avoid; }
+    .xp-page .rp-cols > * { break-inside: avoid; }
+    .xp-page .rp-charts > * { break-inside: avoid; }
+}

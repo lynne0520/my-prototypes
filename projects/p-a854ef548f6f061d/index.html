@@ -123,6 +123,8 @@
             .markdown th, .markdown td { border: 1px solid var(--border); padding: 6px; text-align: left; }
             .markdown blockquote { border-left: 3px solid var(--border); margin: 8px 0; padding: 2px 12px; color: var(--muted); }
             .markdown ul, .markdown ol { padding-left: 22px; }
+            .markdown ol { list-style-type: decimal; } .markdown ol ol { list-style-type: lower-alpha; } .markdown ol ol ol { list-style-type: lower-roman; }
+            .note-title { margin-left: 10px; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
             .markdown li.task { list-style: none; margin-left: -20px; }
             .markdown a { color: var(--accent); }
             .markdown hr { border: 0; border-top: 1px solid var(--border); }
@@ -214,7 +216,12 @@ dialog.ppn-trash-dialog{position:fixed;top:12px;bottom:auto;margin:0;padding:0;w
 .ppn .ppn-expand svg{width:12px;height:12px;transition:transform 140ms ease}
 .ppn .ppn-expand[aria-expanded="false"] svg{transform:rotate(-90deg)}
 .ppn .ppn-expand:hover{background:var(--nav-hover);color:var(--nav-ink)}
-.ppn .ppn-state{padding-left:calc(62px + var(--ppn-depth,0)*14px)}
+.ppn .ppn-state{position:relative;padding-left:calc(62px + var(--ppn-depth,0)*14px)}
+.ppn .ppn-state-grip{position:absolute;left:calc(38px + var(--ppn-depth,0)*14px);top:50%;transform:translateY(-50%);display:grid;place-items:center;width:16px;height:18px;color:var(--nav-muted);opacity:0;touch-action:none}.ppn .ppn-state-grip svg{width:15px;height:17px}.ppn .ppn-state:focus-visible .ppn-state-grip,.ppn.ppn-drag-ghost .ppn-state-grip{opacity:1}
+@media(hover:hover){.ppn .ppn-state[data-ppn-drag]:hover{cursor:grab}.ppn .ppn-state[data-ppn-drag]:hover .ppn-state-grip{opacity:1}}
+.ppn .ppn-state-wrap{position:relative}.ppn .ppn-state-wrap>.ppn-state{padding-right:42px;min-height:32px;overflow-wrap:anywhere}.ppn .ppn-state-edit{top:50%;transform:translateY(-50%);width:24px;height:24px;padding:5px;background:transparent;opacity:0;pointer-events:none}.ppn .ppn-state-wrap:hover>.ppn-state-edit,.ppn .ppn-state-wrap:has(:focus-visible)>.ppn-state-edit{opacity:1;pointer-events:auto}.ppn .ppn-state-edit:hover{background:var(--nav-hover);color:var(--nav-ink)}
+@media(hover:none),(pointer:coarse){.ppn .ppn-state-edit{opacity:1;pointer-events:auto}}
+@media(pointer:coarse){.ppn .ppn-state-wrap>.ppn-state{min-height:44px;padding-right:52px}.ppn .ppn-state-edit{width:40px;height:40px;padding:12px}.ppn .ppn-state-grip{left:calc(34px + var(--ppn-depth,0)*14px);width:22px;height:30px;opacity:1}}
 .ppn .ppn-page.ppn-drop-inside{background:color-mix(in srgb,var(--nav-focus) 10%,var(--nav-surface));box-shadow:inset 0 0 0 1.5px var(--nav-focus);color:var(--nav-ink)}
 .ppn .ppn-drop-invalid{box-shadow:inset 0 0 0 1px var(--nav-danger);background:color-mix(in srgb,var(--nav-danger) 8%,var(--nav-surface))}
 .ppn .ppn-root-active{background:color-mix(in srgb,var(--nav-focus) 9%,var(--nav-surface));box-shadow:inset 0 0 0 1px var(--nav-focus);color:var(--nav-focus)}
@@ -645,7 +652,19 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
         function visit(page) {if (!page || seen.has(page.id)) return; seen.add(page.id); result.push(page); (project.pages || []).filter(p => p.parentId === page.id).forEach(visit);}
         visit((project.pages || []).find(p => p.id === id)); return result;
     }
+    function orderedStates(page) {
+        const states=page?.states || [],records=new Map(states.map(s=>[s.id,s]));
+        const ordered=[];
+        for(const id of Array.isArray(page?.stateOrder)?page.stateOrder:[]){const state=records.get(id);if(state){ordered.push(state);records.delete(id);}}
+        return ordered.concat(states.filter(s=>records.has(s.id)));
+    }
     function reorderError(project, request) {
+        if(request.kind==='state'){
+            const page=project.pages?.find(p=>p.id===request.pageId && !p.trashedAt);
+            if(!page || !page.states?.some(s=>s.id===request.id) || !page.states.some(s=>s.id===request.targetId))return '状态已变化，请重新拖动';
+            if(!['before','after'].includes(request.position))return '状态只支持同一页面内上下排序';
+            return request.id===request.targetId?'请选择其他状态':'';
+        }
         if (request.kind === 'client') return '';
         const source = project.pages?.find(p => p.id === request.id), target = project.pages?.find(p => p.id === request.targetId);
         if (!source || source.trashedAt) return '页面已移除';
@@ -665,7 +684,7 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
         return depth + height(source) - 1 > 3 ? '最多支持三级页面，当前子树会超过三级' : '';
     }
     function reorderProject(project, request) {
-        if (!['page', 'client'].includes(request.kind)) return false;
+        if (!['page', 'client', 'state'].includes(request.kind)) return false;
         if (request.kind === 'client') {
             const records = [...(project.clients || [])], source = records.findIndex(p => p.id === request.id), target = records.findIndex(p => p.id === request.targetId);
             if (source < 0 || target < 0 || source === target || !['before', 'after'].includes(request.position)) return false;
@@ -675,6 +694,12 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
             project.clients = records; return true;
         }
         if (reorderError(project, request)) return false;
+        if(request.kind==='state'){
+            const page=project.pages.find(p=>p.id===request.pageId),states=orderedStates(page),ids=states.map(s=>s.id);
+            const next=ids.filter(id=>id!==request.id);next.splice(next.indexOf(request.targetId)+(request.position==='after'?1:0),0,request.id);
+            if(next.every((id,index)=>id===ids[index]))return false;
+            project.pages=project.pages.map(p=>p===page?{...p,stateOrder:next}:p);return true;
+        }
         const tree = pageTree(project), target = tree.nodes.get(request.targetId)?.page;
         const moved = subtreePages(project, request.id).map(p => ({...p})), ids = new Set(moved.map(p => p.id));
         const records = project.pages.filter(p => !ids.has(p.id));
@@ -709,6 +734,14 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
         if(page.role==='launcher'||(parent&&(parent.clientId || '')!==(page.clientId || '')))delete page.parentId;
         if(page.role==='launcher')for(const child of project.pages)if(child.parentId===id)delete child.parentId;
     }
+    function updateStateTitle(project, pageId, stateId, value) {
+        const title=typeof value==='string'?value.trim():'';
+        if(!title || title.length>100 || /[\u0000-\u001f\u007f]/.test(title))throw new Error(!title?'请填写状态名称':'状态名称最多 100 个字符，不能包含换行或控制字符');
+        const page=project.pages.find(p=>p.id===pageId && !p.trashedAt),state=page?.states?.find(s=>s.id===stateId);
+        if(!state)throw new Error('状态已移除，请重新打开项目');
+        if(title===(state.title || state.id))return false;
+        state.title=title;state.titleUserSet=true;return true;
+    }
     function mount(host, initial) {
         let options = initial, filter = '', closed = new Set(['__launchers']), closedPages = new Set(), filterControl = null, drag = null, saving = false, suppressClick = false;
         host.classList.add('ppn');
@@ -720,7 +753,7 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
         }
         function render() {
             const focused = document.activeElement?.closest('[data-ppn-key]')?.dataset.ppnKey;
-            const { project, currentPage, currentState, onSelect, onEdit, onReorder, annotations = [] } = options;
+            const { project, currentPage, currentState, onSelect, onEdit, onEditState, onReorder, annotations = [] } = options;
             const pages = (project.pages || []).filter(p=>!p.trashedAt), clients = project.clients || [], tree = pageTree(project);
             if (filter && !clients.some(c => c.id === filter)) filter = '';
             filterControl?.destroy(); filterControl = null; host.replaceChildren();
@@ -792,10 +825,18 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
                         const expand=button('ppn-expand','',()=>{closedPages.has(page.id)?closedPages.delete(page.id):closedPages.add(page.id);render();});
                         expand.innerHTML=chevron;expand.setAttribute('aria-label',(nested.hidden?'展开':'收起')+' '+title.textContent+'的子页面');expand.setAttribute('aria-expanded',String(!nested.hidden));expand.setAttribute('aria-controls',nested.id);expand.dataset.ppnKey='expand:'+page.id;item.append(expand);
                     }
-                    if ((page.states || []).length>1) for (const state of page.states) {
+                    if ((page.states || []).length>1) for (const state of orderedStates(page)) {
                         const st=button('ppn-state',state.title || state.id,()=>onSelect(page.id,state.id));
                         st.dataset.pageId=page.id;st.dataset.stateId=state.id;st.dataset.scope=page.id+'\n'+state.id;st.dataset.ppnKey='state:'+page.id+':'+state.id;
-                        st.style.setProperty('--ppn-depth',depth-1);st.setAttribute('aria-current',String(page.id===currentPage && state.id===currentState));node.append(st);
+                        st.style.setProperty('--ppn-depth',depth-1);st.setAttribute('aria-current',String(page.id===currentPage && state.id===currentState));
+                        if(onReorder){const grip=document.createElement('span');grip.className='ppn-state-grip';grip.innerHTML=dragIcon;grip.setAttribute('aria-hidden','true');st.prepend(grip);st.dataset.ppnDrag='state';st.dataset.dragId=state.id;st.setAttribute('aria-keyshortcuts','Alt+ArrowUp Alt+ArrowDown');st.title='拖动调整状态顺序 · Alt + ↑ / ↓';}
+                        if(onEditState){
+                            const row=document.createElement('div');row.className='ppn-state-wrap';
+                            const edit=button('ppn-edit ppn-state-edit','',event=>{event.stopPropagation();onEditState(page,state,event.currentTarget);});
+                            edit.innerHTML=editIcon;edit.setAttribute('aria-label','修改状态名称：'+(state.title || state.id));edit.title='修改状态名称';edit.dataset.ppnKey='edit-state:'+page.id+':'+state.id;
+                            st.setAttribute('aria-keyshortcuts',(onReorder?'Alt+ArrowUp Alt+ArrowDown ':'')+'F2');st.onkeydown=event=>{if(event.key==='F2'){event.preventDefault();event.stopPropagation();onEditState(page,state,edit);}};
+                            row.append(st,edit);node.append(row);
+                        }else node.append(st);
                     }
                     children.forEach(child=>renderPage(child,nested));if(children.length)node.append(nested);
                 }
@@ -812,13 +853,14 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
             if (saving || !options.onReorder) return;
             const check = {pages: [...options.project.pages], clients: [...(options.project.clients || [])]};
             const error=reorderError(options.project,request);if(error){live.textContent=error;return;}
-            if (!reorderProject(check, request)) {live.textContent='页面位置未改变';return;}
+            const stateMove=request.kind==='state',label=stateMove?'状态顺序':'页面结构';
+            if (!reorderProject(check, request)) {live.textContent=label+'未改变';return;}
             const previousProject=options.project, save=options.onReorder;
             if(request.position==='inside')closedPages.delete(request.targetId);
-            const moved=check.pages.find(p=>p.id===request.id);if(moved)closed.delete(groupKey(moved,check));
+            const moved=request.kind==='page'&&check.pages.find(p=>p.id===request.id);if(moved)closed.delete(groupKey(moved,check));
             if(filter && moved && groupKey(moved,check)!==filter)filter='';
-            saving = true; options={...options,project:check}; live.textContent = '正在保存页面结构'; render();
-            try {const ok = await save(request); if(ok===false && options.project===check)options={...options,project:previousProject};live.textContent = ok === false ? '移动未保存，已恢复原结构' : '页面结构已保存';}
+            saving = true; options={...options,project:check}; live.textContent = '正在保存'+label; render();
+            try {const ok = await save(request); if(ok===false && options.project===check)options={...options,project:previousProject};live.textContent = ok === false ? '移动未保存，已恢复原结构' : label+'已保存';}
             catch (_) {if(options.project===check)options={...options,project:previousProject};live.textContent = '移动未保存，已恢复原结构';}
             finally {saving = false; render(); if(focusKey) Array.from(host.querySelectorAll('[data-ppn-key]')).find(n=>n.dataset.ppnKey===focusKey)?.focus({preventScroll:true});}
         }
@@ -842,7 +884,7 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
                 drag.caption=document.createElement('div');drag.caption.className='ppn-drag-caption';drag.ghost.append(drag.caption);
                 drag.ghost.style.width=startRect.width+'px';document.body.append(drag.ghost);
                 drag.line=document.createElement('div');drag.line.className='ppn-drop-line';document.body.append(drag.line);
-                live.textContent=node.dataset.ppnDrag==='client'?'正在拖动端分组':'拖到中间成为子页面，上下边缘同级排序';tick();
+                live.textContent=node.dataset.ppnDrag==='state'?'上下拖动调整状态顺序，仅限当前页面':node.dataset.ppnDrag==='client'?'正在拖动端分组':'拖到中间成为子页面，上下边缘同级排序';tick();
             }
             function tick(schedule=true) {
                 if (!drag?.started) return;
@@ -851,13 +893,13 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
                 const inPanel=d.x>=r.left-18 && d.x<=r.right+18;
                 if(inPanel){const edge=38;const delta=d.y<r.top+edge?-Math.min(9,(r.top+edge-d.y)/4):d.y>r.bottom-edge?Math.min(9,(d.y-r.bottom+edge)/4):0;host.scrollTop+=delta;}
                 host.querySelectorAll('.ppn-drop-inside,.ppn-drop-invalid,.ppn-root-active').forEach(n=>n.classList.remove('ppn-drop-inside','ppn-drop-invalid','ppn-root-active'));
-                const kind=node.dataset.ppnDrag, candidates=Array.from(host.querySelectorAll('[data-ppn-drag]')).filter(n=>n.dataset.ppnDrag===kind && n.getClientRects().length);
+                const kind=node.dataset.ppnDrag, candidates=Array.from(host.querySelectorAll('[data-ppn-drag]')).filter(n=>n.dataset.ppnDrag===kind && (kind!=='state'||n.dataset.pageId===node.dataset.pageId) && n.getClientRects().length);
                 let closest=null, distance=Infinity, request=null, caption='', inside=false;
                 const rootTarget=kind==='page'&&inPanel?Array.from(host.querySelectorAll('[data-ppn-root]')).find(n=>{const cr=n.getBoundingClientRect();return cr.height&&d.y>=cr.top&&d.y<=cr.bottom;}):null;
                 if(rootTarget){request={kind,id:node.dataset.dragId,targetId:rootTarget.dataset.ppnRoot,position:'root'};closest=rootTarget;caption='移到“'+rootTarget.querySelector('span')?.textContent+'”顶层';}
                 else if(inPanel && d.y>=r.top && d.y<=r.bottom)for(const candidate of candidates){const cr=candidate.getBoundingClientRect(),dist=Math.abs(d.y-(cr.top+cr.height/2));if(dist<distance&&d.y>=cr.top-8&&d.y<=cr.bottom+8){distance=dist;closest=candidate;}}
                 if(closest&&!rootTarget){const cr=closest.getBoundingClientRect(),part=(d.y-cr.top)/cr.height;inside=kind==='page'&&part>.25&&part<.75&&node.dataset.dragGroup!=='__launchers';
-                    const position=inside?'inside':part<.5?'before':'after';request={kind,id:node.dataset.dragId,targetId:closest.dataset.dragId,position};
+                    const position=inside?'inside':part<.5?'before':'after';request={kind,id:node.dataset.dragId,targetId:closest.dataset.dragId,position,...(kind==='state'?{pageId:node.dataset.pageId}:{})};
                     const title=closest.querySelector('.ppn-title')?.textContent || closest.textContent;caption=inside?'移入“'+title+'”':'放在“'+title+'”'+(position==='before'?'之前':'之后');
                 }
                 const error=request?reorderError(options.project,request):'', valid=request&&!error;
@@ -869,10 +911,10 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
                 }
                 const expandId=valid&&inside?request.targetId:'';
                 if(d.expandId!==expandId){clearTimeout(d.expandTimer);d.expandId=expandId;if(expandId&&closedPages.has(expandId))d.expandTimer=setTimeout(()=>{if(!drag||drag.expandId!==expandId)return;closedPages.delete(expandId);const branch=closest.closest('.ppn-branch'),children=branch.querySelector(':scope > .ppn-children'),toggle=branch.querySelector(':scope > .ppn-item-wrap > .ppn-expand');if(children)children.hidden=false;if(toggle){toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label',toggle.getAttribute('aria-label').replace(/^展开/,'收起'));}},650);}
-                const message=error || caption || '中间移入 · 边缘排序 · 最多三级';d.caption.textContent=message;if(d.message!==message){live.textContent=message;d.message=message;}
+                const message=error || caption || (kind==='state'?'仅限当前页面的状态之间排序':'中间移入 · 边缘排序 · 最多三级');d.caption.textContent=message;if(d.message!==message){live.textContent=message;d.message=message;}
                 d.ghost.classList.toggle('ppn-no-drop',!d.drop);if(schedule)d.raf=requestAnimationFrame(tick);
             }
-            const touchHandle=event.target.closest('.ppn-page-icon');
+            const touchHandle=event.target.closest('.ppn-page-icon,.ppn-state-grip');
             if(event.pointerType==='touch'&&!touchHandle) drag.timer=setTimeout(start,300);
             window.addEventListener('pointermove', e=>{if(!drag||e.pointerId!==drag.pointerId)return;drag.x=e.clientX;drag.y=e.clientY;if(!drag.started&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>6){if(event.pointerType==='touch'&&!touchHandle){endDrag(true);return;}start();}if(drag?.started)e.preventDefault();},{passive:false,signal:controller.signal});
             window.addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.pointerId){drag.x=e.clientX;drag.y=e.clientY;if(drag.started)tick(false);endDrag();}},{signal:controller.signal});
@@ -889,12 +931,12 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
             if(!event.altKey||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)||!options.onReorder)return;
             const node=event.target.closest('[data-ppn-drag]');if(!node)return;event.preventDefault();event.stopImmediatePropagation();
             const kind=node.dataset.ppnDrag,id=node.dataset.dragId,tree=pageTree(options.project),branch=tree.nodes.get(id);
-            const siblings=Array.from(host.querySelectorAll('[data-ppn-drag]')).filter(n=>n.dataset.ppnDrag===kind && (kind==='client'||(n.dataset.dragGroup===node.dataset.dragGroup&&n.dataset.parentId===node.dataset.parentId)));
+            const siblings=Array.from(host.querySelectorAll('[data-ppn-drag]')).filter(n=>n.dataset.ppnDrag===kind && (kind==='state'?n.dataset.pageId===node.dataset.pageId:kind==='client'||(n.dataset.dragGroup===node.dataset.dragGroup&&n.dataset.parentId===node.dataset.parentId)));
             const i=siblings.indexOf(node);let target,position;
             if(event.key==='ArrowLeft'&&kind==='page'){target=branch?.parentId;position='after';}
             else if(event.key==='ArrowRight'&&kind==='page'){target=siblings[i-1]?.dataset.dragId;position='inside';}
             else if(['ArrowUp','ArrowDown'].includes(event.key)){target=siblings[i+(event.key==='ArrowUp'?-1:1)]?.dataset.dragId;position=event.key==='ArrowUp'?'before':'after';}
-            if(target)commit({kind,id,targetId:target,position},node.dataset.ppnKey);
+            if(target)commit({kind,id,targetId:target,position,...(kind==='state'?{pageId:node.dataset.pageId}:{})},node.dataset.ppnKey);
         },true);
         function revealAncestors(pageId){const tree=pageTree(options.project);let node=tree.nodes.get(pageId);while(node?.parentId){closedPages.delete(node.parentId);node=tree.nodes.get(node.parentId);}}
         let revealedPage='';
@@ -921,7 +963,7 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
         canvas.classList.add('ppn-canvas');canvas.classList.toggle('ppn-mobile',type==='mobile');canvas.classList.toggle('ppn-pad',type==='pad');canvas.classList.toggle('ppn-shell',['mobile','pad'].includes(type) && shell);
         if(type==='pad')previewDevices.set(frame,fitDevice(frame,canvas,shell?1220:1180,shell?860:820));
     }
-    window.ProtoProjectNavigation = {mount, defaultPage, applyPreview, fitDevice, createSelect, positionPopup, reorderProject, reorderError, pageTree, subtreePages, updatePageNavigation, createPageTracking};
+    window.ProtoProjectNavigation = {mount, defaultPage, applyPreview, fitDevice, createSelect, positionPopup, reorderProject, reorderError, pageTree, subtreePages, updatePageNavigation, updateStateTitle, orderedStates, createPageTracking};
 })();
 </script>
         <script>/* 工作台和独立评审壳共用页面列表宽度交互。 */
@@ -1008,7 +1050,7 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
                 <div id="page-nav-resizer" class="page-nav-resizer" role="separator" aria-label="页面列表宽度" aria-orientation="vertical" aria-controls="tree" tabindex="0" title="拖动调整页面列表宽度，双击恢复默认"></div>
             </nav>
             <section class="canvas">
-                <iframe id="frame" title="交互原型" sandbox="allow-same-origin allow-scripts" hidden></iframe>
+                <iframe id="frame" title="交互原型" sandbox="allow-popups allow-same-origin allow-scripts" hidden></iframe>
                 <div id="empty" class="empty">选择左侧页面查看交互原型。</div>
             </section>
             <aside>
@@ -1025,7 +1067,7 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
             </aside>
         </main>
         <noscript>请开启 JavaScript 查看评审内容（页面树、PRD 与标注气泡均依赖脚本渲染）。</noscript>
-        <script type="application/json" id="review-data">{"name": "讲评试卷4.0", "projectId": "p-a854ef548f6f061d", "revision": 1, "publishedAt": "2026-11-17 09:52:06", "pages": [{"id": "home", "title": "知识点讲评报告 4.0 · 全局导航版", "file": "index.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "class-report", "title": "班级报告 · 讲评试卷 4.0", "file": "class-report.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "essay-report", "title": "班级作文报告 · 讲评试卷 4.0", "file": "essay-report.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "export-class", "title": "班级报告 · 导出", "file": "export-class.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "export-essay", "title": "班级作文报告 · 导出", "file": "export-essay.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "export-grade", "title": "年级报告 · 导出", "file": "export-grade.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "grade-report", "title": "年级报告 · 讲评试卷 4.0", "file": "grade-report.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "list", "title": "作业列表 · 讲评试卷 4.0 入口页", "file": "list.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "讲评试卷4-0整合版", "title": "知识点讲评报告 4.0 · 全局导航版", "file": "讲评试卷4.0整合版.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}], "clients": [], "defaultPage": "", "documents": [], "annotations": [], "release": {"schemaVersion": 1, "projectId": "p-a854ef548f6f061d", "releaseId": "rel-4e3323aa48044b60", "sequence": 1, "contentVersion": "7c5838d73832dafdcb769bebeed170180fe79cd7dc93e4b4e945f48a8d4894c3", "publishedAt": "2026-11-17 09:52:06", "mode": "review", "baseReleaseId": "", "summary": {"pages": 9, "changes": 9}, "changesUrl": "prototype-changes/rel-4e3323aa48044b60.json", "snapshotUrl": "prototype-changes/rel-4e3323aa48044b60.snapshot.json", "prototypeBase": "prototype-versions/7c5838d73832dafdcb769beb/", "baselineStatus": "initial"}, "changeLog": {"schemaVersion": 1, "releaseId": "rel-4e3323aa48044b60", "sequence": 1, "publishedAt": "2026-11-17 09:52:06", "contentVersion": "7c5838d73832dafdcb769bebeed170180fe79cd7dc93e4b4e945f48a8d4894c3", "baselineStatus": "initial", "items": [{"kind": "page-added", "description": "新增页面：知识点讲评报告 4.0 · 全局导航版", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-94687662f74de5adc124"}, {"kind": "page-added", "description": "新增页面：班级报告 · 讲评试卷 4.0", "pageTitle": "班级报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "class-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["class-report"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0"], "id": "change-c380587901a8f32a9e3a"}, {"kind": "page-added", "description": "新增页面：班级作文报告 · 讲评试卷 4.0", "pageTitle": "班级作文报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "essay-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["essay-report"], "affectedPageTitles": ["班级作文报告 · 讲评试卷 4.0"], "id": "change-dbccd1e3af4a2c5e2c42"}, {"kind": "page-added", "description": "新增页面：班级报告 · 导出", "pageTitle": "班级报告 · 导出", "stateTitle": "默认页面", "target": {"pageId": "export-class", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["export-class"], "affectedPageTitles": ["班级报告 · 导出"], "id": "change-40e555539745d235a82d"}, {"kind": "page-added", "description": "新增页面：班级作文报告 · 导出", "pageTitle": "班级作文报告 · 导出", "stateTitle": "默认页面", "target": {"pageId": "export-essay", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["export-essay"], "affectedPageTitles": ["班级作文报告 · 导出"], "id": "change-645b9be37cad48b68129"}, {"kind": "page-added", "description": "新增页面：年级报告 · 导出", "pageTitle": "年级报告 · 导出", "stateTitle": "默认页面", "target": {"pageId": "export-grade", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["export-grade"], "affectedPageTitles": ["年级报告 · 导出"], "id": "change-081a834aa1dc9fd6c20c"}, {"kind": "page-added", "description": "新增页面：年级报告 · 讲评试卷 4.0", "pageTitle": "年级报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "grade-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["grade-report"], "affectedPageTitles": ["年级报告 · 讲评试卷 4.0"], "id": "change-9a07e20ed3e886e6d602"}, {"kind": "page-added", "description": "新增页面：作业列表 · 讲评试卷 4.0 入口页", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-89d95f65c9516de7a1aa"}, {"kind": "page-added", "description": "新增页面：知识点讲评报告 4.0 · 全局导航版", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "讲评试卷4-0整合版", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["讲评试卷4-0整合版"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-08184846e16cb89e6d31"}]}, "prototypeBase": "prototype-versions/7c5838d73832dafdcb769beb/", "prototypeVersions": {"class-report.html": "f4d84b65d934c8875455", "essay-report.html": "9e1da463b8880762ac9f", "export-class.html": "04147a5dbe6e20d310c6", "export-essay.html": "df5337043f67daac23ed", "export-grade.html": "f01aba6e3d80c72acebd", "grade-report.html": "f9b9e2ff61f1eb254b94", "index.html": "23177be306a1f13083ab", "list.html": "e925c72fa44902240517", "讲评试卷4.0整合版.html": "6cfc5f00a8aba45f9453"}}</script>
+        <script type="application/json" id="review-data">{"name": "讲评试卷4.0", "projectId": "p-a854ef548f6f061d", "revision": 2, "publishedAt": "2026-12-21 18:14:56", "pages": [{"id": "home", "title": "知识点讲评报告 4.0 · 全局导航版", "file": "index.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "class-report", "title": "班级报告 · 讲评试卷 4.0", "file": "class-report.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "essay-report", "title": "班级作文报告 · 讲评试卷 4.0", "file": "essay-report.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "export-class", "title": "班级报告 · 导出", "file": "export-class.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "export-essay", "title": "班级作文报告 · 导出", "file": "export-essay.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "export-grade", "title": "年级报告 · 导出", "file": "export-grade.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "grade-report", "title": "年级报告 · 讲评试卷 4.0", "file": "grade-report.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}, {"id": "list", "title": "作业列表 · 讲评试卷 4.0 入口页", "file": "list.html", "states": [{"id": "default", "title": "默认页面", "kind": "default"}]}], "clients": [], "defaultPage": "home", "documents": [], "annotations": [], "release": {"schemaVersion": 1, "projectId": "p-a854ef548f6f061d", "releaseId": "rel-27dab142b23e4f97", "sequence": 2, "contentVersion": "8732f02ba58626263592e86f23e5754cfc1234ccff49569a5d417de6d5df4708", "publishedAt": "2026-12-21 18:14:56", "mode": "review", "baseReleaseId": "rel-4e3323aa48044b60", "summary": {"pages": 7, "changes": 53}, "changesUrl": "prototype-changes/rel-27dab142b23e4f97.json", "snapshotUrl": "prototype-changes/rel-27dab142b23e4f97.snapshot.json", "prototypeBase": "prototype-versions/8732f02ba58626263592e86f/", "baselineStatus": "previous"}, "changeLog": {"schemaVersion": 1, "releaseId": "rel-27dab142b23e4f97", "sequence": 2, "publishedAt": "2026-12-21 18:14:56", "contentVersion": "8732f02ba58626263592e86f23e5754cfc1234ccff49569a5d417de6d5df4708", "baselineStatus": "previous", "items": [{"kind": "page-removed", "description": "删除页面：知识点讲评报告 4.0 · 全局导航版", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "讲评试卷4-0整合版", "stateId": "default", "deleted": true}, "before": "知识点讲评报告 4.0 · 全局导航版", "after": "", "affectedPages": ["讲评试卷4-0整合版"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-85f6e8f4eb2c4ff9ce54"}, {"kind": "page", "description": "导航分组或默认预览设置更新", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-becf6e565599686a93db"}, {"kind": "text", "description": "文案：“🔍” → “📖”", "pageTitle": "班级报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "class-report", "stateId": "default", "anchor": {"selector": "[id=\"prdDrawer\"] > div:nth-of-type(3) > div:nth-of-type(1) > span:nth-of-type(1)", "tag": "span", "text": "📖"}}, "before": "🔍", "after": "📖", "affectedPages": ["class-report"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0"], "id": "change-d9b84d24ede348258f09"}, {"kind": "element-added", "description": "新增页面内容", "pageTitle": "班级报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "class-report", "stateId": "default", "anchor": {"selector": "[id=\"prdModeBtn\"]", "tag": "button", "text": "评审版"}}, "before": "", "after": "评审版", "affectedPages": ["class-report"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0"], "id": "change-134ff170338d46ea7525"}, {"kind": "logic", "description": "页面交互代码或动态文案有更新，请核对", "pageTitle": "班级报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "class-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["class-report"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0"], "id": "change-2b820c25a6f4f3100c3f"}, {"kind": "logic", "description": "交互资源新增：class-report.js", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "class-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["class-report", "home"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0", "知识点讲评报告 4.0 · 全局导航版"], "id": "change-98e9ecb5740e8b84e940"}, {"kind": "style", "description": "样式资源新增：essay-report.css", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "essay-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["essay-report", "export-essay", "home"], "affectedPageTitles": ["班级作文报告 · 讲评试卷 4.0", "班级作文报告 · 导出", "知识点讲评报告 4.0 · 全局导航版"], "id": "change-9afc06d59002d88dbe92"}, {"kind": "text", "description": "文案：“🔍” → “📖”", "pageTitle": "班级作文报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "essay-report", "stateId": "default", "anchor": {"selector": "[id=\"prdDrawer\"] > div:nth-of-type(3) > div:nth-of-type(1) > span:nth-of-type(1)", "tag": "span", "text": "📖"}}, "before": "🔍", "after": "📖", "affectedPages": ["essay-report"], "affectedPageTitles": ["班级作文报告 · 讲评试卷 4.0"], "id": "change-43b5c5d6e55274d82f24"}, {"kind": "element-added", "description": "新增页面内容", "pageTitle": "班级作文报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "essay-report", "stateId": "default", "anchor": {"selector": "[id=\"prdModeBtn\"]", "tag": "button", "text": "评审版"}}, "before": "", "after": "评审版", "affectedPages": ["essay-report"], "affectedPageTitles": ["班级作文报告 · 讲评试卷 4.0"], "id": "change-26239bbe585eebe10f7b"}, {"kind": "logic", "description": "页面交互代码或动态文案有更新，请核对", "pageTitle": "班级作文报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "essay-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["essay-report"], "affectedPageTitles": ["班级作文报告 · 讲评试卷 4.0"], "id": "change-5b446ea4fc9ca3801cbd"}, {"kind": "style", "description": "页面样式更新", "pageTitle": "班级作文报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "essay-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["essay-report"], "affectedPageTitles": ["班级作文报告 · 讲评试卷 4.0"], "id": "change-4108899b2a4196d21ae0"}, {"kind": "logic", "description": "交互资源新增：essay-report.js", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "essay-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["essay-report", "home"], "affectedPageTitles": ["班级作文报告 · 讲评试卷 4.0", "知识点讲评报告 4.0 · 全局导航版"], "id": "change-4262f294d2001ba712b7"}, {"kind": "style", "description": "样式资源更新：export.css", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "export-class", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["export-class", "export-essay", "export-grade"], "affectedPageTitles": ["班级报告 · 导出", "班级作文报告 · 导出", "年级报告 · 导出"], "id": "change-b7a6b9c7dc0a5bf5b965"}, {"kind": "logic", "description": "交互资源更新：export.js", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "export-class", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["export-class", "export-essay", "export-grade"], "affectedPageTitles": ["班级报告 · 导出", "班级作文报告 · 导出", "年级报告 · 导出"], "id": "change-ba5ab510aee72f2e3ab7"}, {"kind": "style", "description": "样式资源更新：global-nav.css", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "class-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["class-report", "essay-report", "grade-report", "home"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0", "班级作文报告 · 讲评试卷 4.0", "年级报告 · 讲评试卷 4.0", "知识点讲评报告 4.0 · 全局导航版"], "id": "change-2a72e8e452230b925783"}, {"kind": "text", "description": "文案：“🔍” → “📖”", "pageTitle": "年级报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "grade-report", "stateId": "default", "anchor": {"selector": "[id=\"prdDrawer\"] > div:nth-of-type(3) > div:nth-of-type(1) > span:nth-of-type(1)", "tag": "span", "text": "📖"}}, "before": "🔍", "after": "📖", "affectedPages": ["grade-report"], "affectedPageTitles": ["年级报告 · 讲评试卷 4.0"], "id": "change-94d5cc2cce064b604e70"}, {"kind": "element-added", "description": "新增页面内容", "pageTitle": "年级报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "grade-report", "stateId": "default", "anchor": {"selector": "[id=\"prdModeBtn\"]", "tag": "button", "text": "评审版"}}, "before": "", "after": "评审版", "affectedPages": ["grade-report"], "affectedPageTitles": ["年级报告 · 讲评试卷 4.0"], "id": "change-8f8c5061ecc45701876d"}, {"kind": "logic", "description": "页面交互代码或动态文案有更新，请核对", "pageTitle": "年级报告 · 讲评试卷 4.0", "stateTitle": "默认页面", "target": {"pageId": "grade-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["grade-report"], "affectedPageTitles": ["年级报告 · 讲评试卷 4.0"], "id": "change-fbee8d08fc2c6a09ae4d"}, {"kind": "logic", "description": "交互资源新增：grade-report.js", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "grade-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["grade-report", "home"], "affectedPageTitles": ["年级报告 · 讲评试卷 4.0", "知识点讲评报告 4.0 · 全局导航版"], "id": "change-2ed264a1fbe43adeedd4"}, {"kind": "text", "description": "文案：“分组设置” → “⤴ 导出”", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default", "anchor": {"selector": "[id=\"comparison-tab-content\"] > div:nth-of-type(1) > section:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > button:nth-of-type(1)", "tag": "button", "text": "⤴ 导出"}}, "before": "分组设置", "after": "⤴ 导出", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-1031422c4ad5308bdfa3"}, {"kind": "text", "description": "文案：“手动分组统计” → “显示比例”", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default", "anchor": {"selector": "[id=\"comparison-tab-content\"] > div:nth-of-type(1) > section:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > label:nth-of-type(1)", "tag": "label", "text": "显示比例"}}, "before": "手动分组统计", "after": "显示比例", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-78fa8e66519c00c8fb8a"}, {"kind": "text", "description": "文案：“2.班级题目得分” → “2.成绩分段”", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default", "anchor": {"selector": "[id=\"comparison-tab-content\"] > div:nth-of-type(1) > section:nth-of-type(2) > div:nth-of-type(1) > h3:nth-of-type(1)", "tag": "h3", "text": "2.成绩分段"}}, "before": "2.班级题目得分", "after": "2.成绩分段", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-d083a19a7ec9d5bb26eb"}, {"kind": "text", "description": "文案：“折线图” → “柱状图”", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default", "anchor": {"selector": "[id=\"comparison-tab-content\"] > div:nth-of-type(1) > section:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > button:nth-of-type(2)", "tag": "button", "text": "柱状图"}}, "before": "折线图", "after": "柱状图", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-9c6562a006e49c4620e0"}, {"kind": "text", "description": "文案：“3.成绩分段” → “3.排名分段”", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default", "anchor": {"selector": "[id=\"comparison-tab-content\"] > div:nth-of-type(1) > section:nth-of-type(3) > div:nth-of-type(1) > h3:nth-of-type(1)", "tag": "h3", "text": "3.排名分段"}}, "before": "3.成绩分段", "after": "3.排名分段", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-8262496e31180a1bd808"}, {"kind": "text", "description": "文案：“总分150” → “总分105”", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default", "anchor": {"selector": "[id=\"perf-table-head\"] > tr:nth-of-type(1) > th:nth-of-type(4)", "tag": "th", "text": "总分105"}}, "before": "总分150", "after": "总分105", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-b2dab22ff8228f127d05"}, {"kind": "text", "description": "文案：“🔍” → “📖”", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default", "anchor": {"selector": "[id=\"prdDrawer\"] > div:nth-of-type(3) > div:nth-of-type(1) > span:nth-of-type(1)", "tag": "span", "text": "📖"}}, "before": "🔍", "after": "📖", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-65d563e65cacc3f87a5a"}, {"kind": "text", "description": "文案：“作业满分：90” → “作业满分：105”", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default", "anchor": {"selector": "html:nth-of-type(1) > body:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(3)", "tag": "span", "text": "作业满分：105"}}, "before": "作业满分：90", "after": "作业满分：105", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-dad49a3a80fdf2ad9cb9"}, {"kind": "element-added", "description": "新增页面内容", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default", "anchor": {"selector": "[id=\"prdModeBtn\"]", "tag": "button", "text": "评审版"}}, "before": "", "after": "评审版", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-0f35e17655b521065ead"}, {"kind": "text", "description": "文案：“112分” → “78分”", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default", "anchor": {"selector": "[id=\"si-score\"]", "tag": "strong", "text": "78分"}}, "before": "112分", "after": "78分", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-f542e200bd001faeeeee"}, {"kind": "text", "description": "文案：“150分” → “105分”", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default", "anchor": {"selector": "[id=\"si-total\"]", "tag": "strong", "text": "105分"}}, "before": "150分", "after": "105分", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-23bae9dcc9c47be84f04"}, {"kind": "logic", "description": "页面交互代码或动态文案有更新，请核对", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-ba6a9487ff09d64754ab"}, {"kind": "style", "description": "样式资源新增：list.css", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["home", "list"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版", "作业列表 · 讲评试卷 4.0 入口页"], "id": "change-e08fc86abbf5e1b9e75e"}, {"kind": "text", "description": "文案：“🔍” → “📖”", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default", "anchor": {"selector": "[id=\"prdDrawer\"] > div:nth-of-type(3) > div:nth-of-type(1) > span:nth-of-type(1)", "tag": "span", "text": "📖"}}, "before": "🔍", "after": "📖", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-23f0cc1c041ebc414bba"}, {"kind": "element-removed", "description": "移除页面内容", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default", "anchor": {"selector": "[id=\"btn-report-settings\"]", "tag": "button", "text": "报告设置"}, "deleted": true}, "before": "报告设置", "after": "", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-114ad07b0a3ed3a13b5e"}, {"kind": "element-removed", "description": "移除页面内容", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default", "anchor": {"selector": "[id=\"btn-toggle-all\"]", "tag": "button", "text": "全部展开或收起"}, "deleted": true}, "before": "全部展开或收起", "after": "", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-abf6a87040c1ba192364"}, {"kind": "element-removed", "description": "移除页面内容", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default", "anchor": {"selector": "[id=\"f-kw\"]", "tag": "input", "text": "请输入作业名称或序号"}, "deleted": true}, "before": "请输入作业名称或序号", "after": "", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-c7f85bd96b04f6b92ff3"}, {"kind": "element-added", "description": "新增页面内容", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default", "anchor": {"selector": "[id=\"prdModeBtn\"]", "tag": "button", "text": "评审版"}}, "before": "", "after": "评审版", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-248a69a3a0d442bd717b"}, {"kind": "element-removed", "description": "移除页面内容", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default", "anchor": {"selector": "[id=\"rs-kp-range\"]", "tag": "b", "text": "60% – 80%"}, "deleted": true}, "before": "60% – 80%", "after": "", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-6d3a84481d4d89f714de"}, {"kind": "element-removed", "description": "移除页面内容", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default", "anchor": {"selector": "[id=\"rs-layer-sum\"]", "tag": "b", "text": "100%"}, "deleted": true}, "before": "100%", "after": "", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-7cce6e6cc8dcd8db38be"}, {"kind": "element-removed", "description": "移除页面内容", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default", "anchor": {"selector": "[id=\"rsTitle\"]", "tag": "h3", "text": "报告设置"}, "deleted": true}, "before": "报告设置", "after": "", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-a19181146219e43ea326"}, {"kind": "element-removed", "description": "移除页面内容", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default", "anchor": {"selector": "[id=\"sort-time\"]", "tag": "button", "text": "按最近提交时间排序"}, "deleted": true}, "before": "按最近提交时间排序", "after": "", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-167c24a22ea0b41ded3d"}, {"kind": "element-removed", "description": "移除页面内容", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default", "anchor": {"selector": "[id=\"user-btn\"]", "tag": "button", "text": "账户菜单"}, "deleted": true}, "before": "账户菜单", "after": "", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-2e93c0c60a41f5c95164"}, {"kind": "logic", "description": "页面交互代码或动态文案有更新，请核对", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-65dc5924a4d3ab43a539"}, {"kind": "style", "description": "页面样式更新", "pageTitle": "作业列表 · 讲评试卷 4.0 入口页", "stateTitle": "默认页面", "target": {"pageId": "list", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["list"], "affectedPageTitles": ["作业列表 · 讲评试卷 4.0 入口页"], "id": "change-1854fb6e908be4c74adc"}, {"kind": "logic", "description": "交互资源新增：list.js", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["home", "list"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版", "作业列表 · 讲评试卷 4.0 入口页"], "id": "change-3210b8616136b972026a"}, {"kind": "logic", "description": "交互资源更新：main.js", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-ba6a9487ff09d64754ab"}, {"kind": "logic", "description": "交互资源更新：prd-sections.js", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "class-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["class-report", "essay-report", "grade-report", "home", "list"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0", "班级作文报告 · 讲评试卷 4.0", "年级报告 · 讲评试卷 4.0", "知识点讲评报告 4.0 · 全局导航版", "作业列表 · 讲评试卷 4.0 入口页"], "id": "change-04ef5b3bdded3222d2ec"}, {"kind": "style", "description": "样式资源更新：prd-viewer.css", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "class-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["class-report", "essay-report", "grade-report", "home", "list"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0", "班级作文报告 · 讲评试卷 4.0", "年级报告 · 讲评试卷 4.0", "知识点讲评报告 4.0 · 全局导航版", "作业列表 · 讲评试卷 4.0 入口页"], "id": "change-afa4867bc565f2592c98"}, {"kind": "logic", "description": "交互资源更新：prd-viewer.js", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "class-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["class-report", "essay-report", "grade-report", "home", "list"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0", "班级作文报告 · 讲评试卷 4.0", "年级报告 · 讲评试卷 4.0", "知识点讲评报告 4.0 · 全局导航版", "作业列表 · 讲评试卷 4.0 入口页"], "id": "change-04ef5b3bdded3222d2ec"}, {"kind": "logic", "description": "交互资源更新：report-data.js", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "class-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["class-report", "essay-report", "grade-report", "home"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0", "班级作文报告 · 讲评试卷 4.0", "年级报告 · 讲评试卷 4.0", "知识点讲评报告 4.0 · 全局导航版"], "id": "change-790536fafa5b62246094"}, {"kind": "style", "description": "样式资源更新：report.css", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "class-report", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["class-report", "essay-report", "export-class", "export-essay", "export-grade", "grade-report", "home"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0", "班级作文报告 · 讲评试卷 4.0", "班级报告 · 导出", "班级作文报告 · 导出", "年级报告 · 导出", "年级报告 · 讲评试卷 4.0", "知识点讲评报告 4.0 · 全局导航版"], "id": "change-c37c5f626995e51f9c15"}, {"kind": "style", "description": "样式资源更新：style.css", "pageTitle": "知识点讲评报告 4.0 · 全局导航版", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["home"], "affectedPageTitles": ["知识点讲评报告 4.0 · 全局导航版"], "id": "change-67533273cc66ad01653c"}, {"kind": "runtime", "description": "评审组件更新", "pageTitle": "公共资源", "stateTitle": "默认页面", "target": {"pageId": "home", "stateId": "default"}, "before": "", "after": "", "affectedPages": ["class-report", "essay-report", "export-class", "export-essay", "export-grade", "grade-report", "home", "list"], "affectedPageTitles": ["班级报告 · 讲评试卷 4.0", "班级作文报告 · 讲评试卷 4.0", "班级报告 · 导出", "班级作文报告 · 导出", "年级报告 · 导出", "年级报告 · 讲评试卷 4.0", "知识点讲评报告 4.0 · 全局导航版", "作业列表 · 讲评试卷 4.0 入口页"], "id": "change-7a2d689ed9230dbfa413"}]}, "prototypeBase": "prototype-versions/8732f02ba58626263592e86f/", "prototypeVersions": {"class-report.html": "1ac61eed76c985957f4d", "essay-report.html": "2783e731474d9dae5a77", "export-class.html": "494271308ef036f2d4c1", "export-essay.html": "a1e0813e6dc8cb355f61", "export-grade.html": "9d6cc6c9a6ab0d5898b5", "grade-report.html": "b41ecac5c2f8219e1958", "index.html": "a55359b5732cb981ae87", "list.html": "4f18a49263493fd91db2"}}</script>
         <script>
             'use strict';
             const $ = (id) => document.getElementById(id);
@@ -1048,9 +1090,10 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
                         const base=/^(?:proto\/|prototype-versions\/[a-f0-9]{24}\/)$/.test(data?.prototypeBase || '') ? data.prototypeBase : 'proto/';
                         return hold(`<img src="${esc(new URL(base + path, location.href).href)}" alt="${alt}"${width}${title ? ` title="${title}"` : ''} loading="lazy">`);
                     })
-                    // 文字颜色：与工作台 safeHTML 同口径，只放行 <span style="color:…"> 这一种内联 HTML（色值限十六进制 / 颜色名）
+                    // 与工作台同口径：仅支持颜色 span 与无属性的显式换行，代码片段保持字面量。
                     .replace(/&lt;span style=&quot;color:(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)&quot;&gt;/g, (m, c) => `<span style="color:${c.toLowerCase()}">`)
                     .replace(/&lt;\/span&gt;/g, '</span>')
+                    .replace(/&lt;br\s*\/?\s*&gt;/g, '<br>')
                     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
                     .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
                     .replace(/~~([^~]+)~~/g, '<del>$1</del>')
@@ -1099,18 +1142,38 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
                     }
                     if (/^\s*([-*+]|\d+\.)\s+/.test(line)) {
                         flushPara();
-                        const ordered = /^\s*\d+\./.test(line);
-                        const itemRe = ordered ? /^\s*\d+\.\s+(.*)$/ : /^\s*[-*+]\s+(.*)$/;
-                        const items = [];
-                        while (i < lines.length && itemRe.test(lines[i])) {
-                            const t = lines[i].match(itemRe)[1];
+                        const matchItem = text => /^([ \t]*)([-*+]|\d+\.)\s+(.*)$/.exec(text);
+                        const indent = text => text.replace(/\t/g, '    ').length;
+                        const first = matchItem(line), base = indent(first[1]), stack = [], parts = [];
+                        const closeList = () => { const last = stack.pop(); parts.push(`</li></${last.tag}>`); };
+                        while (i < lines.length) {
+                            const item = matchItem(lines[i]);
+                            if (!item) {
+                                if (!lines[i].trim()) {
+                                    let next = i + 1; while (next < lines.length && !lines[next].trim()) next++;
+                                    const nextItem = matchItem(lines[next] || '');
+                                    if (nextItem && indent(nextItem[1]) >= base) { i = next; continue; }
+                                    break;
+                                }
+                                if (stack.length && indent((/^[ \t]*/.exec(lines[i]) || [''])[0]) > stack.at(-1).indent) {
+                                    parts.push('<br>' + inline(lines[i++].trim())); continue;
+                                }
+                                break;
+                            }
+                            const depth = indent(item[1]), tag = /^\d/.test(item[2]) ? 'ol' : 'ul';
+                            if (depth < base) break;
+                            while (stack.length && depth < stack.at(-1).indent) closeList();
+                            if (stack.length && depth === stack.at(-1).indent && tag !== stack.at(-1).tag) closeList();
+                            if (!stack.length || depth > stack.at(-1).indent) {
+                                const start = tag === 'ol' && parseInt(item[2],10) !== 1 ? ` start="${parseInt(item[2],10)}"` : '';
+                                parts.push(`<${tag}${start}>`); stack.push({indent:depth,tag});
+                            } else parts.push('</li>');
+                            const task = item[3].match(/^\[([ xX])\]\s+(.*)$/);
+                            parts.push(task ? `<li class="task"><input type="checkbox" disabled${task[1] !== ' ' ? ' checked' : ''}> ${inline(task[2])}` : `<li>${inline(item[3])}`);
                             i++;
-                            const task = t.match(/^\[([ xX])\]\s+(.*)$/);
-                            items.push(task
-                                ? `<li class="task"><input type="checkbox" disabled${task[1] !== ' ' ? ' checked' : ''}> ${inline(task[2])}</li>`
-                                : `<li>${inline(t)}</li>`);
                         }
-                        out.push(ordered ? `<ol>${items.join('')}</ol>` : `<ul>${items.join('')}</ul>`);
+                        while (stack.length) closeList();
+                        out.push(parts.join(''));
                         continue;
                     }
                     if (!line.trim()) { flushPara(); i++; continue; }
@@ -1118,7 +1181,11 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
                     i++;
                 }
                 flushPara();
-                return out.join('\n');
+                // 预览态隐藏图片正上方的空白行（block img 前的多余 <br> 与紧邻图片段落前的空段落），保留普通文字间的空行。
+                return out.join('\n')
+                    .replace(/(?:<br\s*\/?>\s*)+(?=<img\b)/gi, '')
+                    .replace(/(?:<p>\s*(?:<br\s*\/?>\s*)*<\/p>\s*)+(?=<p>\s*<img\b)/gi, '')
+                    .replace(/(?:<br\s*\/?>\s*)+(<\/p>\s*<p>\s*<img\b)/gi, '$1');
             }
 
             // ---------- 数据与状态 ----------
@@ -1241,7 +1308,7 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
                 frameReady = true;
                 // 先按当前页/状态判定 PRD 是否为空，再把真实侧栏开合态下发给 iframe；避免切页瞬间沿用上一页状态。
                 renderAside();
-                post({ type: 'init', notes: pageNotes(), asideOpen: prdAsideOpen(), enterState, selectedNoteId,
+                post({ type: 'init', notes: pageNotes(), pinStyle: data.pinStyle, asideOpen: prdAsideOpen(), enterState, selectedNoteId,
                     hintScopes: (current.page?.states || []).map(state => ({id: state.id, interactionHints: state.interactionHints})) });
                 flushPublicationTarget();
             }
@@ -1367,6 +1434,7 @@ body.page-nav-resizing{user-select:none;cursor:col-resize}body.page-nav-resizing
                     const head = document.createElement('div');
                     head.className = 'note-head';
                     head.append(no);
+                    if (note.title) { const title = document.createElement('strong'); title.className = 'note-title'; title.textContent = note.title; head.append(title); }
                     row.append(head, body);
                     if (!stale) {
                         row.onclick = () => reveal(note);
