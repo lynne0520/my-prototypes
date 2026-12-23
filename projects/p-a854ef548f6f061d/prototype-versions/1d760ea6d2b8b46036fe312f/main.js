@@ -35,18 +35,18 @@ const knowledgeData = [
 // 2. 模拟学生数据
 // =========================
 const studentData = [
-    { name: '赵雨', avg: 21, classRank: 11, gradeRank: 61, star: false, correct: 4, half: 5, wrong: 22, unanswer: 10, score: 21, total: 90 },
-    { name: '李赫', avg: 96, classRank: 2, gradeRank: 2, star: true, correct: 35, half: 2, wrong: 3, unanswer: 0, score: 96, total: 90 },
-    { name: '王笑天', avg: 56, classRank: 6, gradeRank: 16, star: false, correct: 20, half: 10, wrong: 5, unanswer: 5, score: 56, total: 90 },
-    { name: '孙忆枫', avg: 93, classRank: 3, gradeRank: 3, star: true, correct: 32, half: 4, wrong: 2, unanswer: 2, score: 93, total: 90 },
-    { name: '周乐心', avg: 44, classRank: 9, gradeRank: 19, star: false, correct: 15, half: 8, wrong: 12, unanswer: 5, score: 44, total: 90 },
-    { name: '丁曼容', avg: 21, classRank: 11, gradeRank: 61, star: true, correct: 8, half: 12, wrong: 15, unanswer: 5, score: 21, total: 90 },
-    { name: '张三', avg: 30, classRank: 10, gradeRank: 60, star: false, correct: 10, half: 6, wrong: 18, unanswer: 6, score: 30, total: 90 },
-    { name: '杨静云', avg: 55, classRank: 7, gradeRank: 17, star: true, correct: 18, half: 10, wrong: 8, unanswer: 4, score: 55, total: 90 },
-    { name: '王五', avg: 51, classRank: 8, gradeRank: 17, star: false, correct: 16, half: 9, wrong: 10, unanswer: 5, score: 51, total: 90 },
-    { name: '王泽', avg: 91, classRank: 4, gradeRank: 14, star: true, correct: 30, half: 6, wrong: 3, unanswer: 1, score: 91, total: 90 },
-    { name: '李四', avg: 85, classRank: 5, gradeRank: 15, star: false, correct: 28, half: 7, wrong: 4, unanswer: 1, score: 85, total: 90 },
-    { name: '顾伦', avg: 98, classRank: 1, gradeRank: 1, star: true, correct: 40, half: 0, wrong: 0, unanswer: 0, score: 98, total: 90 },
+    { name: '赵雨', avg: 21, classRank: 11, gradeRank: 61, star: false, correct: 4, half: 5, wrong: 22, unanswer: 10, score: 21, total: 105 },
+    { name: '李赫', avg: 96, classRank: 2, gradeRank: 2, star: true, correct: 35, half: 2, wrong: 3, unanswer: 0, score: 96, total: 105 },
+    { name: '王笑天', avg: 56, classRank: 6, gradeRank: 16, star: false, correct: 20, half: 10, wrong: 5, unanswer: 5, score: 56, total: 105 },
+    { name: '孙忆枫', avg: 93, classRank: 3, gradeRank: 3, star: true, correct: 32, half: 4, wrong: 2, unanswer: 2, score: 93, total: 105 },
+    { name: '周乐心', avg: 44, classRank: 9, gradeRank: 19, star: false, correct: 15, half: 8, wrong: 12, unanswer: 5, score: 44, total: 105 },
+    { name: '丁曼容', avg: 21, classRank: 11, gradeRank: 61, star: true, correct: 8, half: 12, wrong: 15, unanswer: 5, score: 21, total: 105 },
+    { name: '张三', avg: 30, classRank: 10, gradeRank: 60, star: false, correct: 10, half: 6, wrong: 18, unanswer: 6, score: 30, total: 105 },
+    { name: '杨静云', avg: 55, classRank: 7, gradeRank: 17, star: true, correct: 18, half: 10, wrong: 8, unanswer: 4, score: 55, total: 105 },
+    { name: '王五', avg: 51, classRank: 8, gradeRank: 17, star: false, correct: 16, half: 9, wrong: 10, unanswer: 5, score: 51, total: 105 },
+    { name: '王泽', avg: 91, classRank: 4, gradeRank: 14, star: true, correct: 30, half: 6, wrong: 3, unanswer: 1, score: 91, total: 105 },
+    { name: '李四', avg: 85, classRank: 5, gradeRank: 15, star: false, correct: 28, half: 7, wrong: 4, unanswer: 1, score: 85, total: 105 },
+    { name: '顾伦', avg: 98, classRank: 1, gradeRank: 1, star: true, correct: 40, half: 0, wrong: 0, unanswer: 0, score: 98, total: 105 },
 ];
 
 const questionStatuses = [
@@ -120,6 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderClassMistakesTable();
     renderStudentMistakesTable();
     initComparisonModule();
+    initQsaPanel();
     initKnowledgeGraphUpgrade();
 
     // CDN 兜底：若首屏渲染时 echarts 尚未就绪（本地文件缺失且 CDN 异步加载中），
@@ -351,11 +352,11 @@ const examQuestionTypes = [
 
 // 扩展模拟数据以支持“显示选项”
 const perfStudentData = [
-    { name: '赵雨', examNum: '2026001', eduNum: 'EDU1001', score: 112, objScore: 45, subjScore: 67, jointRank: 117, gradeRank: 61, classRank: 11, grade: 'B', detailScores: [5, 4, 3, 5, 2, 4, 6, 8, 8, 10, 12, 12, 10, 10, 13], detailOptions: ['A', 'B', 'C', 'D', 'A', 'B', 'C', 'D', 'A', 'B', 'C', 'D', 'A', 'B', 'C'], typeScores: { choice: 30, fill: 15, short: 24, solve: 43 }, status: 'normal' },
-    { name: '顾伦', examNum: '2026012', eduNum: 'EDU1012', score: 148, objScore: 60, subjScore: 88, jointRank: 1, gradeRank: 1, classRank: 1, grade: 'A+', detailScores: [5, 5, 5, 5, 5, 5, 10, 10, 10, 10, 15, 15, 15, 15, 18], detailOptions: ['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A'], typeScores: { choice: 45, fill: 20, short: 34, solve: 49 }, status: 'normal' },
-    { name: '李赫', examNum: '2026002', eduNum: 'EDU1002', score: 142, objScore: 58, subjScore: 84, jointRank: 5, gradeRank: 2, classRank: 2, grade: 'A', detailScores: [5, 5, 4, 5, 5, 4, 10, 9, 10, 10, 14, 15, 14, 15, 17], detailOptions: ['A', 'A', 'B', 'A', 'A', 'B', 'A', 'A', 'B', 'A', 'A', 'B', 'A', 'A', 'B'], typeScores: { choice: 42, fill: 18, short: 33, solve: 49 }, status: 'normal' },
-    { name: '杨静云', examNum: '2026008', eduNum: 'EDU1008', score: 105, objScore: 40, subjScore: 65, jointRank: 150, gradeRank: 17, classRank: 7, grade: 'B', detailScores: [4, 4, 3, 4, 2, 3, 7, 7, 8, 9, 10, 11, 10, 11, 12], detailOptions: ['B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B'], typeScores: { choice: 28, fill: 12, short: 22, solve: 43 }, status: 'normal' },
-    { name: '王笑天', examNum: '2026003', eduNum: 'EDU1003', score: 126, objScore: 52, subjScore: 74, jointRank: 45, gradeRank: 16, classRank: 6, grade: 'B+', detailScores: [5, 5, 3, 5, 4, 5, 8, 8, 9, 9, 12, 13, 12, 13, 15], detailOptions: ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'], typeScores: { choice: 38, fill: 16, short: 28, solve: 44 }, status: 'normal' },
+    { name: '赵雨', examNum: '2026001', eduNum: 'EDU1001', score: 78, objScore: 36, subjScore: 42, jointRank: 117, gradeRank: 61, classRank: 11, grade: 'B', detailScores: [3, 2, 2, 3, 2, 2, 5, 6, 5, 6, 8, 8, 7, 8, 11], detailOptions: ['A', 'B', 'C', 'D', 'A', 'B', 'C', 'D', 'A', 'B', 'C', 'D', 'A', 'B', 'C'], typeScores: { choice: 20, fill: 12, short: 20, solve: 26 }, status: 'normal' },
+    { name: '顾伦', examNum: '2026012', eduNum: 'EDU1012', score: 104, objScore: 60, subjScore: 44, jointRank: 1, gradeRank: 1, classRank: 1, grade: 'A+', detailScores: [3, 3, 3, 3, 3, 3, 7, 7, 7, 7, 11, 11, 11, 11, 14], detailOptions: ['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A'], typeScores: { choice: 30, fill: 18, short: 25, solve: 31 }, status: 'normal' },
+    { name: '李赫', examNum: '2026002', eduNum: 'EDU1002', score: 99, objScore: 58, subjScore: 41, jointRank: 5, gradeRank: 2, classRank: 2, grade: 'A', detailScores: [3, 3, 3, 3, 3, 2, 7, 7, 7, 6, 10, 11, 10, 11, 13], detailOptions: ['A', 'A', 'B', 'A', 'A', 'B', 'A', 'A', 'B', 'A', 'A', 'B', 'A', 'A', 'B'], typeScores: { choice: 28, fill: 17, short: 24, solve: 30 }, status: 'normal' },
+    { name: '杨静云', examNum: '2026008', eduNum: 'EDU1008', score: 74, objScore: 32, subjScore: 42, jointRank: 150, gradeRank: 17, classRank: 7, grade: 'B', detailScores: [3, 2, 2, 3, 2, 2, 5, 5, 5, 5, 7, 8, 7, 8, 10], detailOptions: ['B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B'], typeScores: { choice: 18, fill: 11, short: 20, solve: 25 }, status: 'normal' },
+    { name: '王笑天', examNum: '2026003', eduNum: 'EDU1003', score: 88, objScore: 44, subjScore: 44, jointRank: 45, gradeRank: 16, classRank: 6, grade: 'B+', detailScores: [3, 3, 2, 3, 2, 3, 6, 6, 6, 5, 9, 10, 9, 10, 11], detailOptions: ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'], typeScores: { choice: 24, fill: 14, short: 22, solve: 28 }, status: 'normal' },
     { name: '陈默', examNum: '2026015', eduNum: 'EDU1015', score: 0, status: 'unsubmitted' },
     { name: '林星', examNum: '2026020', eduNum: 'EDU1020', score: 0, status: 'unscanned' }
 ];
@@ -693,7 +694,7 @@ function buildTableHeader(head, sampleData) {
     
     if (cols.examNum) h += '<th rowspan="2" class="num-col col-exam-num sortable" data-sort="examNum">考号 <span class="sort-icon">⇅</span></th>';
     if (cols.eduNum) h += '<th rowspan="2" class="num-col col-edu-num sortable" data-sort="eduNum">新教育号 <span class="sort-icon">⇅</span></th>';
-    h += '<th rowspan="2" class="num-col col-total sortable" data-sort="score">总分<br>150 <span class="sort-icon">⇅</span></th>';
+    h += '<th rowspan="2" class="num-col col-total sortable" data-sort="score">总分<br>105 <span class="sort-icon">⇅</span></th>';
     if (cols.objScore) h += '<th rowspan="2" class="num-col sortable" data-sort="objScore">客观题得分 <span class="sort-icon">⇅</span></th>';
     if (cols.subjScore) h += '<th rowspan="2" class="num-col sortable" data-sort="subjScore">主观题得分 <span class="sort-icon">⇅</span></th>';
     if (cols.jointRank) h += '<th rowspan="2" class="num-col sortable" data-sort="jointRank">联考排名 <span class="sort-icon">⇅</span></th>';
@@ -936,6 +937,8 @@ let comparisonCharts = [];
 function initComparisonModule() {
     renderComparisonContent();
     initCapsuleToggles();
+    bindStatsControls();
+    bindBandControls();
 }
 
 // 胶囊按钮切换
@@ -959,23 +962,64 @@ function initCapsuleToggles() {
 
 function renderComparisonContent() {
     renderClassStatsComparison();
-    renderClassMistakeComparison();
+    // 原 renderClassMistakeComparison()（2.班级题目得分）已取消：逐题班际对比迁入年级报告模块 3「各班小题成绩对比」（PRD GR-15）
     renderClassScoreDistribution();
     renderClassWrongDistribution();
 }
 
-function renderClassStatsComparison() {
-    const container = document.getElementById('class-stats-comparison');
-    if (!container) return;
+/* 1.班级成绩 视图状态：「表格 / 柱状图」胶囊切换，表格与柱状图二选一显示 */
+const statsView = { rows: [], view: 'table', chart: null };
 
-    // 班级成绩数据（按截图）
-    const rows = [
-        { cls: '年级', actual: 10, absent: 0, max: 69, diff: '', min: 50, avg: 61.8, rate: 61.8, rank: '', excelNum: 0, excelRate: 0, goodNum: 0, goodRate: 0, passNum: 8, passRate: 80, lowNum: 0, lowRate: 0, std: 6.3, tScore: 53.3 },
-        { cls: '1班', actual: 5, absent: 0, max: 63, diff: -4.2, min: 50, avg: 57.6, rate: 57.6, rank: 2, excelNum: 0, excelRate: 0, goodNum: 0, goodRate: 0, passNum: 3, passRate: 60, lowNum: 0, lowRate: 0, std: 6.2, tScore: 43.7 },
-        { cls: '2班', actual: 5, absent: 0, max: 69, diff: 4.2, min: 63, avg: 66, rate: 66, rank: 1, excelNum: 0, excelRate: 0, goodNum: 0, goodRate: 0, passNum: 5, passRate: 100, lowNum: 0, lowRate: 0, std: 2.5, tScore: 56.3 }
+// 班级成绩柱状图：横轴 = 指标（平均分 / 得分率 / 优秀率 / 良好率 / 及格率 / 低分率），同指标一组、组内按班分柱
+function classStatsChartOption(rows) {
+    const metrics = [
+        { key: 'avg', name: '平均分', unit: ' 分' },
+        { key: 'rate', name: '得分率', unit: '%' },
+        { key: 'excelRate', name: '优秀率', unit: '%' },
+        { key: 'goodRate', name: '良好率', unit: '%' },
+        { key: 'passRate', name: '及格率', unit: '%' },
+        { key: 'lowRate', name: '低分率', unit: '%' }
     ];
+    return {
+        color: ['#909399', '#2468f2', '#15b79e', '#f59e0b'],
+        tooltip: {
+            trigger: 'axis', axisPointer: { type: 'shadow' },
+            formatter: params => {
+                if (!params || !params.length) return '';
+                const unit = metrics[params[0].dataIndex].unit;
+                return params[0].axisValue + '<br/>' + params.map(p => p.marker + p.seriesName + '：<b>' + p.value + '</b>' + unit).join('<br/>');
+            }
+        },
+        legend: { top: 0, left: 'center', itemWidth: 12, itemHeight: 8, itemGap: 16, textStyle: { fontSize: 12, color: '#606266' } },
+        grid: { left: 6, right: 12, top: 36, bottom: 2, containLabel: true },
+        xAxis: { type: 'category', data: metrics.map(m => m.name), axisTick: { alignWithLabel: true }, axisLabel: { interval: 0, fontSize: 12, color: '#606266' } },
+        yAxis: { type: 'value', axisLabel: { fontSize: 11, color: '#909399' }, splitLine: { lineStyle: { color: '#eef1f5' } } },
+        series: rows.map(r => ({
+            name: r.cls, type: 'bar', barMaxWidth: 18, barGap: '12%',
+            itemStyle: { borderRadius: [2, 2, 0, 0] },
+            emphasis: { focus: 'series' },
+            data: metrics.map(m => typeof r[m.key] === 'number' ? r[m.key] : 0)
+        }))
+    };
+}
 
-    let html = `<table class="comparison-table" style="width: 100%; font-size: 13px;">
+function paintStatsChart() {
+    const chartEl = document.getElementById('class-stats-comparison-chart');
+    if (!chartEl) return;
+    if (typeof echarts === 'undefined') {
+        chartEl.innerHTML = '<div class="band-chart-empty">图表组件加载中，请稍后切换查看</div>';
+        return;
+    }
+    if (!statsView.chart) statsView.chart = echarts.init(chartEl);
+    statsView.chart.setOption(classStatsChartOption(statsView.rows), true);
+    statsView.chart.resize();
+}
+
+function renderStatsView() {
+    const container = document.getElementById('class-stats-comparison');
+    const chartEl = document.getElementById('class-stats-comparison-chart');
+    if (container) {
+        let html = `<table class="comparison-table" style="width: 100%; font-size: 13px;">
         <thead>
             <tr>
                 <th rowspan="2">班级</th>
@@ -1001,8 +1045,8 @@ function renderClassStatsComparison() {
             </tr>
         </thead><tbody>`;
 
-    rows.forEach(d => {
-        html += `<tr>
+        statsView.rows.forEach(d => {
+            html += `<tr>
             <td><strong>${d.cls}</strong></td>
             <td>${d.actual}</td><td>${d.absent}</td><td>${d.max}</td>
             <td>${d.diff === '' ? '' : d.diff}</td><td>${d.min}</td>
@@ -1014,84 +1058,224 @@ function renderClassStatsComparison() {
             <td>${d.lowNum}</td><td>${d.lowRate}</td>
             <td>${d.std}</td><td>${d.tScore}</td>
         </tr>`;
-    });
+        });
 
-    html += `</tbody></table>`;
-    container.innerHTML = html;
+        html += `</tbody></table>`;
+        container.innerHTML = html;
+        container.style.display = statsView.view === 'bar' ? 'none' : '';
+    }
+    if (!chartEl) return;
+    chartEl.style.display = statsView.view === 'bar' ? '' : 'none';
+    if (statsView.view === 'bar') paintStatsChart();
 }
 
-function renderClassMistakeComparison() {
-    const container = document.getElementById('class-mistake-comparison');
-    if (!container) return;
+function renderClassStatsComparison() {
+    // 班级成绩数据（按截图）
+    statsView.rows = [
+        { cls: '年级', actual: 10, absent: 0, max: 69, diff: '', min: 50, avg: 61.8, rate: 61.8, rank: '', excelNum: 0, excelRate: 0, goodNum: 0, goodRate: 0, passNum: 8, passRate: 80, lowNum: 0, lowRate: 0, std: 6.3, tScore: 53.3 },
+        { cls: '1班', actual: 5, absent: 0, max: 63, diff: -4.2, min: 50, avg: 57.6, rate: 57.6, rank: 2, excelNum: 0, excelRate: 0, goodNum: 0, goodRate: 0, passNum: 3, passRate: 60, lowNum: 0, lowRate: 0, std: 6.2, tScore: 43.7 },
+        { cls: '2班', actual: 5, absent: 0, max: 69, diff: 4.2, min: 63, avg: 66, rate: 66, rank: 1, excelNum: 0, excelRate: 0, goodNum: 0, goodRate: 0, passNum: 5, passRate: 100, lowNum: 0, lowRate: 0, std: 2.5, tScore: 56.3 }
+    ];
+    renderStatsView();
+}
 
-    const questions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-    let html = `<table class="comparison-table" style="width: 100%; font-size: 13px;">
-        <thead><tr><th>班级</th><th>平均分</th>`;
-    questions.forEach(q => html += `<th>${q}</th>`);
-    html += `<th>选择题</th><th>填空题</th><th>简答题</th></tr></thead>
+// 班级成绩卡片操作绑定：表格 / 柱状图 胶囊切换 + 窗口缩放重绘
+function bindStatsControls() {
+    const tableEl = document.getElementById('class-stats-comparison');
+    const card = tableEl ? tableEl.closest('.card-box') : null;
+    const toggle = card ? card.querySelector('.capsule-toggle') : null;
+    if (toggle) {
+        toggle.querySelectorAll('.capsule-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                statsView.view = btn.dataset.view === 'bar' ? 'bar' : 'table';
+                renderStatsView();
+            });
+        });
+    }
+    window.addEventListener('resize', () => {
+        if (statsView.view === 'bar' && statsView.chart) statsView.chart.resize();
+    });
+}
+
+// 分段对比表通用渲染：bands = 分段表头数组，rows = { cls, total, counts[] }，showPct = 是否显示「比例」列
+function renderBandTable(container, bands, rows, showPct) {
+    const span = showPct ? 2 : 1;
+    const head1 = bands.map(b => `<th colspan="${span}">${b.label}</th>`).join('');
+    const head2 = bands.map(() => showPct ? '<th>人数</th><th>比例</th>' : '<th>人数</th>').join('');
+    const body = rows.map(r => {
+        const cells = r.counts.map(n => {
+            if (!showPct) return `<td class="band-cnt">${n}</td>`;
+            const pct = (n / r.total * 100).toFixed(1);
+            return `<td class="band-cnt">${n}</td><td class="band-pct">${pct}%</td>`;
+        }).join('');
+        return `<tr><td>${r.cls}</td>${cells}</tr>`;
+    }).join('');
+    container.innerHTML = `<table class="comparison-table band-table${showPct ? '' : ' no-pct'}" style="width: 100%; font-size: 13px;">
+        <thead>
+            <tr>
+                <th rowspan="2">班级</th>
+                ${head1}
+            </tr>
+            <tr>
+                ${head2}
+            </tr>
+        </thead>
         <tbody>
-        <tr><td>1班</td><td>539.5</td>
-            <td>3</td><td>3</td><td>3</td><td>3</td><td>3</td><td>5</td><td>5</td><td>10</td><td>10</td><td>10</td>
-            <td>15</td><td>10</td><td>20</td>
-        </tr>
-        <tr><td>年级</td><td>521.2</td>
-            <td>3</td><td>3</td><td>3</td><td>3</td><td>3</td><td>5</td><td>5</td><td>10</td><td>10</td><td>10</td>
-            <td>15</td><td>10</td><td>20</td>
-        </tr>
-        </tbody></table>`;
-    container.innerHTML = html;
+            ${body}
+        </tbody>
+    </table>`;
+}
+
+/* 分段对比两表状态：默认勾选「显示比例」→ 表格逐段给出「人数 + 比例」两列，取消勾选只留「人数」列；
+   两张卡片均支持「表格 / 柱状图」切换（柱状图容器 class-score-distribution-chart / class-wrong-distribution-chart） */
+const bandViews = {
+    score: { bands: [], rows: [], showPct: true, view: 'table', chart: null },
+    rank: { bands: [], rows: [], showPct: true, view: 'table', chart: null }
+};
+
+// 分段柱状图（成绩分段 / 排名分段共用）：横轴 = 分段，同一分段一组柱、组内每班一柱，柱高 = 该班落在该分段的人数
+function bandChartOption(st) {
+    return {
+        color: ['#2468f2', '#15b79e', '#f59e0b'],
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: v => v + ' 人' },
+        legend: { top: 0, left: 'center', itemWidth: 12, itemHeight: 8, itemGap: 16, textStyle: { fontSize: 12, color: '#606266' } },
+        grid: { left: 6, right: 12, top: 36, bottom: 2, containLabel: true },
+        xAxis: {
+            type: 'category', data: st.bands.map(b => b.label), axisTick: { alignWithLabel: true },
+            axisLabel: { interval: 0, fontSize: 11, color: '#606266', rotate: st.bands.length > 10 ? 32 : 0 }
+        },
+        yAxis: {
+            type: 'value', name: '人数', minInterval: 1,
+            nameTextStyle: { fontSize: 11, color: '#909399' },
+            axisLabel: { fontSize: 11, color: '#909399' },
+            splitLine: { lineStyle: { color: '#eef1f5' } }
+        },
+        series: st.rows.map(r => ({
+            name: r.cls, type: 'bar', barMaxWidth: 14, barGap: '12%',
+            itemStyle: { borderRadius: [2, 2, 0, 0] },
+            emphasis: { focus: 'series' },
+            data: r.counts
+        }))
+    };
+}
+
+const bandChartIds = { score: 'class-score-distribution-chart', rank: 'class-wrong-distribution-chart' };
+
+function paintBandChart(key) {
+    const st = bandViews[key];
+    const chartEl = document.getElementById(bandChartIds[key]);
+    if (!st || !chartEl) return;
+    if (typeof echarts === 'undefined') {
+        chartEl.innerHTML = '<div class="band-chart-empty">图表组件加载中，请稍后切换查看</div>';
+        return;
+    }
+    if (!st.chart) st.chart = echarts.init(chartEl);
+    st.chart.setOption(bandChartOption(st), true);
+    st.chart.resize();
+}
+
+function renderScoreBandView() {
+    const st = bandViews.score;
+    const tableEl = document.getElementById('class-score-distribution');
+    const chartEl = document.getElementById('class-score-distribution-chart');
+    if (tableEl) {
+        renderBandTable(tableEl, st.bands, st.rows, st.showPct);
+        tableEl.style.display = st.view === 'bar' ? 'none' : '';
+    }
+    if (!chartEl) return;
+    chartEl.style.display = st.view === 'bar' ? '' : 'none';
+    if (st.view === 'bar') paintBandChart('score');
 }
 
 function renderClassScoreDistribution() {
-    const container = document.getElementById('class-score-distribution');
-    if (!container) return;
-    container.innerHTML = `
-    <table class="comparison-table" style="width: 100%; font-size: 13px;">
-        <thead>
-            <tr>
-                <th rowspan="2">班级</th>
-                <th colspan="2">[130,150]</th>
-                <th colspan="2">[120,130)</th>
-                <th colspan="2">[110,120)</th>
-            </tr>
-            <tr>
-                <th>人数</th><th>比例</th>
-                <th>人数</th><th>比例</th>
-                <th>人数</th><th>比例</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr><td>1班</td><td>8</td><td>27.6%</td><td>10</td><td>34.5%</td><td>7</td><td>24.1%</td></tr>
-            <tr><td>2班</td><td>6</td><td>20.0%</td><td>11</td><td>36.7%</td><td>9</td><td>30.0%</td></tr>
-            <tr><td>3班</td><td>5</td><td>17.2%</td><td>12</td><td>41.4%</td><td>8</td><td>27.6%</td></tr>
-        </tbody>
-    </table>`;
+    const st = bandViews.score;
+    // 每 10 分一段，从高分到低分覆盖 0–105 全部区间；最高段 [100,105] 含满分上限（满分与三份报告统一为 105）
+    const full = 105, step = 10;
+    const bands = [];
+    const topLo = Math.floor((full - 1) / step) * step;
+    bands.push({ label: `[${topLo},${full}]` });
+    for (let hi = topLo; hi > 0; hi -= step) {
+        const lo = Math.max(0, hi - step);
+        bands.push({ label: `[${lo},${hi})` });
+    }
+    // counts 按分段从高到低给出人数，未列出的低分段记 0
+    const rows = [
+        { cls: '1班', total: 29, counts: [3, 5, 10, 7, 2, 1, 1] },
+        { cls: '2班', total: 30, counts: [2, 4, 11, 9, 2, 1, 1] },
+        { cls: '3班', total: 29, counts: [1, 4, 12, 8, 3, 1] }
+    ].map(r => ({ cls: r.cls, total: r.total, counts: bands.map((_, i) => r.counts[i] || 0) }));
+    st.bands = bands; st.rows = rows;
+    renderScoreBandView();
 }
 
 function renderClassWrongDistribution() {
-    const container = document.getElementById('class-wrong-distribution');
-    if (!container) return;
-    container.innerHTML = `
-    <table class="comparison-table" style="width: 100%; font-size: 13px;">
-        <thead>
-            <tr>
-                <th rowspan="2">班级</th>
-                <th colspan="2">前10名(<=10名)</th>
-                <th colspan="2">前20名(<=20名)</th>
-                <th colspan="2">前50名(<=50名)</th>
-            </tr>
-            <tr>
-                <th>人数</th><th>比例</th>
-                <th>人数</th><th>比例</th>
-                <th>人数</th><th>比例</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr><td>1班</td><td>3</td><td>10.3%</td><td>8</td><td>27.6%</td><td>17</td><td>58.6%</td></tr>
-            <tr><td>2班</td><td>2</td><td>6.7%</td><td>7</td><td>23.3%</td><td>16</td><td>53.3%</td></tr>
-            <tr><td>3班</td><td>1</td><td>3.4%</td><td>5</td><td>17.2%</td><td>14</td><td>48.3%</td></tr>
-        </tbody>
-    </table>`;
+    const st = bandViews.rank;
+    // 默认每 10 名一段，从第 1 名连续排到年级末名（当前原型年级实考 88 人），区间无缺口
+    const totalRank = 88, step = 10;
+    const bands = [];
+    for (let lo = 1; lo <= totalRank; lo += step) {
+        bands.push({ label: `${lo}-${Math.min(lo + step - 1, totalRank)}名` });
+    }
+    const rows = [
+        { cls: '1班', total: 29, counts: [4, 4, 4, 3, 3, 3, 3, 3, 2] },
+        { cls: '2班', total: 30, counts: [4, 3, 4, 4, 3, 4, 3, 3, 2] },
+        { cls: '3班', total: 29, counts: [2, 3, 2, 3, 4, 3, 4, 4, 4] }
+    ];
+    st.bands = bands; st.rows = rows;
+    renderRankBandView();
+}
+
+function renderRankBandView() {
+    const st = bandViews.rank;
+    const tableEl = document.getElementById('class-wrong-distribution');
+    const chartEl = document.getElementById('class-wrong-distribution-chart');
+    if (tableEl) {
+        renderBandTable(tableEl, st.bands, st.rows, st.showPct);
+        tableEl.style.display = st.view === 'bar' ? 'none' : '';
+    }
+    if (!chartEl) return;
+    chartEl.style.display = st.view === 'bar' ? '' : 'none';
+    if (st.view === 'bar') paintBandChart('rank');
+}
+
+// 分段两表的操作绑定：显示比例复选框（默认勾选，联动表格比例列）+ 两张卡片的 表格 / 柱状图 切换
+function bindBandControls() {
+    const scorePct = document.getElementById('score-pct-toggle');
+    if (scorePct) {
+        bandViews.score.showPct = scorePct.checked;
+        scorePct.addEventListener('change', () => {
+            bandViews.score.showPct = scorePct.checked;
+            renderScoreBandView();
+        });
+    }
+    const rankPct = document.getElementById('rank-pct-toggle');
+    if (rankPct) {
+        bandViews.rank.showPct = rankPct.checked;
+        rankPct.addEventListener('change', () => {
+            bandViews.rank.showPct = rankPct.checked;
+            renderRankBandView();
+        });
+    }
+    const bindToggle = (tableId, key, render) => {
+        const tableEl = document.getElementById(tableId);
+        const card = tableEl ? tableEl.closest('.card-box') : null;
+        const toggle = card ? card.querySelector('.capsule-toggle') : null;
+        if (!toggle) return;
+        toggle.querySelectorAll('.capsule-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                bandViews[key].view = btn.dataset.view === 'bar' ? 'bar' : 'table';
+                render();
+            });
+        });
+    };
+    bindToggle('class-score-distribution', 'score', renderScoreBandView);
+    bindToggle('class-wrong-distribution', 'rank', renderRankBandView);
+    window.addEventListener('resize', () => {
+        ['score', 'rank'].forEach(key => {
+            const st = bandViews[key];
+            if (st.view === 'bar' && st.chart) st.chart.resize();
+        });
+    });
 }
 
 // ============================================================
@@ -1721,9 +1905,10 @@ function questionCardHtml(q, planItem) {
         ? `<p>本小题没有题干，您可以点击此处来查看本小题的答案和解析</p>
            <div class="options"><div>A.</div><div>B.</div><div>C.</div><div>D.</div></div>`
         : `<p>解答题 · 点击此处查看参考答案与评分标准（本题失分含过程分，重点示范规范步骤）</p>`;
-    return `<div class="question-card">
+    const keyOn = !!CW_TO_QM_QNO[q.qno] && isQmKey(CW_TO_QM_QNO[q.qno]);
+    return `<div class="question-card" data-qno="${q.qno}">
         <div class="question-header">
-            <span class="q-number">${q.qno}</span>
+            <span class="q-tag"><span class="q-number">${q.qno}</span><button type="button" class="cw-key${keyOn ? ' is-on' : ''}" data-cw-key="${q.qno}" title="${keyOn ? '取消重点讲评' : '设置重点讲评'}" aria-pressed="${keyOn}" aria-label="${keyOn ? '取消重点讲评' : '设置重点讲评'}">${QM_KEY_SVG}</button></span>
             ${phaseHtml}
             <span class="cw-kp-tag">知识点：${kpNames}</span>
         </div>
@@ -1767,6 +1952,8 @@ function renderCourseware(sortMode) {
         COURSEWARE_QUESTIONS.forEach(q => { html += questionCardHtml(q, null); });
     }
     wrap.innerHTML = html;
+    // 数据分析面板：开启「自动展开数据分析」时，渲染后自动挂载分析面板
+    applyQsaAutoExpandToCards();
 }
 
 function applyDependencySortAndScroll() {
@@ -1842,12 +2029,666 @@ function initKnowledgeGraphUpgrade() {
     });
 }
 
+// ---------- 6.14 讲评课件 · 数据分析面板（还原竞品 qsa-box） ----------
+// 点击题目卡片底部「数据分析」→ 在卡片下方展开作答分析面板：
+//   左：列表/图表切换 + 全部 / 优秀作答 / 典型错误 / 全部错因(AI) 页签
+//       · 列表 = 拆分小题（整题 + 子题）四态分布（满分 / 半对 / 零分 / 未批阅）+ 高频错因
+//       · 图表 = 班级得分分布环形图（ECharts）
+//       · 全部错因 = 子题页签 + 错因列表（全部展开 / 全部收起）
+//   右：选中学生姓名与得分 + 优秀作答 / 典型错误标记 + 放大 / 缩小 / 恢复默认 / 全屏 + 作答区
+const QSA_COLORS = { full: '#64dcd3', half: '#f4a050', zero: '#de5c5c', unmarked: '#999999' };
+const QSA_REASON_COLORS = ['#5eddd8', '#f4a050', '#79a3ff', '#b37feb', '#de5c5c', '#00b179'];
+const QSA_IC = {
+    zoomIn: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.2 4.2"/><path d="M11 8v6M8 11h6"/></svg>`,
+    zoomOut: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.2 4.2"/><path d="M8 11h6"/></svg>`,
+    reset: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8.6 14.6v-4.4l-1 .7M8.6 14.6h.2"/><path d="M15.4 14.6v-4.4l-1 .7M15.4 14.6h.2"/></svg>`,
+    fullscreen: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>`,
+};
+
+// 作答分析数据（原型模拟：12 名学生 = studentData）
+// 每组：[拆分组名, 该组满分值, { full/half/zero/unmarked 名单 }, 高频错因（可选）]
+const QSA_MODEL_DEFS = {
+    '第一.1题': {
+        groups: [
+            ['整题', 4, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽'],
+                half: ['王笑天', '杨静云', '王五', '李四'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三'],
+            }],
+            ['一、1(空1)', 2, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '王笑天', '李四'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '杨静云', '王五'],
+            }, [
+                { name: '题意理解偏差', names: ['赵雨', '周乐心', '丁曼容', '张三'] },
+                { name: '集合表示混淆', names: ['杨静云', '王五'] },
+            ]],
+            ['一、1(空2)', 2, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '李四', '杨静云', '王笑天'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '王五'],
+            }, [
+                { name: '描述法书写不规范', names: ['赵雨', '周乐心', '王五'] },
+            ]],
+        ],
+    },
+    '第4题': {
+        groups: [
+            ['整题', 4, {
+                full: ['李赫', '顾伦', '孙忆枫'],
+                half: ['王泽', '李四', '杨静云', '王笑天', '王五'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三'],
+            }],
+            ['一、4(空1)', 2, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '李四', '杨静云'],
+                zero: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三', '王五'],
+            }, [
+                { name: '定义域忽略对称性', names: ['赵雨', '王笑天', '周乐心'] },
+                { name: '奇偶性概念混淆', names: ['丁曼容', '张三', '王五'] },
+            ]],
+            ['一、4(空2)', 2, {
+                full: ['李赫', '顾伦', '王泽', '王笑天', '李四'],
+                zero: ['赵雨', '孙忆枫', '周乐心', '丁曼容', '张三', '杨静云', '王五'],
+            }, [
+                { name: '步骤书写不规范', names: ['赵雨', '周乐心', '丁曼容'] },
+            ]],
+        ],
+    },
+    '第7题': {
+        groups: [
+            ['整题', 6, {
+                full: ['李赫', '顾伦'],
+                half: ['孙忆枫', '王泽', '李四', '杨静云'],
+                zero: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三', '王五'],
+            }],
+            ['一、7(空1)', 3, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽'],
+                zero: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三', '杨静云', '王五', '李四'],
+            }, [
+                { name: '弧度制换算错误', names: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三'] },
+                { name: '象限符号判断错误', names: ['杨静云', '王五', '李四'] },
+            ]],
+            ['一、7(空2)', 3, {
+                full: ['李赫', '顾伦', '李四'],
+                zero: ['赵雨', '王笑天', '孙忆枫', '周乐心', '丁曼容', '张三', '杨静云', '王五', '王泽'],
+            }, [
+                { name: '诱导公式符号错误', names: ['孙忆枫', '王泽', '王笑天', '杨静云'] },
+            ]],
+        ],
+    },
+    '第8题': {
+        groups: [
+            ['整题', 6, {
+                full: ['李赫', '顾伦'],
+                half: ['孙忆枫', '王泽', '王笑天', '李四'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '杨静云', '王五'],
+            }],
+            ['一、8(空1)', 3, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '王笑天'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '杨静云', '王五', '李四'],
+            }, [
+                { name: '三角函数定义混淆', names: ['赵雨', '周乐心', '丁曼容'] },
+                { name: '符号判断失误', names: ['张三', '杨静云', '王五'] },
+            ]],
+            ['一、8(空2)', 3, {
+                full: ['李赫', '顾伦', '孙忆枫', '李四'],
+                zero: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三', '杨静云', '王五', '王泽'],
+            }, [
+                { name: '化简过程失分', names: ['王笑天', '周乐心', '丁曼容'] },
+            ]],
+        ],
+    },
+    '第12题': {
+        groups: [
+            ['整题', 6, {
+                full: ['李赫', '顾伦', '孙忆枫'],
+                half: ['王泽', '李四', '杨静云', '王笑天', '王五'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三'],
+            }],
+            ['一、12(空1)', 3, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '李四'],
+                zero: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三', '杨静云', '王五'],
+            }, [
+                { name: '奇偶性判断不完整', names: ['赵雨', '王笑天', '周乐心', '丁曼容'] },
+            ]],
+            ['一、12(空2)', 3, {
+                full: ['李赫', '顾伦', '王泽', '杨静云', '李四'],
+                zero: ['赵雨', '孙忆枫', '王笑天', '周乐心', '丁曼容', '张三', '王五'],
+            }, [
+                { name: '参数讨论漏解', names: ['孙忆枫', '王笑天', '周乐心'] },
+            ]],
+        ],
+    },
+    '第15题': {
+        groups: [
+            ['整题', 8, {
+                full: ['李赫', '顾伦'],
+                half: ['孙忆枫', '王泽', '李四', '杨静云', '王笑天'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '王五'],
+            }],
+            ['第15题(1)', 3, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '王笑天', '李四'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '杨静云', '王五'],
+            }, [
+                { name: '同角关系式选用不当', names: ['赵雨', '周乐心', '张三'] },
+            ]],
+            ['第15题(2)', 3, {
+                full: ['李赫', '顾伦', '王泽'],
+                zero: ['赵雨', '孙忆枫', '王笑天', '周乐心', '丁曼容', '张三', '杨静云', '王五', '李四'],
+            }, [
+                { name: '化简目标不明确', names: ['孙忆枫', '王笑天', '周乐心', '丁曼容'] },
+                { name: '符号错误', names: ['李四', '杨静云'] },
+            ]],
+            ['第15题(3)', 2, {
+                full: ['李赫', '顾伦'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '王五', '孙忆枫', '王笑天', '王泽', '杨静云', '李四'],
+            }, [
+                { name: '过程分缺失', names: ['赵雨', '周乐心', '丁曼容'] },
+            ]],
+        ],
+    },
+};
+
+const qsaModelCache = {};
+const qsaStateMap = {};
+let qsaAutoExpand = true;
+// 优秀作答 / 典型错误标记持久化（模拟竞品刷新后仍保留）
+const QSA_MARKS_KEY = 'jc4_qsa_marks_v1';
+
+function qsaReadMarks() {
+    try {
+        const raw = localStorage.getItem(QSA_MARKS_KEY);
+        return raw ? (JSON.parse(raw) || {}) : {};
+    } catch (e) {
+        return {};
+    }
+}
+
+function qsaWriteMarks() {
+    try {
+        const data = {};
+        Object.keys(qsaStateMap).forEach(qno => {
+            const st = qsaStateMap[qno];
+            if (!st.excellent.size && !st.typical.size) return;
+            data[qno] = { excellent: Array.from(st.excellent), typical: Array.from(st.typical) };
+        });
+        localStorage.setItem(QSA_MARKS_KEY, JSON.stringify(data));
+    } catch (e) { /* ignore */ }
+}
+
+function getQsaState(qno) {
+    if (!qsaStateMap[qno]) {
+        const saved = qsaReadMarks()[qno] || {};
+        qsaStateMap[qno] = {
+            open: false,
+            view: 'list',       // list | chart
+            tab: 'all',         // all | excellent | typical | errors
+            selected: null,
+            collapsed: {},      // groupName -> true
+            excellent: new Set(saved.excellent || []),
+            typical: new Set(saved.typical || []),
+            errTab: 0,
+            errExpand: false,
+            zoom: 1,
+            fullscreen: false,
+        };
+    }
+    return qsaStateMap[qno];
+}
+
+// 学生姓名标记类：good = 优秀作答，error = 典型错误
+function qsaMarkCls(st, name) {
+    if (st.excellent.has(name)) return 'good';
+    if (st.typical.has(name)) return 'error';
+    return '';
+}
+
+function qsaGroup(name, fullScore, cfg, chips) {
+    const order = ['full', 'half', 'zero', 'unmarked'];
+    const labels = { full: `满分(${fullScore})`, half: '半对', zero: '零分(0)', unmarked: '未批阅' };
+    const items = order.map(k => ({
+        key: k,
+        color: QSA_COLORS[k],
+        label: labels[k],
+        names: (cfg[k] || []).slice(),
+    }));
+    const total = items.reduce((n, it) => n + it.names.length, 0);
+    const earned = items[0].names.length + items[1].names.length * 0.5;
+    const percent = total ? Math.round(earned / total * 100) : 0;
+    return { name, fullScore, total, percent, items, chips: (chips || []).slice() };
+}
+
+function qsaModel(qno) {
+    if (qsaModelCache[qno]) return qsaModelCache[qno];
+    const def = QSA_MODEL_DEFS[qno];
+    if (!def) return null;
+    qsaModelCache[qno] = {
+        qno,
+        groups: def.groups.map(g => qsaGroup(g[0], g[1], g[2], g[3])),
+    };
+    return qsaModelCache[qno];
+}
+
+function qsaErrorReasons(model) {
+    const seen = new Set();
+    model.groups.forEach(g => g.chips.forEach(c => seen.add(c.name)));
+    return Array.from(seen);
+}
+
+function qsaStudentScoreText(model, name) {
+    const primary = model.groups[0];
+    for (const it of primary.items) {
+        if (!it.names.includes(name)) continue;
+        if (it.key === 'full') return `${primary.fullScore}分`;
+        if (it.key === 'half') return `${primary.fullScore / 2}分`;
+        if (it.key === 'zero') return '0分';
+        return '未批阅';
+    }
+    return '';
+}
+
+function qsaAnswerSvg(qno, name, scoreText) {
+    return `<svg class="qsa-answer-svg" viewBox="0 0 520 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${name} 作答原图（示意）">
+        <rect x="1" y="1" width="518" height="338" rx="6" fill="#fff" stroke="#e2ebff"/>
+        <text x="24" y="34" font-size="14" font-weight="600" fill="#303133">${qno} · ${name}</text>
+        <line x1="24" y1="46" x2="496" y2="46" stroke="#eef2fa"/>
+        <g fill="none" stroke="#4a5878" stroke-width="1.6" stroke-linecap="round">
+            <path d="M24 82 C 58 72, 92 92, 132 82 S 196 72, 244 84 S 320 92, 372 82 S 430 74, 472 84"/>
+            <path d="M24 118 C 60 108, 96 128, 140 118 S 210 108, 252 120 S 330 128, 384 118 S 440 110, 478 120"/>
+            <path d="M24 154 C 54 144, 94 166, 134 154 S 192 146, 236 156"/>
+            <path d="M24 200 C 62 190, 96 210, 138 200 S 200 190, 248 202 S 318 210, 368 200"/>
+            <path d="M24 236 C 58 226, 100 248, 142 236 S 204 228, 246 238 S 312 246, 356 236"/>
+        </g>
+        <circle cx="446" cy="86" r="30" fill="none" stroke="#e04848" stroke-width="2"/>
+        <text x="446" y="92" text-anchor="middle" font-size="16" font-weight="700" fill="#e04848">${scoreText}</text>
+        <text x="24" y="316" font-size="11" fill="#a8b3c7">作答原图（原型示意 · 可用右上角工具缩放 / 全屏）</text>
+    </svg>`;
+}
+
+function qsaListBodyHtml(model, st) {
+    const filterSet = st.tab === 'excellent' ? st.excellent : (st.tab === 'typical' ? st.typical : null);
+    const statNames = ['满分', '半对', '零分', '未批阅'];
+    const groupsHtml = model.groups.map(g => {
+        const collapsed = !!st.collapsed[g.name];
+        // 过滤页签（优秀作答 / 典型错误）下：各桶人数、百分比与分组统计均按过滤后的名单重算
+        const items = g.items.map(it => ({
+            ...it,
+            names: filterSet ? it.names.filter(n => filterSet.has(n)) : it.names,
+        }));
+        const total = items.reduce((n, it) => n + it.names.length, 0);
+        const pctOf = n => (total ? Math.round(n / total * 100) : 0);
+        const earned = items[0].names.length + items[1].names.length * 0.5;
+        const percent = total ? Math.round(earned / total * 100) : 0;
+        const statsHtml = items.map(it => {
+            const pct = pctOf(it.names.length);
+            const labelText = it.key === 'full' ? `满分(${g.fullScore})` : it.label;
+            const studentsHtml = it.names.length
+                ? `<div class="student-name-list"><div class="student-name-list__names">${it.names.map(n =>
+                    `<span class="student-name-list__item${st.selected === n ? ' is-active' : ''}" data-qsa-act="select-student" data-name="${n}"><span class="${qsaMarkCls(st, n)}">${n}</span></span>`).join('')}</div></div>`
+                : `<span class="empty-mark">-</span>`;
+            return `<div class="stats-block">
+                <div class="stats-block__meta">
+                    <span class="duration-title"><i class="duration-dot" style="background:${it.color}"></i><span class="duration-name" style="color:${it.color}">${labelText}</span></span>
+                    <div class="stat-progress-bar split-progress"><div class="stat-progress-bar__inner" style="width:${pct}%;background:${it.color}"></div></div>
+                    <span class="count-percent"><span class="count-num">${it.names.length}人</span><span>（${pct}%）</span></span>
+                </div>
+                <div class="stats-block__students">${studentsHtml}</div>
+            </div>`;
+        }).join('');
+        const chips = filterSet
+            ? g.chips.map(c => ({ name: c.name, names: c.names.filter(n => filterSet.has(n)) })).filter(c => c.names.length)
+            : g.chips;
+        const chipsHtml = chips.length ? `<div class="error-reason-chips">
+            <span class="error-reason-chips__label"><i class="error-reason-chips__dot"></i>高频错因</span>
+            <div class="error-reason-chips__list">${chips.map(c => `<span class="error-reason-chip">${c.name} ${c.names.length} 人</span>`).join('')}</div>
+        </div>` : '';
+        const headStats = items.map((it, i) =>
+            `<span class="split-group__stat" style="color:${it.color}">${statNames[i]}:<span class="stat-count">${it.names.length}</span><span class="stat-percent">${pctOf(it.names.length)}%</span></span>`
+        ).join('');
+        return `<div class="split-group${collapsed ? ' is-collapsed' : ''}">
+            <div class="split-group__head" data-qsa-act="group-toggle" data-group="${g.name}">
+                <span class="split-group__name"><i class="split-group__caret"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 11.2 2.8 5.6h10.4z"/></svg></i><span>${g.name}</span></span>
+                <div class="split-group__stats">
+                    <div class="stat-progress-bar split-group__progress"><div class="stat-progress-bar__inner" style="width:${percent}%;background:#79a3ff"></div></div>
+                    <span class="split-group__percent">${percent}%</span>
+                    ${headStats}
+                </div>
+            </div>
+            ${collapsed ? '' : chipsHtml + statsHtml}
+        </div>`;
+    }).join('');
+    return `<div class="qsa-body">
+        <div class="qsa-list-wrap">
+            <div class="split-question-list">
+                <div class="split-question-list__header"><span class="split-question-list__title">拆分小题</span></div>
+                ${groupsHtml}
+            </div>
+        </div>
+    </div>`;
+}
+
+function qsaErrorsBodyHtml(model, st) {
+    const errGroups = model.groups.filter(g => g.chips.length);
+    if (!errGroups.length) {
+        return `<div class="qsa-body"><div class="qsa-list-wrap"><div class="error-reason-list"><div class="error-reason-list__empty">暂无错因数据</div></div></div></div>`;
+    }
+    const idx = Math.min(Math.max(st.errTab, 0), errGroups.length - 1);
+    const g = errGroups[idx];
+    const wrongNames = new Set();
+    g.items.forEach(it => { if (it.key === 'zero' || it.key === 'half') it.names.forEach(n => wrongNames.add(n)); });
+    const wrongTotal = wrongNames.size || 1;
+    const tabsHtml = errGroups.map((eg, i) => `<div class="split-error-tab-item${i === idx ? ' split-error-tab-active' : ''}" data-qsa-act="err-tab" data-idx="${i}"><span class="tab-name">${eg.name}</span><span class="tab-badge">${eg.chips.length}</span></div>`).join('');
+    const rowsHtml = g.chips.map((c, i) => {
+        const color = QSA_REASON_COLORS[i % QSA_REASON_COLORS.length];
+        const pct = Math.round(c.names.length / wrongTotal * 100);
+        const namesHtml = c.names.map(n => `<span class="student-name-list__item${st.selected === n ? ' is-active' : ''}" data-qsa-act="select-student" data-name="${n}"><span class="${qsaMarkCls(st, n)}">${n}</span></span>`).join('');
+        return `<div class="stats-block error-reason-row${st.errExpand ? ' is-expanded' : ''}">
+            <div class="stats-block__meta">
+                <span class="error-type-bar" style="background:${color}"></span>
+                <span class="error-type-name">${c.name}</span>
+                <span class="expand-arrow"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 11.2 2.8 5.6h10.4z"/></svg></span>
+                <span class="reason-progress"><div class="stat-progress-bar"><div class="stat-progress-bar__inner" style="width:${pct}%;background:${color}"></div></div></span>
+                <span class="count-percent"><span class="count-num">${c.names.length}人</span><span>（${pct}%）</span></span>
+            </div>
+            ${st.errExpand ? `<div class="stats-block__students error-reason-students"><div class="student-name-list"><div class="student-name-list__names">${namesHtml}</div></div></div>` : ''}
+        </div>`;
+    }).join('');
+    return `<div class="qsa-body">
+        <div class="split-error-reason-tabs">${tabsHtml}</div>
+        <div class="qsa-list-wrap">
+            <div class="error-reason-list">
+                <div class="error-reason-list__header">
+                    <span class="error-reason-list__title">全部错因</span>
+                    <span class="error-reason-list__expand-all" data-qsa-act="err-expand" role="button">${st.errExpand ? '全部收起' : '全部展开'}</span>
+                </div>
+                ${rowsHtml}
+            </div>
+        </div>
+    </div>`;
+}
+
+function qsaRightHtml(model, st) {
+    const name = st.selected;
+    const infoHtml = name
+        ? `<div class="student-info"><span class="student-name">${name}</span><span class="student-score">${qsaStudentScoreText(model, name)}</span></div>`
+        : `<div class="student-info"></div>`;
+    const isGood = !!name && st.excellent.has(name);
+    const isBad = !!name && st.typical.has(name);
+    const disabled = name ? '' : ' disabled';
+    const contentHtml = name
+        ? `<div class="qsa-answer-stage" style="transform:scale(${st.zoom})">${qsaAnswerSvg(model.qno, name, qsaStudentScoreText(model, name))}</div>`
+        : `<span class="qsa-right__placeholder">请选择学生查看作答</span>`;
+    return `<div class="qsa-right">
+        <div class="qsa-right__header">
+            ${infoHtml}
+            <div class="qsa-right__tools">
+                <div class="typical-btns">
+                    <button type="button" class="typical-btn is-good${isGood ? ' is-on' : ''}" data-qsa-act="mark" data-mark="excellent"${disabled}>优秀作答</button>
+                    <button type="button" class="typical-btn is-bad${isBad ? ' is-on' : ''}" data-qsa-act="mark" data-mark="typical"${disabled}>典型错误</button>
+                </div>
+                <div class="tool-divider"></div>
+                <span class="icon-btn" title="放大" role="button" data-qsa-act="zoom-in">${QSA_IC.zoomIn}</span>
+                <span class="icon-btn" title="缩小" role="button" data-qsa-act="zoom-out">${QSA_IC.zoomOut}</span>
+                <span class="icon-btn" title="恢复默认" role="button" data-qsa-act="zoom-reset">${QSA_IC.reset}</span>
+                <span class="icon-btn" title="全屏" role="button" data-qsa-act="fullscreen">${QSA_IC.fullscreen}</span>
+            </div>
+        </div>
+        <div class="qsa-right__content">${contentHtml}</div>
+    </div>`;
+}
+
+function qsaInnerHtml(qno) {
+    const model = qsaModel(qno);
+    const st = getQsaState(qno);
+    const primary = model.groups[0];
+    const submitted = primary.items.filter(it => it.key !== 'unmarked').reduce((n, it) => n + it.names.length, 0);
+    const reasons = qsaErrorReasons(model);
+    const tabsHtml = `<ul class="new-tabs">
+        <li class="${st.tab === 'all' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="all"><span>全部 (${submitted})</span></li>
+        <li class="${st.tab === 'excellent' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="excellent"><span>优秀作答 (${st.excellent.size})</span></li>
+        <li class="${st.tab === 'typical' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="typical"><span>典型错误 (${st.typical.size})</span></li>
+        <li class="${st.tab === 'errors' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="errors"><span>全部错因 (${reasons.length})</span><span class="error-badge">AI</span></li>
+    </ul>`;
+    let bodyHtml;
+    if (st.view === 'chart') {
+        bodyHtml = `<div class="qsa-body qsa-body--chart"><div class="qsa-chart"></div></div>`;
+    } else if (st.tab === 'errors') {
+        bodyHtml = qsaErrorsBodyHtml(model, st);
+    } else {
+        bodyHtml = qsaListBodyHtml(model, st);
+    }
+    return `<div class="qsa-center">
+        <div class="qsa-header">
+            <ul class="group-list">
+                <li class="${st.view === 'list' ? 'group-active' : ''}" data-qsa-act="view" data-view="list"><span class="content">列表</span></li>
+                <li class="${st.view === 'chart' ? 'group-active' : ''}" data-qsa-act="view" data-view="chart"><span class="content">图表</span></li>
+            </ul>
+            <div class="tabs-wrapper">${tabsHtml}</div>
+        </div>
+        ${bodyHtml}
+    </div>` + qsaRightHtml(model, st);
+}
+
+function qsaChartOption(qno) {
+    const model = qsaModel(qno);
+    const primary = model.groups[0];
+    const legacyLabel = { full: `满分(${primary.fullScore})`, half: '半对', zero: '零分(0)', unmarked: '未批阅' };
+    const data = primary.items
+        .filter(it => it.names.length > 0)
+        .map(it => ({
+            name: legacyLabel[it.key],
+            value: it.names.length,
+            itemStyle: { color: it.color },
+        }));
+    return {
+        title: { text: '班级得分分布', left: 'center', top: 8, textStyle: { fontSize: 14, fontWeight: 600, color: '#303133' } },
+        tooltip: { trigger: 'item', formatter: '{b}：{c} 人（{d}%）' },
+        legend: { bottom: 10, icon: 'circle', itemWidth: 8, itemHeight: 8, itemGap: 16, textStyle: { color: '#606266', fontSize: 12 } },
+        series: [{
+            type: 'pie',
+            radius: ['42%', '64%'],
+            center: ['50%', '52%'],
+            avoidLabelOverlap: true,
+            itemStyle: { borderColor: '#fff', borderWidth: 2 },
+            label: { show: true, formatter: '{b} {c}人', color: '#606266', fontSize: 12 },
+            labelLine: { length: 10, length2: 10 },
+            data,
+        }],
+    };
+}
+
+function paintQsaBox(box) {
+    const qno = box.dataset.qno;
+    const model = qsaModel(qno);
+    if (!model) return;
+    const st = getQsaState(qno);
+    if (box._qsaChart) {
+        try { box._qsaChart.dispose(); } catch (e) { /* ignore */ }
+        box._qsaChart = null;
+    }
+    box.className = 'qsa-box' + (st.view === 'chart' ? ' is-chart' : '') + (st.fullscreen ? ' is-fullscreen' : '');
+    box.innerHTML = qsaInnerHtml(qno);
+    if (st.view === 'chart') {
+        const chartEl = box.querySelector('.qsa-chart');
+        if (chartEl && window.echarts) {
+            box._qsaChart = window.echarts.init(chartEl);
+            box._qsaChart.setOption(qsaChartOption(qno));
+        } else if (chartEl) {
+            chartEl.innerHTML = '<div class="qsa-chart-empty">图表库尚未加载，请稍后重试</div>';
+        }
+    }
+}
+
+function qnoFromCard(card) {
+    const el = card.querySelector('.q-number');
+    return el ? (el.textContent || '').trim() : '';
+}
+
+function toggleQsaForCard(card) {
+    const qno = card.dataset.qno || qnoFromCard(card);
+    if (!qno || !qsaModel(qno)) {
+        showToast('当前题目暂无作答分析数据');
+        return;
+    }
+    card.dataset.qno = qno;
+    const existing = card.querySelector(':scope > .qsa-box');
+    const st = getQsaState(qno);
+    if (existing) {
+        if (existing._qsaChart) { try { existing._qsaChart.dispose(); } catch (e) { /* ignore */ } }
+        existing.remove();
+        st.open = false;
+        return;
+    }
+    st.open = true;
+    const box = document.createElement('div');
+    box.className = 'qsa-box';
+    box.dataset.qno = qno;
+    card.appendChild(box);
+    paintQsaBox(box);
+    setTimeout(() => { try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { /* ignore */ } }, 60);
+}
+
+function applyQsaAutoExpandToCards() {
+    document.querySelectorAll('.courseware-section .question-card').forEach(card => {
+        const qno = card.dataset.qno || qnoFromCard(card);
+        if (!qno || !qsaModel(qno)) return;
+        card.dataset.qno = qno;
+        const existing = card.querySelector(':scope > .qsa-box');
+        const st = getQsaState(qno);
+        if (qsaAutoExpand) {
+            if (existing) return;
+            st.open = true;
+            const box = document.createElement('div');
+            box.className = 'qsa-box';
+            box.dataset.qno = qno;
+            card.appendChild(box);
+            paintQsaBox(box);
+        } else if (existing) {
+            if (existing._qsaChart) { try { existing._qsaChart.dispose(); } catch (e) { /* ignore */ } }
+            existing.remove();
+            st.open = false;
+        }
+    });
+}
+
+function applyQsaZoom(box, st) {
+    const stage = box.querySelector('.qsa-answer-stage');
+    if (stage) stage.style.transform = `scale(${st.zoom})`;
+}
+
+function bindQsaEvents() {
+    document.addEventListener('click', (e) => {
+        // 1) 题目卡片底部「数据分析」按钮（静态卡片与 JS 渲染卡片同一入口）
+        const toggle = e.target.closest('.question-card .footer-btns .text-btn');
+        if (toggle && (toggle.textContent || '').includes('数据分析')) {
+            const card = toggle.closest('.question-card');
+            if (card) toggleQsaForCard(card);
+            return;
+        }
+        // 2) 分析面板内部交互
+        const actEl = e.target.closest('[data-qsa-act]');
+        if (!actEl) return;
+        const box = actEl.closest('.qsa-box');
+        if (!box) return;
+        const st = getQsaState(box.dataset.qno);
+        const act = actEl.dataset.qsaAct;
+        if (act === 'view') {
+            st.view = actEl.dataset.view === 'chart' ? 'chart' : 'list';
+            paintQsaBox(box);
+        } else if (act === 'tab') {
+            st.tab = actEl.dataset.tab;
+            // 选中学生仍在过滤结果中则保留选中，否则清空（对齐竞品）
+            if (st.selected) {
+                const hidden = (st.tab === 'excellent' && !st.excellent.has(st.selected))
+                    || (st.tab === 'typical' && !st.typical.has(st.selected));
+                if (hidden) st.selected = null;
+            }
+            paintQsaBox(box);
+        } else if (act === 'group-toggle') {
+            const g = actEl.dataset.group;
+            st.collapsed[g] = !st.collapsed[g];
+            paintQsaBox(box);
+        } else if (act === 'select-student') {
+            const name = actEl.dataset.name;
+            st.selected = st.selected === name ? null : name;
+            paintQsaBox(box);
+        } else if (act === 'mark') {
+            if (!st.selected) { showToast('请先在左侧选择学生'); return; }
+            const key = actEl.dataset.mark === 'excellent' ? 'excellent' : 'typical';
+            const other = key === 'excellent' ? 'typical' : 'excellent';
+            const name = st.selected;
+            if (st[key].has(name)) {
+                st[key].delete(name);
+                showToast('取消设置成功！');
+            } else {
+                st[key].add(name);
+                st[other].delete(name);
+                showToast('设置成功！');
+            }
+            // 若当前处于过滤页签且该学生已不在过滤结果中 → 取消选中
+            if ((st.tab === 'excellent' && !st.excellent.has(name)) || (st.tab === 'typical' && !st.typical.has(name))) {
+                st.selected = null;
+            }
+            qsaWriteMarks();
+            paintQsaBox(box);
+        } else if (act === 'err-tab') {
+            st.errTab = Number(actEl.dataset.idx) || 0;
+            paintQsaBox(box);
+        } else if (act === 'err-expand') {
+            st.errExpand = !st.errExpand;
+            paintQsaBox(box);
+        } else if (act === 'zoom-in') {
+            st.zoom = Math.min(2.5, Math.round((st.zoom + 0.25) * 100) / 100);
+            applyQsaZoom(box, st);
+        } else if (act === 'zoom-out') {
+            st.zoom = Math.max(0.5, Math.round((st.zoom - 0.25) * 100) / 100);
+            applyQsaZoom(box, st);
+        } else if (act === 'zoom-reset') {
+            st.zoom = 1;
+            applyQsaZoom(box, st);
+        } else if (act === 'fullscreen') {
+            st.fullscreen = !st.fullscreen;
+            paintQsaBox(box);
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const fs = document.querySelector('.qsa-box.is-fullscreen');
+        if (!fs) return;
+        getQsaState(fs.dataset.qno).fullscreen = false;
+        paintQsaBox(fs);
+    });
+
+    window.addEventListener('resize', () => {
+        document.querySelectorAll('.qsa-box').forEach(box => {
+            if (!box._qsaChart) return;
+            const chartEl = box.querySelector('.qsa-chart');
+            if (chartEl && chartEl.clientWidth > 0) box._qsaChart.resize();
+        });
+    });
+}
+
+let qsaPanelInited = false;
+function initQsaPanel() {
+    if (qsaPanelInited) return;
+    qsaPanelInited = true;
+    document.querySelectorAll('.cw-auto-expand-input').forEach(inp => {
+        qsaAutoExpand = inp.checked;
+        inp.addEventListener('change', () => {
+            qsaAutoExpand = inp.checked;
+            document.querySelectorAll('.cw-auto-expand-input').forEach(o => { if (o !== inp) o.checked = inp.checked; });
+            applyQsaAutoExpandToCards();
+            showToast(inp.checked ? '已开启：题目卡片自动展开数据分析' : '已关闭：题目卡片默认收起数据分析');
+        });
+    });
+    bindQsaEvents();
+}
+
 // ============================================================
 // 7. 讲评报表：题目明细 / 题型明细（还原基准截图）
 //    题目明细 = 转置统计表（行=指标，列=题号）
 //    题型明细 = 行式统计表（行=题型，列=指标）
 //    两表共用：添加对比班级 / 导出Excel；题目明细另含：表格·柱状图、得分率升序、点题号全屏
-//    数据口径：与「学生成绩」同源（6 道题 / 满分 90）；对比班级为模拟数据
+//    数据口径：与「学生成绩」同源（6 道题 / 满分 105）；对比班级为模拟数据
 // ============================================================
 const QM_CLASS_NAME = '自动化巡检班-勿动';
 
@@ -1859,11 +2700,11 @@ const QM_QUESTIONS = [
     { no: '4', type: '多选题', score: 10, gradeRate: 58, classRate: 55, sub: null },
     { no: '5', type: '填空题', score: 15, gradeRate: 42, classRate: 33, sub: null },
     {
-        no: '6', type: '解答题', score: 50, gradeRate: 51, classRate: 45,
+        no: '6', type: '解答题', score: 65, gradeRate: 51, classRate: 45,
         sub: [
-            { no: '6(1)', score: 12, gradeRate: 62, classRate: 58 },
-            { no: '6(2)', score: 20, gradeRate: 48, classRate: 40 },
-            { no: '6(3)', score: 18, gradeRate: 31, classRate: 25 },
+            { no: '6(1)', score: 15, gradeRate: 62, classRate: 58 },
+            { no: '6(2)', score: 25, gradeRate: 48, classRate: 40 },
+            { no: '6(3)', score: 25, gradeRate: 31, classRate: 25 },
         ],
     },
 ];
@@ -1881,6 +2722,7 @@ const qmState = {
     compare: '',          // 对比班级
     groupByType: false,   // 题型明细-手动分组统计
     colWidths: {},        // 拖拽过的列宽（key: 列标识）
+    keyLect: [],          // 重点讲评题号（按设置先后排列）
 };
 let qmChart = null;
 
@@ -1926,11 +2768,15 @@ function renderQuestionDetail() {
         }).join('');
 
     head.innerHTML = `<tr><th class="qm-corner">题号<span class="qm-resizer" data-resize-key="__questionLabel" title="拖拽调整列宽"></span></th>`
-        + qs.map(q => `<th class="qm-qhead">
+        + qs.map(q => {
+            const keyOn = isQmKey(q.no);
+            return `<th class="qm-qhead">
+            <button type="button" class="qm-key${keyOn ? ' is-on' : ''}" data-qm-key="${q.no}" title="${keyOn ? '取消重点讲评' : '设置重点讲评'}" aria-pressed="${keyOn}" aria-label="${keyOn ? '取消重点讲评' : '设置重点讲评'}">${QM_KEY_SVG}</button>
             <button type="button" class="qm-qno" data-qno="${q.no}" title="点击全屏显示第 ${q.no} 题详情">${q.no}</button>
             ${q.sub ? `<span class="qm-sub-ico" title="复合题，含 ${q.sub.length} 个小问">${IC.layer}</span>` : ''}
             <span class="qm-resizer" data-resize-key="q${q.no}" title="拖拽调整列宽"></span>
-        </th>`).join('') + `</tr>`;
+        </th>`;
+        }).join('') + `</tr>`;
 
     const rows = [
         { label: '年级得分率', cell: q => qmRateText(q.gradeRate) },
@@ -2248,6 +3094,8 @@ function initQMReport() {
     const qTable = document.getElementById('qm-question-table');
     if (qTable) {
         qTable.addEventListener('click', (e) => {
+            const keyBtn = e.target.closest('.qm-key');
+            if (keyBtn) { e.stopPropagation(); toggleQmKey(keyBtn.dataset.qmKey); return; }
             const btn = e.target.closest('.qm-qno');
             if (btn) openQmQuestionModal(btn.dataset.qno);
         });
@@ -2265,6 +3113,83 @@ function initQMReport() {
     });
 
     window.addEventListener('resize', () => { if (qmChart) qmChart.resize(); });
+    initQmKeyLecture();
+}
+
+// ---------- 7.7 重点讲评（设置 / 取消，还原竞品「设置重点讲评」） ----------
+// 表头左上角书签图标（灰 #a6b0c7 → 橙 #f4a050）；设置后表格上方出现「重点讲评：」标签行：
+// 题号自动带出全部小问（如 6 + 6(1)(2)(3)），点任一 × 整题移除；
+// 讲评课件卡片题号旁书签同步点亮（点击亦可切换）。讲评报表 1~6 题与课件卡片题号按顺序一一对应。
+const QM_KEY_SVG = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path transform="translate(2 2)" fill="currentColor" d="M1,0 L11,0 C11.5522847,0 12,0.44771525 12,1 L12,12 L7.34534559,10.3376234 C6.47535813,10.0269136 5.52464187,10.0269136 4.65465441,10.3376234 L0,12 L0,1 C0,0.44771525 0.44771525,0 1,0 Z"/></svg>`;
+const QM_KEY_CLOSE_SVG = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M8.79066667,7.99866667 L13.0333333,3.756 C13.252,3.53733333 13.252,3.18266667 13.0333333,2.964 C12.8146667,2.74533333 12.46,2.74533333 12.2413333,2.964 L7.99866667,7.20666667 L3.756,2.964 C3.53733333,2.74533333 3.18266667,2.74533333 2.964,2.964 C2.74533333,3.18266667 2.74533333,3.53733333 2.964,3.756 L7.20666667,7.99866667 L2.964,12.2413333 C2.74533333,12.46 2.74533333,12.8146667 2.964,13.0333333 C3.07333333,13.1426667 3.21666667,13.1973333 3.36,13.1973333 C3.50333333,13.1973333 3.64666667,13.1426667 3.756,13.0333333 L7.99866667,8.79066667 L12.2413333,13.0333333 C12.3506667,13.1426667 12.494,13.1973333 12.6373333,13.1973333 C12.7806667,13.1973333 12.924,13.1426667 13.0333333,13.0333333 C13.252,12.8146667 13.252,12.46 13.0333333,12.2413333 L8.79066667,7.99866667 Z"/></svg>`;
+// 讲评报表题号 ↔ 讲评课件卡片题号（按顺序对应，静态卡片「第一.1题」即第 1 题）
+const QM_CW_QNO_MAP = { '1': '第一.1题', '2': '第4题', '3': '第7题', '4': '第8题', '5': '第12题', '6': '第15题' };
+const CW_TO_QM_QNO = {};
+Object.keys(QM_CW_QNO_MAP).forEach(k => { CW_TO_QM_QNO[QM_CW_QNO_MAP[k]] = k; });
+
+function isQmKey(no) { return qmState.keyLect.indexOf(no) !== -1; }
+
+function toggleQmKey(no, label) {
+    if (!no) return;
+    const on = isQmKey(no);
+    if (on) qmState.keyLect = qmState.keyLect.filter(x => x !== no);
+    else qmState.keyLect.push(no);
+    syncQmKeyUI();
+    const name = label || `第 ${no} 题`;
+    showToast(on ? `已取消重点讲评：${name}` : `已设为重点讲评：${name}`);
+}
+
+function renderQmKeyRow() {
+    const rows = document.querySelectorAll('.qm-key-row');
+    if (!rows.length) return;
+    let pills = '';
+    qmState.keyLect.forEach(no => {
+        const q = QM_QUESTIONS.find(x => x.no === no);
+        if (!q) return;
+        const nos = [q.no].concat((q.sub || []).map(s => s.no));
+        pills += nos.map(n => `<span class="qm-key-pill">${n}<button type="button" class="qm-key-pill__close" data-qm-key-remove="${q.no}" title="取消重点讲评" aria-label="取消第 ${q.no} 题重点讲评">${QM_KEY_CLOSE_SVG}</button></span>`).join('');
+    });
+    rows.forEach(row => {
+        if (!pills) { row.innerHTML = ''; row.style.display = 'none'; return; }
+        row.innerHTML = `<span class="qm-key-label">重点讲评：</span><div class="qm-key-list">${pills}</div>`;
+        row.style.display = 'flex';
+    });
+}
+
+function syncCoursewareKeyMarks() {
+    document.querySelectorAll('.cw-key[data-cw-key]').forEach(el => {
+        const qmNo = CW_TO_QM_QNO[el.dataset.cwKey];
+        const on = qmNo ? isQmKey(qmNo) : false;
+        el.classList.toggle('is-on', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+        el.title = on ? '取消重点讲评' : '设置重点讲评';
+        el.setAttribute('aria-label', el.title);
+    });
+}
+
+function syncQmKeyUI() {
+    renderQmKeyRow();
+    syncCoursewareKeyMarks();
+    // 表头书签状态随数据重绘（保留列宽 / 排序 / 对比班级）
+    renderQuestionDetail();
+}
+
+let qmKeyBound = false;
+function initQmKeyLecture() {
+    renderQmKeyRow();
+    syncCoursewareKeyMarks();
+    if (qmKeyBound) return;
+    qmKeyBound = true;
+    document.addEventListener('click', (e) => {
+        const closeBtn = e.target.closest('.qm-key-pill__close');
+        if (closeBtn) { toggleQmKey(closeBtn.dataset.qmKeyRemove); return; }
+        const cwKey = e.target.closest('.cw-key[data-cw-key]');
+        if (cwKey) {
+            const cwNo = cwKey.dataset.cwKey;
+            const qmNo = CW_TO_QM_QNO[cwNo];
+            if (qmNo) toggleQmKey(qmNo, cwNo);
+        }
+    });
 }
 
 // =========================

@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>班级报告 · 导出</title>
-<!-- 导出壳页：不直接生成 PDF，把 class-report.html 的 #rp-main 渲染结果取回后以 A4 横向纸面预览，
-     细节直接改 export.css / report.css；URL 参数（hw / cls / role）与源报告一致，?only=m6 只导讲评清单 -->
-<link rel="stylesheet" href="report.css">
-<link rel="stylesheet" href="export.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>班级报告 · 讲评试卷 4.0</title>
+    <link rel="stylesheet" href="global-nav.css">
+    <link rel="stylesheet" href="report.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="prd-viewer.css">
 <script data-prototype-owned data-proto-hotspot-bootstrap data-proto-review="hotspots">
 /* 点击空白时短暂提示本次需求范围内的真实交互；未声明范围时不扫描整页。 */
 (() => {
@@ -316,18 +316,68 @@
 
 </script>
 </head>
-<body class="rp-body xp-body" data-src="class-report.html" data-title="班级报告">
-    <div class="xp-bar no-print">
-        <span class="xp-title">班级报告 · 导出预览</span>
-        <span class="xp-meta" id="xp-meta"></span>
-        <div class="xp-act">
-            <button type="button" class="rp-btn" id="xp-back">返回报告</button>
-            <button type="button" class="rp-btn primary" id="xp-print">打印 / 另存为 PDF</button>
+<body>
+    <!-- 全局顶栏由 report-data.js 的 rpTopnavHtml() 注入（方案 10.2：必须套 global-nav.css / .topnav） -->
+    <div id="rp-topnav"></div>
+
+    <!-- ══════════ PRD 徽章映射（由 mod() 按角色动态注入，此处静态声明供一致性校验）
+         teacher(R1) 6 模块（不套折叠卡）：m1=CR-01、m2=CR-06、m3=CR-04、m4=CR-05、m5=CR-07、m6=CR-09
+         leader(R3) 与 teacher 同一套 6 模块、同一份名单，只多三处：一行管理条（CR-01）、
+         得分率卡位次徽标（CR-01）与页头班级切换器（RP-01）；教师版无切换器
+         （CR-02 已并入 CR-01、CR-03 并入 CR-06、CR-08 已拆解进各模块；
+          CR-10 ~ CR-15 已下线，内容上迁年级报告 GR-10 / GR-11，PRD 章节保留并标注去向）
+         <span data-prd="CR-01"></span> <span data-prd="CR-02"></span> <span data-prd="CR-03"></span>
+         <span data-prd="CR-04"></span> <span data-prd="CR-05"></span> <span data-prd="CR-06"></span>
+         <span data-prd="CR-07"></span> <span data-prd="CR-08"></span> <span data-prd="CR-09"></span>
+         <span data-prd="CR-10"></span> <span data-prd="CR-11"></span> <span data-prd="CR-12"></span>
+         <span data-prd="CR-13"></span> <span data-prd="CR-14"></span> <span data-prd="CR-15"></span>
+    ══════════ -->
+
+    <div class="rp-wrap" id="rp-wrap">
+        <span class="prd-badge prd-badge-r prd-badge-in" data-prd="RP-01" title="查看 PRD RP-01：报告公共框架与双角色">RP-01</span>
+        <nav class="rp-anchor no-print" id="rp-anchor" aria-label="模块锚点导航"></nav>
+        <main id="rp-main"></main>
+        <div class="prd-q-wrap">
+            <span class="prd-badge prd-badge-r" data-prd="QT-01" title="查看 PRD QT-01：指标口径与判定阈值">QT-01</span>
         </div>
     </div>
-    <div class="xp-tip no-print">A4 横向预览。本页只是 HTML 排版稿：屏幕控件（按钮 / tab / 折叠）已抹除，图表为 SVG；要调纸面细节请改 export.css 或 report.css 的 @media print。</div>
-    <div class="xp-page" id="xp-page"><div class="xp-empty">正在从源报告取回内容…</div></div>
-    <script src="export.js"></script>
+
+    <script src="report-data.js"></script>
+    <script src="class-report.js"></script>
+    <script>rpMountClass();</script>
+
+    <!-- ══════════ PRD 查看器（?embed=1 嵌入工作台时由 prd-viewer 自动跳过并隐藏） ══════════ -->
+    <button type="button" class="prd-fab" id="prdFab" title="查看产品需求文档（PRD）· 可拖动，松手自动吸边"><span class="prd-fab-ico">📖</span><span>PRD</span></button>
+    <aside class="prd-drawer" id="prdDrawer" aria-label="PRD 查看器">
+        <div class="prd-resize" id="prdResize" title="拖动调节抽屉宽度（双击恢复默认）"></div>
+        <!-- 拖宽时浮在手柄旁显示当前像素宽度 -->
+        <div class="prd-width-tip" id="prdWidthTip" aria-hidden="true"></div>
+        <div class="prd-drawer-head">
+            <div class="prd-drawer-title"><span class="prd-title-ico">📖</span> <span class="prd-title-txt">产品需求文档（PRD）</span><span class="prd-drawer-sub">讲评试卷 4.0 · v1.0</span></div>
+            <!-- 形态切换：评审版 = 抽屉浮于页面之上（收起后不影响页面）；开发版 = 抽屉停靠、页面让位并排 -->
+            <button type="button" class="prd-mode-btn" id="prdModeBtn" data-mode="demo"
+                title="切换查看方式：评审版（抽屉浮于页面之上）/ 开发版（页面让位，与抽屉并排）">评审版</button>
+            <span class="prd-head-btn" id="prdExport" title="导出 PRD 为 Markdown 文档（含全部本地修改）">⬇</span>
+            <span class="prd-head-btn" id="prdImport" title="导入 PRD Markdown 文档（按「## 编号」覆盖本地修改）">⬆</span>
+            <span class="prd-drawer-close" id="prdClose" title="关闭">✕</span>
+        </div>
+        <!-- 搜索：检索章节标题与正文（含本地修改），结果浮层悬于内容之上，点击定位并高亮命中 -->
+        <div class="prd-search-wrap">
+            <div class="prd-search">
+                <span class="prd-search-ico">🔍</span>
+                <input type="search" id="prdSearch" class="prd-search-input" aria-label="搜索 PRD 标题或正文关键词"
+                    placeholder="搜索标题或正文关键词（空格分词；↑↓ 切换，回车定位，Esc 收起）" autocomplete="off" spellcheck="false">
+                <span class="prd-search-clear" id="prdSearchClear" title="清空搜索">✕</span>
+            </div>
+            <div class="prd-search-res" id="prdSearchRes" hidden></div>
+        </div>
+        <div class="prd-drawer-body">
+            <nav class="prd-toc" id="prdToc"></nav>
+            <div class="prd-content" id="prdContent"></div>
+        </div>
+    </aside>
+    <script src="prd-sections.js"></script>
+    <script src="prd-viewer.js"></script>
 <!-- proto-review-bundle -->
 <script data-proto-review="appearance">
 /* PRD 内容色板与序号外观；编辑、导出和发布共用。 */
@@ -338,6 +388,7 @@
         ['#fbfbfb', '白色'], ['#ec4954', '红色'], ['#ff9f29', '橙色']
     ];
     const DEFAULT_PIN = '#2563eb', INK = '#191919', STROKE = '#4e5560', ON_BLUE = '#ffffff';
+    const DEFAULT_PIN_SIZE = 26, MIN_PIN_SIZE = 14, MAX_PIN_SIZE = 56;
     const PIN_COLORS = [
         [DEFAULT_PIN, '默认蓝色'],
         ['#acbcd1', '灰蓝'], ['#ff9e93', '珊瑚'], ['#ff9e47', '橙色'], ['#fdd143', '黄色'], ['#9dc4ff', '浅蓝'],
@@ -348,20 +399,38 @@
         const color = String(note?.color || '').toLowerCase();
         return PIN_COLORS.some(([hex]) => hex === color) || LEGACY_PIN_COLORS.includes(color) ? color : DEFAULT_PIN;
     }
-    function applyPin(element, note) {
-        const color = pinColor(note), custom = color !== DEFAULT_PIN;
-        element.style.setProperty('--pin-fill', color);
-        element.style.setProperty('--pin-ink', custom ? INK : ON_BLUE);
-        element.style.setProperty('--pin-stroke', custom ? STROKE : ON_BLUE);
+    function pinStyle(value) {
+        const style = value && typeof value === 'object' ? value : {};
+        return { size: Number.isInteger(style.size) && style.size >= MIN_PIN_SIZE && style.size <= MAX_PIN_SIZE ? style.size : DEFAULT_PIN_SIZE,
+            ...(/^#[0-9a-f]{6}$/i.test(style.color || '') ? { color: style.color.toLowerCase() } : {}) };
     }
-    window.ProtoAppearance = { TEXT_COLORS, PIN_COLORS, DEFAULT_PIN, pinColor, applyPin };
+    function applyPin(element, note, value) {
+        const global = pinStyle(value), color = global.color || pinColor(note), custom = color !== DEFAULT_PIN;
+        let ink = custom ? INK : ON_BLUE, stroke = custom ? STROKE : ON_BLUE;
+        if (global.color) {
+            const rgb = [1,3,5].map(i => parseInt(color.slice(i,i+2),16)/255).map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4);
+            const lum = rgb[0]*.2126 + rgb[1]*.7152 + rgb[2]*.0722;
+            ink = lum > .179 ? '#000000' : '#ffffff'; stroke = ink;
+        }
+        element.style.setProperty('--pin-fill', color);
+        element.style.setProperty('--pin-ink', ink);
+        element.style.setProperty('--pin-stroke', stroke);
+    }
+    function applyPinSize(element, value) {
+        const {size} = pinStyle(value);
+        element.style.setProperty('--pin-size', size + 'px');
+        element.style.setProperty('--pin-font', Math.max(10, Math.round(7 + size * 6 / 36)) + 'px');
+        element.style.setProperty('--pin-padding', Math.max(4, Math.round(size * 8 / 36)) + 'px');
+        element.style.setProperty('--pin-border', Math.max(1.5, Math.min(3, Math.round(size / 6) / 2)) + 'px');
+    }
+    window.ProtoAppearance = { TEXT_COLORS, PIN_COLORS, DEFAULT_PIN, DEFAULT_PIN_SIZE, MIN_PIN_SIZE, MAX_PIN_SIZE, pinColor, pinStyle, applyPin, applyPinSize };
 })();
 
 </script>
 <script data-proto-review="anchors">
 /* 稳定锚点与可见元素选择；不向业务 DOM 注入高亮 class。
    基线复用自「原型生成全流程」extension/content/anchors.js；标注工作台增补折叠引导、条件显现路径与响应式落点。
-   全流程已于 2026-09-26 归档至 独立项目\_归档\原型生成全流程\。 */
+   全流程已于 2026-09-26 归档至 Projects/Work/Prototypes/_归档/原型生成全流程/。 */
 (() => {
     'use strict';
     if (globalThis.ProtoAnchors) return;
@@ -672,6 +741,101 @@
         occupied.push({ left: placed.x, right: placed.x + width, top: placed.y - height, bottom: placed.y });
         return placed;
     }
+    const GUIDE_CONTENT_TAGS = new Set(['IMG', 'SVG', 'CANVAS', 'VIDEO', 'INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A', 'I']);
+    const GUIDE_CONTENT_ROLES = new Set(['button', 'tab', 'checkbox', 'radio', 'switch', 'menuitem', 'link', 'option']);
+    function rectsOverlap(a, b, pad = 0) {
+        return a.left < b.right + pad && a.right + pad > b.left && a.top < b.bottom + pad && a.bottom + pad > b.top;
+    }
+    function textOverlapsRect(el, target) {
+        if (!el || !el.childNodes?.length || typeof document.createRange !== 'function') return false;
+        let range = null;
+        for (const child of el.childNodes) {
+            if (child.nodeType !== 3 || !child.nodeValue || !child.nodeValue.trim()) continue;
+            try {
+                if (!range) range = document.createRange();
+                range.selectNodeContents(child);
+                for (const r of range.getClientRects()) {
+                    if (r.width > 0.5 && r.height > 0.5 && rectsOverlap(r, target, 1)) return true;
+                }
+            } catch (_) { /* ignore */ }
+        }
+        return false;
+    }
+    function guideTagPosition(box, tagWidth, tagHeight, occupied = [], viewportWidth = innerWidth, viewportHeight = innerHeight, triggerEl = null) {
+        const gap = 4, margin = 2;
+        const w = Math.max(tagWidth || 30, 16), h = Math.max(tagHeight || 18, 14);
+        const clamp = (value, min, max) => Math.max(min, Math.min(value, Math.max(min, max)));
+        const cx = box.left + (box.width - w) / 2;
+        const cy = box.top + (box.height - h) / 2;
+        const candidates = [
+            { placement: 'bottom', x: cx, y: box.bottom + gap, bias: 0 },
+            { placement: 'bottom-start', x: box.left, y: box.bottom + gap, bias: 1 },
+            { placement: 'bottom-end', x: box.right - w, y: box.bottom + gap, bias: 2 },
+            { placement: 'bottom-far', x: cx, y: box.bottom + gap + 8, bias: 3 },
+            { placement: 'top', x: cx, y: box.top - h - gap, bias: 5 },
+            { placement: 'top-start', x: box.left, y: box.top - h - gap, bias: 6 },
+            { placement: 'top-end', x: box.right - w, y: box.top - h - gap, bias: 7 },
+            { placement: 'right', x: box.right + gap, y: cy, bias: 9 },
+            { placement: 'left', x: box.left - w - gap, y: cy, bias: 10 },
+        ];
+        const samples = [[0.5, 0.5], [0.12, 0.2], [0.88, 0.2], [0.12, 0.8], [0.88, 0.8]];
+        const maxContainerArea = Math.max(1, viewportWidth * viewportHeight * 0.35);
+
+        function contentPenalty(cand) {
+            let penalty = 0;
+            if (cand.left < margin || cand.top < margin || cand.right > viewportWidth - margin || cand.bottom > viewportHeight - margin) {
+                penalty += 1000;
+            }
+            if (rectsOverlap(cand, box, 0)) penalty += 120;
+            for (const occ of occupied) {
+                if (rectsOverlap(cand, occ, 3)) penalty += 90;
+            }
+            if (typeof document.elementsFromPoint !== 'function') return penalty;
+            const seen = new Set();
+            let hitText = false, hitControl = false;
+            for (const [u, v] of samples) {
+                const px = cand.left + w * u, py = cand.top + h * v;
+                if (px < 0 || py < 0 || px > viewportWidth || py > viewportHeight) continue;
+                let stack;
+                try { stack = document.elementsFromPoint(px, py); } catch (_) { continue; }
+                for (const el of stack) {
+                    if (!el || seen.has(el) || el === document.documentElement || el === document.body || owned(el)) continue;
+                    seen.add(el);
+                    if (!hitText && textOverlapsRect(el, cand)) hitText = true;
+                    if (!hitControl) {
+                        const isTriggerAncestor = triggerEl && (el === triggerEl || (typeof el.contains === 'function' && el.contains(triggerEl)));
+                        const tag = el.tagName;
+                        const role = (el.getAttribute?.('role') || '').toLowerCase();
+                        if (!isTriggerAncestor && (GUIDE_CONTENT_TAGS.has(tag) || GUIDE_CONTENT_ROLES.has(role))) {
+                            const er = el.getBoundingClientRect?.();
+                            const ew = er ? (Number.isFinite(er.width) ? er.width : (er.right - er.left)) : 0;
+                            const eh = er ? (Number.isFinite(er.height) ? er.height : (er.bottom - er.top)) : 0;
+                            if (!er || ew * eh <= maxContainerArea) hitControl = true;
+                        }
+                    }
+                    if (hitText && hitControl) break;
+                }
+                if (hitText && hitControl) break;
+            }
+            if (hitText) penalty += 100;
+            if (hitControl) penalty += 80;
+            return penalty;
+        }
+
+        let best = null;
+        for (const item of candidates) {
+            const cand = { left: item.x, top: item.y, right: item.x + w, bottom: item.y + h };
+            const collision = contentPenalty(cand);
+            const score = collision + item.bias;
+            if (!best || score < best.score) best = { ...item, cand, score, collision };
+            if (collision === 0 && item.bias === 0) break;
+        }
+        const finalLeft = clamp(best.cand.left, margin, viewportWidth - w - margin);
+        const finalTop = clamp(best.cand.top, margin, viewportHeight - h - margin);
+        const rect = { left: finalLeft, top: finalTop, right: finalLeft + w, bottom: finalTop + h };
+        occupied.push(rect);
+        return { left: finalLeft, top: finalTop, dx: finalLeft - box.left, dy: finalTop - box.top, placement: best.placement, rect };
+    }
     function inBox(box) {
         const nodes = [
             ...document.querySelectorAll(
@@ -753,12 +917,14 @@
         }
         return fallback;
     }
-    function manualCondition(anchor, attempted = new Set()) {
+    function manualCondition(anchor, attempted = new Set(), allowConcealed = false) {
         const steps = anchor?.revealSteps || [];
+        const target = allowConcealed ? resolveHidden(anchor) : null;
+        const concealed = target && declaredCondition(target, true)?.element;
         const controls = steps.map(step => {
             let matches = [];
             try { matches = [...document.querySelectorAll(step.protoId ? `[data-proto-id="${CSS.escape(step.protoId)}"]` : step.selector || ':not(*)')]; } catch (_) { /* invalid locator */ }
-            return matches.length === 1 && !owned(matches[0]) && visible(matches[0]) && !matches[0].disabled && matches[0].getAttribute('aria-disabled') !== 'true' ? matches[0] : null;
+            return matches.length === 1 && !owned(matches[0]) && (visible(matches[0]) || matches[0] === concealed) && !matches[0].disabled && matches[0].getAttribute('aria-disabled') !== 'true' ? matches[0] : null;
         });
         for (let i = 0; i < steps.length; i++) {
             const condition = steps[i], element = controls[i];
@@ -772,7 +938,7 @@
                 return false;
             })) continue;
             if (condition.kind !== 'click' && conditionValue(element, condition) === condition.value) continue;
-            return { element, condition, label: condition.label || conditionGuideLabel(condition) };
+            return { element, condition, label: condition.label || conditionGuideLabel(condition), indirect: i < steps.length - 1 };
         }
         return null;
     }
@@ -835,25 +1001,45 @@
         }
         return null;
     }
-    function declaredCondition(el) {
-        // 从外向内找当前可用的入口；导入标注没有 conditions 时也读取页面上的显现声明。
+    function ancestors(el) {
         const chain = [];
         for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) chain.unshift(n);
-        for (const node of chain) {
+        return chain;
+    }
+    function declaredCondition(el, allowConcealed = false, visited = new Set()) {
+        // 从外向内找当前可用的入口；导入标注没有 conditions 时也读取页面上的显现声明。
+        if (visited.has(el)) return null;
+        visited.add(el);
+        for (const node of ancestors(el)) {
             const by = node.getAttribute?.('data-proto-reveal-by');
             if (!by || !hidden(node)) continue;
             let controls = [];
             try { controls = [...document.querySelectorAll(by)]; } catch (_) { continue; }
             if (controls.length !== 1) continue;
             const control = controls[0];
-            if (owned(control) || !visible(control) || control.disabled || control.getAttribute('aria-disabled') === 'true' || revealFailed(el, control)) continue;
+            if (owned(control) || control.disabled || control.getAttribute('aria-disabled') === 'true' || revealFailed(el, control)) continue;
             const raw = node.getAttribute('data-proto-reveal-value') ?? 'true';
             const kind = control.tagName === 'SELECT' ? 'select' : /^(checkbox|radio)$/.test(control.type) ? control.type : 'click';
-            const condition = { selector: by, kind, value: kind === 'select' ? raw : kind === 'click' ? raw : raw === 'true', explicit: true,
-                label: node.getAttribute('data-proto-reveal-label') || controlLabel(control), option: raw };
-            return { element: control, condition, label: node.getAttribute('data-proto-reveal-label') || conditionGuideLabel(condition) };
+            if (!visible(control)) {
+                if (!(allowConcealed && kind === 'click' && isTransparentControl(control))) {
+                    // 浮层可能挂在 body 下。沿隐藏入口自身的声明查找外层路径，与浮层原来的 DOM 位置无关。
+                    const upstream = declaredCondition(control, allowConcealed, visited);
+                    if (upstream && !revealFailed(el, upstream.element)) return { ...upstream, indirect: true };
+                    continue;
+                }
+            }
+            const label = node.getAttribute('data-proto-reveal-label');
+            const condition = { selector: by, kind, value: kind === 'select' || kind === 'click' ? raw : raw === 'true', explicit: true,
+                label: label || controlLabel(control), option: raw };
+            const clickLabel = control.getAttribute('aria-label') || text(control) || condition.label || '展开';
+            return { element: control, condition, label: label || (kind === 'click' ? clickLabel : conditionGuideLabel(condition)) };
         }
         return null;
+    }
+    function isTransparentControl(control) {
+        if (control.hidden || control.inert || control.getAttribute('aria-hidden')?.toLowerCase() === 'true' || !control.getClientRects().length) return false;
+        const style = getComputedStyle(control);
+        return style.opacity === '0' && style.visibility === 'visible' && style.contentVisibility !== 'hidden' && !hiddenRoot(control.parentElement);
     }
     let revealNotes = [];
     function setRevealNotes(notes) { revealNotes = Array.isArray(notes) ? notes : []; }
@@ -901,29 +1087,34 @@
             return result(broken ? 'needed' : 'manual', broken ? '手动路径当前不可用，请检查入口或补充上层步骤' : !el ? '目标当前未渲染，可测试手动路径后检查定位' : '按手动配置的顺序展开', rows, { source: '手动配置' });
         }
         if (!el) return result('missing', '标注目标未找到，请先检查页面状态或重新绑定序号');
-        const chain = [];
-        for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) chain.unshift(n);
+        const chain = ancestors(el), visited = new Set();
         const steps = [], seen = new Set(); let problem = '';
         const add = step => { const key = JSON.stringify([step.selector, step.kind, step.value]); if (!seen.has(key)) { seen.add(key); steps.push(inspectStep(step)); } };
         const ariaControls = [...document.querySelectorAll('[aria-controls]')].filter(c => !owned(c));
-        for (const node of chain) {
-            const by = node.getAttribute('data-proto-reveal-by');
-            if (by) {
-                const matches = find(by), control = matches.length === 1 ? matches[0] : null;
-                const raw = node.getAttribute('data-proto-reveal-value') ?? 'true';
-                const kind = control?.tagName === 'SELECT' ? 'select' : /^(checkbox|radio)$/.test(control?.type) ? control.type : 'click';
-                add({ selector: by, kind, value: kind === 'select' || kind === 'click' ? raw : raw === 'true',
-                    label: node.getAttribute('data-proto-reveal-label') || text(control) || controlLabel(control) || '展开' });
-            } else if (node.tagName === 'DETAILS') {
-                const summary = node.querySelector('summary');
-                if (summary) add({ selector: selector(summary), kind: 'click', value: 'true', label: text(summary) || '展开折叠区' });
-                else problem = '折叠区缺少展开入口，请手动补充';
-            } else if (node.id) {
-                const controls = ariaControls.filter(c => (c.getAttribute('aria-controls') || '').split(/\s+/).includes(node.id));
-                if (controls.length === 1) add({ selector: selector(controls[0]), kind: 'click', value: 'true', label: text(controls[0]) || controlLabel(controls[0]) || '展开' });
-                else if (controls.length > 1) problem = '发现多个不同入口，请选择实际使用的展开路径';
+        function collect(nodes) {
+            for (const node of nodes) {
+                if (visited.has(node)) continue;
+                visited.add(node);
+                const by = node.getAttribute('data-proto-reveal-by');
+                if (by) {
+                    const matches = find(by), control = matches.length === 1 ? matches[0] : null;
+                    if (control) collect(ancestors(control));
+                    const raw = node.getAttribute('data-proto-reveal-value') ?? 'true';
+                    const kind = control?.tagName === 'SELECT' ? 'select' : /^(checkbox|radio)$/.test(control?.type) ? control.type : 'click';
+                    add({ selector: by, kind, value: kind === 'select' || kind === 'click' ? raw : raw === 'true',
+                        label: node.getAttribute('data-proto-reveal-label') || text(control) || controlLabel(control) || '展开' });
+                } else if (node.tagName === 'DETAILS') {
+                    const summary = node.querySelector('summary');
+                    if (summary) add({ selector: selector(summary), kind: 'click', value: 'true', label: text(summary) || '展开折叠区' });
+                    else problem = '折叠区缺少展开入口，请手动补充';
+                } else if (node.id) {
+                    const controls = ariaControls.filter(c => (c.getAttribute('aria-controls') || '').split(/\s+/).includes(node.id));
+                    if (controls.length === 1) add({ selector: selector(controls[0]), kind: 'click', value: 'true', label: text(controls[0]) || controlLabel(controls[0]) || '展开' });
+                    else if (controls.length > 1) problem = '发现多个不同入口，请选择实际使用的展开路径';
+                }
             }
         }
+        collect(chain);
         const report = (rows, reason, extra = {}) => {
             const broken = rows.find(s => ['missing', 'duplicate', 'disabled'].includes(s.status));
             const message = broken ? `入口“${broken.label}”${{ missing: '未找到', duplicate: '定位不唯一', disabled: '当前禁用' }[broken.status]}，请检查或手动调整` : problem || (!shown && rows.every(s => s.status === 'hidden') ? '所有入口当前均隐藏，请先展开其所在区域或补充上层入口' : '');
@@ -959,34 +1150,32 @@
         }
         return shown && !semantic ? result('visible', '目标当前直接可见，无需添加展开入口') : result('needed', shown ? '目标位于可收起区域，尚未识别打开入口' : '目标已隐藏，尚未识别展开入口');
     }
-    function revealHint(anchor, el = resolveHidden(anchor)) {
+    function revealHint(anchor, el = resolveHidden(anchor), allowConcealed = false) {
         if (el && !hidden(el)) return null; // 目标已显现；若落点异常应走失锚/响应式回退，不能继续显示条件引导
-        if (anchor?.revealSteps?.length) {
-            const manual = manualCondition(anchor);
-            return manual ? { trigger: manual.element, target: anchor, label: manual.label, kind: 'condition' } : null;
-        }
-        const declared = el ? declaredCondition(el) : null;
-        if (declared) return { trigger: declared.element, target: anchor || el, label: declared.label, kind: 'condition' };
+        const conditionHint = (hit, target) => hit && { trigger: hit.element, target, label: hit.label, kind: 'condition', action: hit.condition.kind, indirect: hit.indirect };
+        if (anchor?.revealSteps?.length) return conditionHint(manualCondition(anchor, new Set(), allowConcealed), anchor);
+        const declared = el ? declaredCondition(el, allowConcealed) : null;
+        if (declared) return conditionHint(declared, anchor || el);
         // 优先语义明确的 details / aria-controls；其次用创建标注时记录的、当前值确实不同的状态条件；
         // 再用邻近按钮弱推断；条件值已满足却仍隐藏的同值重放排最后（否则弹层折叠时会误显「选择 智能体」）。
         const direct = el ? revealTrigger(el, true) : null;
         if (direct) return { trigger: direct, target: el, label: '展开', kind: 'disclosure' };
         const condition = conditionTrigger(anchor);
-        const conditionHint = condition ? { trigger: condition.element, target: anchor, label: condition.label, kind: 'condition' } : null;
-        if (conditionHint && !condition.satisfied) return conditionHint;
+        const recorded = conditionHint(condition, anchor);
+        if (recorded && !condition.satisfied) return recorded;
         const fallback = el ? revealTrigger(el) : null;
         if (fallback) return { trigger: fallback, target: el, label: '展开', kind: 'disclosure' };
-        if (conditionHint) return conditionHint;
+        if (recorded) return recorded;
         const shared = sharedReveal(anchor, el), manual = shared && manualCondition({ revealSteps: shared.steps });
-        return manual ? { trigger: manual.element, target: { ...anchor, revealSteps: shared.steps }, label: manual.label, kind: 'condition', sourceNoteIds: shared.sourceNoteIds } : null;
+        return manual ? { ...conditionHint(manual, { ...anchor, revealSteps: shared.steps }), sourceNoteIds: shared.sourceNoteIds } : null;
     }
     function reveal(target, attempted = new Set(), notify = true) {
         const anchor = target && target.nodeType === 1 ? null : target;
         let el = target && target.nodeType === 1 ? target : resolveHidden(target);
+        if (el && !hidden(el)) return el;
         if (anchor?.revealSteps?.length) {
-            if (el && !hidden(el)) return el;
             for (let i = 0; i < anchor.revealSteps.length; i++) {
-                const hit = manualCondition(anchor, attempted);
+                const hit = manualCondition(anchor, attempted, true);
                 if (!hit) break;
                 attempted.add(hit.element);
                 applyCondition(hit);
@@ -998,7 +1187,7 @@
         const shared = anchor && sharedReveal(anchor, el);
         if (shared && !revealTrigger(el)) return reveal({ ...anchor, revealSteps: shared.steps }, attempted, notify);
         // 条件控件先恢复到创建标注时的值；change/click 处理器可同步显现，也可由 MutationObserver 在异步渲染后接力。
-        const condition = (el ? declaredCondition(el) : null) || (anchor ? conditionTrigger(anchor) : null);
+        const condition = (el ? declaredCondition(el, true) : null) || (anchor ? conditionTrigger(anchor) : null);
         if (condition && !condition.satisfied && !attempted.has(condition.element)) {
             attempted.add(condition.element);
             if (applyCondition(condition)) el = resolveHidden(anchor) || el;
@@ -1008,7 +1197,7 @@
         const clicked = attempted;
         let lastAttempt = null;
         for (let g = 0; el && g < 10 && hidden(el); g++) {
-            const declared = declaredCondition(el);
+            const declared = declaredCondition(el, true);
             const trig = declared?.element || revealTrigger(el);
             if (!trig || clicked.has(trig)) break;
             clicked.add(trig);
@@ -1094,6 +1283,7 @@
         placement,
         point,
         pinPosition,
+        guideTagPosition,
         at,
         inBox,
         currentIds,
@@ -1106,7 +1296,7 @@
 /* 展示编号投影：不改元数据 number，所有定位与编辑始终使用稳定 id。
    排序键是页面逻辑坐标（视口坐标加回各级滚动偏移），从上到下、从左到右。
    目标当前不可见、但能在主页面流里靠「展开 / 选中 / 点击」显现的标注（折叠区、条件行、页签），
-   用它的显现触发器位置代位参与主序，编号在展开前后保持一致，而不是被甩到末尾；
+   用直接显现入口的位置参与排序。跨视图路径的前置入口只用于定位，不作为目标的坐标；
    落在弹窗 / 抽屉 / 提示等分支容器里的目标整体排在主页序号之后再自然排序；彻底失锚的排最后。 */
 (() => {
     'use strict';
@@ -1145,11 +1335,10 @@
         if (el && el.getClientRects().length) return logicalPoint({ element: el, point: el.getBoundingClientRect(), legacy: true }, win);
         let hint = null;
         try {
-            hint = PA.revealHint?.(note.anchor, el) ||
-                (el && PA.revealTrigger?.(el) ? { trigger: PA.revealTrigger(el) } : null);
+            hint = PA.revealHint?.(note.anchor, el, true);
         } catch (_) { /* 条件选择器失效等同无触发器 */ }
         const trigger = hint?.trigger;
-        if (!trigger || !trigger.getClientRects?.().length) return null;
+        if (hint?.indirect || !trigger || !trigger.getClientRects?.().length) return null;
         const p = logicalPoint({ element: trigger, point: {}, legacy: true }, win);
         return p && { x: p.x, y: p.y + trigger.getBoundingClientRect().height };
     }
@@ -1164,13 +1353,19 @@
         }
         return result;
     }
-    /* records: { note, point, group }。group 0 = 主页面流，1 = 分支容器；同组内按行序，组间主页面流在前；无 point 的失锚置底。 */
+    /* 同组先按位置排序，仍存在但没有可用坐标的隐藏目标沿用存储顺序。失锚置底。 */
     function arrange(records) {
-        const placed = records.filter(r => r.point);
+        const group = (branch) => {
+            const items = records.filter(r => !!r.group === branch);
+            return [
+                ...rows(items.filter(r => r.point)),
+                ...items.filter(r => r.deferred).sort((a, b) => (a.note.number ?? Infinity) - (b.note.number ?? Infinity) || stable(a.note, b.note)),
+            ];
+        };
         const result = [
-            ...rows(placed.filter(r => !r.group)),
-            ...rows(placed.filter(r => r.group)),
-            ...records.filter(r => !r.point).sort((a, b) => stable(a.note, b.note)),
+            ...group(false),
+            ...group(true),
+            ...records.filter(r => !r.point && !r.deferred).sort((a, b) => stable(a.note, b.note)),
         ];
         return result.map((r, i) => ({ ...r.note, displayNumber: i + 1 }));
     }
@@ -1182,7 +1377,7 @@
         if (!el && note.anchor) { try { el = PA.resolveHidden?.(note.anchor) || null; } catch (_) { /* 旧选择器失效 */ } }
         if (!point && note.anchor) { try { point = proxyPoint(note, el, win); } catch (_) { /* 代位失败按失锚处理 */ } }
         const group = el && inBranch(el, win) ? 1 : 0;
-        return { note, point, group };
+        return { note, point, group, deferred: !point && !!el && PA.hidden?.(el) };
     }
     function project(notes, win, pending = null) {
         const records = notes.map(note => classify(note, win));
@@ -1307,6 +1502,7 @@
                 window.ProtoHotspots?.hide();
                 document.documentElement.dataset.protoHost = 'review';
                 window.__REVIEW__.notes = Array.isArray(m.notes) ? m.notes : [];
+                window.__REVIEW__.pinStyle = m.pinStyle;
                 window.__REVIEW__.selectedNoteId = m.selectedNoteId || null;
                 window.__reviewSelectNote?.(window.__REVIEW__.selectedNoteId);
                 asideOpen = m.asideOpen !== false;
@@ -1363,12 +1559,12 @@
     const style = document.createElement('style');
     style.setAttribute('data-prototype-owned', '');
     style.textContent = `
-.__review_pin{position:absolute;display:grid;place-items:center;min-width:36px;height:36px;padding:0 8px;border:3px solid #fff;border-radius:50% 50% 50% 2px;background:#2563eb;color:#fff;font:600 13px/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 8px 24px rgba(16,24,40,.24);transform:translateY(-100%);cursor:pointer;pointer-events:auto;}
+.__review_pin{position:absolute;box-sizing:border-box;display:grid;place-items:center;min-width:var(--pin-size,26px);height:var(--pin-size,26px);padding:0 var(--pin-padding,6px);border:var(--pin-border,2px) solid #fff;border-radius:50% 50% 50% 2px;background:#2563eb;color:#fff;font:600 var(--pin-font,11px)/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 3px 10px rgba(16,24,40,.22);transform:translateY(-100%);cursor:pointer;pointer-events:auto;}
 .__review_pin:hover{background:#1d4ed8;}
 .__review_pin:not(.__stale){background:var(--pin-fill);color:var(--pin-ink);border-color:var(--pin-stroke);}
 .__review_pin:not(.__stale):hover{background:var(--pin-fill);filter:brightness(.96);}
 .__review_pin.__stale{background:#626b78;cursor:default;}
-.__review_pin.__review_selected{outline:3px solid #2563eb;outline-offset:3px;z-index:2;}
+.__review_pin.__review_selected{outline:2px solid #2563eb;outline-offset:2px;z-index:2;}
 @media(prefers-color-scheme:dark){.__review_pin{border-color:#121519;}}
 .__review_pop{position:fixed;box-sizing:border-box;z-index:2147482001;width:min(360px,calc(100vw - 16px));max-width:calc(100vw - 16px);overflow:visible;border:1px solid #d8dee3;border-radius:10px;background:#fff;color:#1a1d23;font:14px/1.7 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:.02em;box-shadow:0 8px 24px rgba(16,24,40,.24);display:none;}
 .__review_pop_body{box-sizing:border-box;max-height:calc(100vh - 36px);overflow:auto;overscroll-behavior:contain;padding:4px 14px 12px;border-radius:inherit;}
@@ -1387,32 +1583,31 @@
 .__review_pop p{margin:0 0 10px;overflow-wrap:anywhere;}
 .__review_pop img{display:block;max-width:100%;height:auto;margin:8px 0;border-radius:6px;}
 .__review_pop h1{font-size:18px;}.__review_pop h2{font-size:16px;}.__review_pop h3,.__review_pop h4{font-size:14px;}
+.__review_pop ol{list-style-type:decimal;}.__review_pop ol ol{list-style-type:lower-alpha;}.__review_pop ol ol ol{list-style-type:lower-roman;}
+.__review_pop_title{display:block;font-weight:700;margin:0 0 8px;overflow-wrap:anywhere;}
 .__review_pop ul,.__review_pop ol{padding-left:20px;margin:6px 0 10px;}.__review_pop li.task{list-style:none;margin-left:-18px;}
 .__review_pop code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;}
 .__review_pop pre{background:rgba(127,127,127,.14);padding:10px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;}.__review_pop pre code{background:none;padding:0;}
 .__review_pop table{border-collapse:collapse;width:100%;}.__review_pop th,.__review_pop td{border:1px solid #d8dee3;padding:6px;text-align:left;}
 @media(prefers-color-scheme:dark){.__review_pop th,.__review_pop td{border-color:#363c44;}}
 .__review_pop blockquote{border-left:3px solid #d8dee3;margin:8px 0;padding:2px 12px;color:#4e5560;}.__review_pop a{color:#2563eb;}.__review_pop hr{border:0;border-top:1px solid #d8dee3;}
-/* 点击引导：与操作界面 .pa-guide 同式——亮黄色系，与蓝色水滴序号在 色相 / 形状 / 动效 三方面区分。
-   框 = 透明可点区：虚线、静态不呼吸；悬停转实线 + 加深底色 + 外环。标签 = 与框左上角拼成一体的选区式标签，只有标签呼吸。
-   偏离 DESIGN_MASTER --accent-amber #b45309（实看发褐）：框线 #d97706（白底 3.19:1），标签 #fbbf24 配深棕字 #5c3300（6.52:1）。
-   固定浅色、不随 prefers-color-scheme 切换：引导叠在原型页面上，颜色跟随页面而非系统。 */
-.__review_guide{--g-line:#d97706;--g-fill:#fbbf24;--g-ink:#5c3300;position:absolute;box-sizing:border-box;margin:0;padding:0;border:2px dashed var(--g-line);border-radius:0 8px 8px 8px;background:rgba(251,191,36,.10);cursor:pointer;pointer-events:auto;transition:background-color 150ms ease-out,box-shadow 150ms ease-out;}
-.__review_guide:hover{border-style:solid;background:rgba(251,191,36,.30);box-shadow:0 0 0 3px rgba(251,191,36,.38);}
-.__review_guide:active{background:rgba(251,191,36,.45);}
+/* 点击引导：与操作界面 .pa-guide 同式——醒目暖橙色系，与蓝色水滴序号在 色相 / 形状 / 动效 三方面区分。
+   描边让原型继续接收真实 hover 和 click；外置于右上外侧的紧凑暖橙胶囊（白边实底 + 动态点击小图标 + 隐藏标注数），与目标元素错开不遮挡。
+   完整说明保留在 title / aria-label；固定浅色、不随 prefers-color-scheme 切换。 */
+.__review_guide{--g-line:#ea580c;--g-fill:#ea580c;--g-ink:#ffffff;position:absolute;box-sizing:border-box;margin:0;padding:0;border:1.5px dashed rgba(234,88,12,.78);border-radius:8px;background:rgba(249,115,22,.07);pointer-events:none;transition:background-color 150ms ease-out,border-color 150ms ease-out,box-shadow 150ms ease-out;}
+.__review_guide:hover{border-style:solid;border-color:var(--g-line);background:rgba(249,115,22,.18);box-shadow:0 0 0 2px rgba(234,88,12,.26);}
+.__review_guide:active{background:rgba(249,115,22,.28);}
 .__review_guide:focus-visible{outline:2px solid var(--g-line);outline-offset:2px;}
-.__review_guide_tag{position:absolute;box-sizing:border-box;left:-2px;top:-2px;transform:translateY(-100%);display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 7px 0 5px;border:1px solid var(--g-line);border-radius:6px 6px 6px 0;background:var(--g-fill);color:var(--g-ink);font:600 11px/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;white-space:nowrap;pointer-events:none;animation:__rvGuideTag 1.8s ease-in-out infinite;animation-delay:var(--g-delay,0s);}
-.__review_guide_tag svg{width:10px;height:10px;animation:__rvGuideBob 1.8s ease-in-out infinite;animation-delay:var(--g-delay,0s);}
-.__review_guide:hover .__review_guide_tag{animation:none;box-shadow:0 0 0 3px rgba(251,191,36,.38);}
-.__review_guide.__review_guide_below{border-radius:8px 8px 8px 0;}
-.__review_guide.__review_guide_below .__review_guide_tag{top:auto;bottom:-2px;transform:translateY(100%);border-radius:0 6px 6px 6px;}
-.__review_guide.__review_guide_end{border-radius:8px 0 8px 8px;}
-.__review_guide.__review_guide_end .__review_guide_tag{left:auto;right:-2px;border-radius:6px 6px 0 6px;}
-.__review_guide.__review_guide_below.__review_guide_end{border-radius:8px 8px 0 8px;}
-.__review_guide.__review_guide_below.__review_guide_end .__review_guide_tag{border-radius:6px 0 6px 6px;}
-@keyframes __rvGuideTag{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,0),0 1px 2px rgba(92,51,0,.18);}50%{box-shadow:0 0 0 4px rgba(251,191,36,.42),0 1px 2px rgba(92,51,0,.18);}}
-@keyframes __rvGuideBob{0%,100%{transform:translateY(-1px);}50%{transform:translateY(1px);}}
-@media(prefers-reduced-motion:reduce){.__review_guide_tag,.__review_guide_tag svg{animation:none;}}
+.__review_guide_tag{position:absolute;box-sizing:border-box;left:0;top:calc(100% + 4px);display:inline-flex;align-items:center;gap:2px;height:18px;min-width:30px;padding:0 5px 0 4px;border:1.5px solid #fff;border-radius:999px;background:var(--g-fill);color:var(--g-ink);font:600 11px/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 2px 6px rgba(234,88,12,.34);pointer-events:none;transition:background-color 150ms ease-out,box-shadow 150ms ease-out;}
+.__review_guide_tag svg{width:11px;height:11px;flex:none;overflow:visible;}
+.__review_guide_ptr{transform-origin:4.5px 4.5px;animation:__rvGuideTap 2s ease-in-out infinite;animation-delay:var(--g-delay,0s);}
+.__review_guide_ring{transform-origin:4.5px 4.5px;opacity:0;animation:__rvGuideRipple 2s ease-out infinite;animation-delay:var(--g-delay,0s);}
+.__review_guide_count{line-height:1;}
+.__review_guide[data-action] .__review_guide_tag{pointer-events:auto;cursor:pointer;}
+.__review_guide:hover .__review_guide_tag{background:#c2410c;box-shadow:0 0 0 2px rgba(234,88,12,.30),0 2px 6px rgba(234,88,12,.38);}
+@keyframes __rvGuideTap{0%,55%,100%{transform:translate(0,0) scale(1);}18%{transform:translate(-.4px,-.4px) scale(.86);}32%{transform:translate(0,0) scale(1);}}
+@keyframes __rvGuideRipple{0%,14%{opacity:0;transform:scale(.45);}22%{opacity:.85;transform:scale(.75);}56%,100%{opacity:0;transform:scale(1.75);}}
+@media(prefers-reduced-motion:reduce){.__review_guide_ptr,.__review_guide_ring{animation:none;}.__review_guide_ring{opacity:.45;transform:scale(1);}}
 `;
     (document.head || document.documentElement).appendChild(style);
 
@@ -1569,6 +1764,7 @@
         popNoteId = note.id;
         pin.setAttribute('aria-expanded', 'true');
         popBody.innerHTML = R.renderBody ? R.renderBody(note) : (note.body || '');
+        if (note.title) { const title = document.createElement('strong'); title.className = '__review_pop_title'; title.textContent = note.title; popBody.prepend(title); }
         popBody.scrollTop = 0;
         pop.style.display = 'block';
         pop.style.visibility = 'hidden';
@@ -1599,28 +1795,34 @@
     window.addEventListener('scroll', e => {
         if (pop && pop.style.display === 'block' && pop.contains(e.target)) return;
         hidePop();
-        scheduleLayout();
+        scheduleLayout(true);
     }, { passive: true, capture: true });
     window.addEventListener('resize', () => { hidePop(); scheduleLayout(); }, { passive: true });
 
-    let layoutFrame = 0;
-    function scheduleLayout() {
+    let layoutFrame = 0, orderDirty = false;
+    function scheduleLayout(geometryOnly = false) {
+        if (!geometryOnly) orderDirty = true;
         if (layoutFrame) return;
-        layoutFrame = requestAnimationFrame(() => { layoutFrame = 0; layout(); });
+        layoutFrame = requestAnimationFrame(() => {
+            layoutFrame = 0;
+            const refreshOrder = orderDirty;
+            orderDirty = false;
+            layout(!refreshOrder);
+        });
     }
 
     const stateOf = () => document.documentElement.dataset.protoState || 'default';
-    let lastState = '', lastX = -1, lastY = -1, lastW = 0, lastH = 0;
-    let lastOrder = '', lastStale = '';
+    let lastState = '', lastX = scrollX, lastY = scrollY, lastW = innerWidth, lastH = innerHeight;
+    let lastOrder = '', lastStale = '', arranged = [];
     const pinsById = new Map();
 
-    function layout() {
+    function layout(geometryOnly = false) {
         const state = stateOf();
         if (state !== lastState) hidePop(); // 只在原型状态切换时关气泡；纯几何重排不关（避免侧栏收起引发的 reflow 误关刚弹出的气泡）
         const notes = (R.notes || []).filter(n => n.stateId === state);
         window.ProtoAnchors.setRevealNotes?.(notes);
         if (selectedNoteId && !notes.some(n => n.id === selectedNoteId)) selectNote(null);
-        const arranged = window.ProtoOrder.project(notes, window);
+        if (geometryOnly !== true || state !== lastState) arranged = window.ProtoOrder.project(notes, window);
         const stale = [], noPoint = [];
         const visibleIds = new Set(), occupied = [];
         for (const n of arranged) {
@@ -1637,16 +1839,17 @@
                 pinsById.set(n.id, pin);
                 layer.appendChild(pin);
             }
-            window.ProtoAppearance?.applyPin(pin, n);
+            window.ProtoAppearance?.applyPin(pin, n, R.pinStyle);
+            window.ProtoAppearance?.applyPinSize?.(pin, R.pinStyle);
             pin.classList.toggle('__review_selected', n.id === selectedNoteId);
             pin.setAttribute('aria-current', String(n.id === selectedNoteId));
             if (pin.textContent !== String(n.displayNumber)) pin.textContent = n.displayNumber;
-            pin.setAttribute('aria-label', `标注 ${n.displayNumber}`);
+            pin.setAttribute('aria-label', `标注 ${n.displayNumber}${n.title ? '：' + n.title : ''}`);
             pin.setAttribute('aria-haspopup', 'dialog');
             pin.setAttribute('aria-controls', '__review_popover');
             pin.setAttribute('aria-expanded', String(popNoteId === n.id && pop?.style.display === 'block'));
             const placed = window.ProtoAnchors.pinPosition
-                ? window.ProtoAnchors.pinPosition(found.point.x, found.point.y, pin.offsetWidth || 36, pin.offsetHeight || 36, occupied)
+                ? window.ProtoAnchors.pinPosition(found.point.x, found.point.y, pin.offsetWidth || 22, pin.offsetHeight || 22, occupied)
                 : found.point;
             pin.style.left = placed.x + 'px';
             pin.style.top = placed.y + 'px';
@@ -1680,18 +1883,18 @@
                 continue;
             }
             let g = groups.get(hint.trigger);
-            const actionKey = `${hint.kind}\n${hint.label}`;
-            if (!g) groups.set(hint.trigger, (g = { target: hint.target, label: hint.label, actionKey, notes: [] }));
+            const actionKey = `${hint.kind}\n${hint.action || ''}\n${hint.label}`;
+            if (!g) groups.set(hint.trigger, (g = { target: hint.target, label: hint.label, action: hint.action, actionKey, notes: [] }));
             if (g.actionKey === actionKey) g.notes.push(n);
         }
-        const GICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        const GICON = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle class="__review_guide_ring" cx="4.5" cy="4.5" r="3" stroke="currentColor" stroke-width="1.35"/><path class="__review_guide_ptr" d="M4.5 4.5L7.4 13.4L9.2 10.1L12.6 8.3L4.5 4.5Z" fill="currentColor" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round"/></svg>';
         const existing = [...glayer.querySelectorAll('.__review_guide')];
         const alive = new Set();
         let gi = existing.length;   // 新建引导错峰呼吸（与 proto-annotate.js 一致）：负 delay 立处不同相位
         groups.forEach((g, trig) => {
             const r = trig.getBoundingClientRect();
             if (r.width === 0 && r.height === 0) return;
-            // 描边框套在触发器外 4px，小图标至少 22px 保证可点；裁到视口内，完全出视口就不画（与 proto-annotate.js layoutGuides 同算法）
+            // 描边外扩 4px，小图标至少使用 22px 的提示框，并裁到视口内。
             const pad = 4, w = Math.max(r.width + pad * 2, 22), h = Math.max(r.height + pad * 2, 22);
             let left = r.left + r.width / 2 - w / 2, top = r.top + r.height / 2 - h / 2;
             const right = Math.min(innerWidth - 2, left + w), bottom = Math.min(innerHeight - 2, top + h);
@@ -1707,15 +1910,23 @@
                 glayer.appendChild(guide);
             }
             guide.__rvTarget = g.target;
-            const safeLabel = String(g.label).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
-            const html = '<span class="__review_guide_tag">' + GICON + '<span>' + safeLabel + ' · ' + g.notes.length + '</span></span>';
+            const html = '<span class="__review_guide_tag">' + GICON + '<span class="__review_guide_count">' + g.notes.length + '</span></span>';
             if (guide.__rvHtml !== html) { guide.innerHTML = html; guide.__rvHtml = html; }
-            guide.title = '点击“' + g.label + '”以显示 ' + g.notes.length + ' 处标注（' + g.notes.map(n => n.displayNumber).join(' ') + '）';
+            const actionable = ['select', 'checkbox', 'radio'].includes(g.action);
+            guide.toggleAttribute('data-action', actionable);
+            guide.toggleAttribute('inert', !actionable);
+            guide.title = g.label + ' · ' + g.notes.length + ' 处标注（' + g.notes.map(n => n.displayNumber).join(' ') + '）';
             guide.setAttribute('aria-label', guide.title);
-            guide.style.left = left + 'px'; guide.style.top = top + 'px';
-            guide.style.width = (right - left) + 'px'; guide.style.height = (bottom - top) + 'px';
-            guide.classList.toggle('__review_guide_below', top < 24);            // 贴顶时标签改挂底边，不被视口切掉
-            guide.classList.toggle('__review_guide_end', left + 84 > innerWidth); // 贴右时标签改挂右角
+            const box = { left, top, right, bottom, width: right - left, height: bottom - top };
+            guide.style.left = box.left + 'px'; guide.style.top = box.top + 'px';
+            guide.style.width = box.width + 'px'; guide.style.height = box.height + 'px';
+            const tagEl = guide.querySelector('.__review_guide_tag');
+            if (tagEl && window.ProtoAnchors?.guideTagPosition) {
+                const placedTag = window.ProtoAnchors.guideTagPosition(box, tagEl.offsetWidth || 32, tagEl.offsetHeight || 18, occupied, innerWidth, innerHeight, trig);
+                tagEl.style.left = placedTag.dx + 'px';
+                tagEl.style.top = placedTag.dy + 'px';
+                tagEl.dataset.placement = placedTag.placement;
+            }
             alive.add(guide);
         });
         existing.forEach(x => { if (!alive.has(x)) x.remove(); });
@@ -1736,15 +1947,15 @@
             .observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true,
                 attributeFilter: ['class', 'style', 'hidden', 'open', 'aria-expanded', 'aria-hidden', 'inert', 'data-proto-state'] });
     }
-    for (const event of ['transitionend', 'animationend', 'load'])
+    for (const event of ['transitionend', 'animationend', 'load', 'pointerover', 'pointerout'])
         document.addEventListener(event, e => { if (!owned(e.target)) scheduleLayout(); }, true);
     document.fonts?.ready.then(scheduleLayout);
 
     setInterval(() => {
-        if (stateOf() !== lastState || scrollX !== lastX || scrollY !== lastY ||
-            innerWidth !== lastW || innerHeight !== lastH) {
+        const refreshOrder = stateOf() !== lastState || innerWidth !== lastW || innerHeight !== lastH;
+        if (refreshOrder || scrollX !== lastX || scrollY !== lastY) {
             lastX = scrollX; lastY = scrollY; lastW = innerWidth; lastH = innerHeight;
-            layout();
+            layout(!refreshOrder);
         }
     }, 350);
 

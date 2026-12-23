@@ -6,7 +6,7 @@
      2. iframe 加载完成 → postMessage {type:'rp-export-req'}；源页 rpInitShell 里的监听回传
         {type:'rp-export-html', html, styles, title, role, hw, cls}
      3. 本页把源页 <style>（作文页私有样式等）注入 <head>，把 #rp-main 的 HTML 放进 .xp-page；
-        ?only=m6（可逗号分隔）时只保留指定模块（班级报告「讲评清单导出」用）
+        ?only=m2（可逗号分隔，值为 DOM 节段 id）时只保留指定模块（班级报告「讲评清单导出」用）
      4. 「打印 / 另存为 PDF」= window.print()；PDF 不在这里生成，纸面细节直接改 export.css / report.css
    file:// 下跨 frame 不能直读 contentDocument，所以全部走 postMessage
    ════════════════════════════════════════════════════════════════ */
@@ -103,7 +103,7 @@
             + (subParts.length ? '<span class="sub">' + esc(subParts.join(' · ')) + '</span>' : '')
             + '<span class="when">导出时间 ' + now() + '</span></div>';
         var wrap = document.createElement('div');
-        wrap.className = 'rp-wrap ' + (d.role === 'leader' ? 'role-leader' : 'role-teacher');
+        wrap.className = 'rp-wrap rp-scope ' + (d.role === 'leader' ? 'role-leader' : 'role-teacher');
         var main = document.createElement('main');
         main.id = 'rp-main';
         while (tmp.firstChild) main.appendChild(tmp.firstChild);

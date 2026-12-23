@@ -27,8 +27,18 @@
     var PRD_EXPORT_NAME = '讲评试卷4.0-原型PRD';    // 导出文件名前缀
     var PRD_DRAWER_MIN_W = 420;                    // 抽屉拖动最小宽度 px
     var PRD_DRAWER_MAX_W = 1200;                   // 抽屉拖动最大宽度 px（同时受 CSS max-width: 94vw 限制）
-    var PRD_DRAWER_WIDTH_KEY = 'jj40PrdWidth_v1';  // 抽屉宽度本地记忆 key：带项目标识 + 版本后缀，避免跨项目串数据
+    var PRD_DRAWER_WIDTH_KEY = 'jj40PrdWidth_v2';  // 抽屉宽度本地记忆 key：带项目标识 + 版本后缀（v2 = 按形态分桶 {demo,dev}）
     var PRD_FAB_POS_KEY = 'jj40PrdFabPos_v1';      // 悬浮按钮位置记忆 key：带项目标识 + 版本后缀，避免跨项目串数据
+    // 视图形态（两种形态共用一个抽屉，差别只在「抽屉与页面的关系」）：
+    //   'demo' 评审版——抽屉悬浮于页面之上，收起后页面完全恢复（面向评审 / 汇报演示）
+    //   'dev'  开发版——抽屉停靠在右侧，页面按抽屉宽收缩让位并排（面向开发对照实现）
+    // 交付版式为「两版可切换」：PRD_MODE_SWITCH = true 显示头部胶囊；固定版式改 false 隐藏胶囊
+    var PRD_VIEW_MODE = 'demo';                        // 首次打开用的形态；点胶囊后以本地记忆为准
+    var PRD_MODE_SWITCH = true;                        // 是否显示头部「评审版 / 开发版」切换胶囊
+    var PRD_MODE_KEY = 'jj40PrdMode_v1';               // 形态记忆 key：带项目标识 + 版本后缀
+    var PRD_DRAWER_DEFAULT_W = { demo: 640, dev: 720 }; // 两形态各自的默认宽度（双击手柄恢复到这个值）
+    var PRD_DOCK_MIN_PAGE_W = 560;                     // 开发版并排时给页面保留的最小宽度，不足则抽屉退回浮层
+    var PRD_FAB_IDLE_FADE = true;                      // 评审版：悬浮按钮闲置 2.6s 后淡出，鼠标移入 / 键盘聚焦即恢复
     // 有其他浮层打开时 Esc 让行；按原型实际浮层选择器补充
     function prdAnyOverlayOpen() {
         return !!document.querySelector('.modal-overlay.show, .modal-overlay.active, .modal.show, .modal.active, .drawer.open:not(#prdDrawer), .more-menu.open, .user-menu.open, .unsub-tip.show');
@@ -253,43 +263,115 @@
     })();
     if (prdEmbedded) prdFab.style.display = 'none';
 
-    /* ---------- 抽屉宽度拖动调节（左缘手柄：范围钳制 + 本地记忆） ---------- */
+    /* ---------- 视图形态与抽屉宽度：评审版（浮于页面之上）/ 开发版（停靠 + 页面让位并排） ----------
+       评审版 = 抽屉悬浮，页面不动；收起后页面完全恢复；
+       开发版 = 抽屉停靠右侧，页面按 --prd-dock-w 收缩让位，两边并排对照。 */
+    var prdModeBtn = document.getElementById('prdModeBtn');
+    var prdMode = prdLoadMode();
+    var prdWidthMap = prdLoadWidthMap(); // { demo: 640, dev: 720 } 两形态各自记忆的宽度
+    var prdModeTimer = null;
+
+    function prdRoot() { return document.documentElement; }
+
+    function prdLoadMode() {
+        // 固定版式（PRD_MODE_SWITCH = false）：以配置为准，忽略本地残留的形态记忆
+        if (!PRD_MODE_SWITCH) return PRD_VIEW_MODE === 'dev' ? 'dev' : 'demo';
+        try {
+            var m = localStorage.getItem(PRD_MODE_KEY);
+            if (m === 'demo' || m === 'dev') return m;
+        } catch (err) { /* 读取失败静默 */ }
+        return PRD_VIEW_MODE === 'dev' ? 'dev' : 'demo';
+    }
+
+    function prdLoadWidthMap() {
+        var map = {}, raw = null;
+        try { raw = localStorage.getItem(PRD_DRAWER_WIDTH_KEY); } catch (err) { /* 读取失败静默 */ }
+        if (!raw) return map;
+        try {
+            var obj = JSON.parse(raw);
+            if (obj && typeof obj === 'object') return obj;
+        } catch (err) { /* 不是 JSON：按旧版单值处理 */ }
+        var n = parseFloat(raw);
+        if (isFinite(n)) map.demo = n;
+        return map;
+    }
+
+    /* ---------- 抽屉宽度拖动调节（左缘手柄：范围钳制 + 按形态分别记忆 + 双击恢复默认） ---------- */
     var prdResizeHandle = document.getElementById('prdResize');
+    var prdWidthTip = document.getElementById('prdWidthTip');
     var prdDrag = null;
 
-    function prdClampWidth(w) {
+    function prdMaxWidth() {
         var vw = window.innerWidth;
         var max = Math.min(PRD_DRAWER_MAX_W, vw * 0.94); // 与 CSS max-width: 94vw 保持一致
+        // 开发版：抽屉不能让页面窄到不可用，最大值先扣掉页面最小宽度
+        if (prdMode === 'dev' && vw - PRD_DOCK_MIN_PAGE_W > PRD_DRAWER_MIN_W) {
+            max = Math.min(max, vw - PRD_DOCK_MIN_PAGE_W);
+        }
+        return max;
+    }
+
+    function prdClampWidth(w) {
+        var max = prdMaxWidth();
         var min = Math.min(PRD_DRAWER_MIN_W, max);
         return Math.min(max, Math.max(min, w));
     }
 
-    function prdApplyWidth(w) {
-        prdDrawer.style.width = prdClampWidth(w) + 'px';
+    // 页面让位宽度：只有开发版且抽屉展开时才有值；页面放不下最小宽度时返回 0（抽屉退回浮层）
+    function prdDockWidth() {
+        if (prdMode !== 'dev' || !prdDrawer.classList.contains('open')) return 0;
+        var w = prdDrawer.offsetWidth || 0;
+        return (window.innerWidth - w) >= PRD_DOCK_MIN_PAGE_W ? w : 0;
     }
 
-    // 恢复上次拖动记忆的宽度；读取失败时保持 CSS 默认
-    (function prdInitWidth() {
-        try {
-            var saved = parseFloat(localStorage.getItem(PRD_DRAWER_WIDTH_KEY));
-            if (isFinite(saved)) prdApplyWidth(saved);
-        } catch (err) { /* 读取失败静默 */ }
-    })();
+    // 页面让位：开发版展开抽屉时给 body 写内联 margin-right（与抽屉同宽），收起时还原 body 原本的内联值。
+    // 用 margin 而非 width：不覆盖原型 body 自身的宽度 / 居中 / 内边距规则，body 自带间距也不会横向溢出。
+    var prdBodyMR0 = null; // 原型 body 原本的内联 margin-right，收起时还原；首次真正让位时捕获
+
+    function prdSyncDock() {
+        var w = prdDockWidth();
+        prdRoot().style.setProperty('--prd-dock-w', w + 'px');
+        // 只在真的要让位时才捕获原值：初始化阶段 w=0，此时捕获会把原型后改的样式当成原值
+        if (w > 0 && prdBodyMR0 === null) prdBodyMR0 = document.body.style.marginRight || '';
+        if (prdBodyMR0 !== null) document.body.style.marginRight = w > 0 ? w + 'px' : prdBodyMR0;
+    }
+
+    function prdApplyWidth(w) {
+        var px = prdClampWidth(w);
+        prdDrawer.style.width = px + 'px';
+        prdSyncDock(); // 开发版：页面让位宽度跟随抽屉宽度
+        if (prdWidthTip) prdWidthTip.textContent = Math.round(px) + 'px';
+        return px;
+    }
+
+    function prdPersistWidth(px) {
+        prdWidthMap[prdMode] = Math.round(px);
+        try { localStorage.setItem(PRD_DRAWER_WIDTH_KEY, JSON.stringify(prdWidthMap)); } catch (err) { /* 存储受限时静默 */ }
+    }
+
+    // 恢复当前形态记忆的宽度；无记忆用该形态默认宽度（读取失败时保持 CSS 默认）
+    function prdRestoreWidth() {
+        var w = prdWidthMap[prdMode];
+        if (!isFinite(w)) w = PRD_DRAWER_DEFAULT_W[prdMode] || 640;
+        return prdApplyWidth(w);
+    }
 
     function prdEndDrag() {
         if (!prdDrag) return;
         prdDrag = null;
         document.body.classList.remove('prd-resizing');
-        var w = prdDrawer.style.width;
-        if (w) {
-            try { localStorage.setItem(PRD_DRAWER_WIDTH_KEY, String(parseFloat(w))); } catch (err) { /* 存储受限时静默 */ }
-        }
+        if (prdWidthTip) prdWidthTip.classList.remove('show');
+        prdPersistWidth(prdDrawer.offsetWidth);
     }
 
     if (prdResizeHandle) {
         prdResizeHandle.addEventListener('pointerdown', function (e) {
             prdDrag = { startX: e.clientX, startW: prdDrawer.offsetWidth };
             document.body.classList.add('prd-resizing');
+            if (prdWidthTip) {
+                prdWidthTip.textContent = Math.round(prdDrawer.offsetWidth) + 'px';
+                prdWidthTip.classList.add('show');
+            }
             if (prdResizeHandle.setPointerCapture) prdResizeHandle.setPointerCapture(e.pointerId);
             e.preventDefault();
         });
@@ -300,7 +382,61 @@
         });
         prdResizeHandle.addEventListener('pointerup', prdEndDrag);
         prdResizeHandle.addEventListener('pointercancel', prdEndDrag);
+        // 双击手柄：回到当前形态的默认宽度
+        prdResizeHandle.addEventListener('dblclick', function () {
+            var px = prdApplyWidth(PRD_DRAWER_DEFAULT_W[prdMode] || 640);
+            prdPersistWidth(px);
+            prdToast('已恢复' + (prdMode === 'dev' ? '开发版' : '评审版') + '默认宽度 ' + Math.round(px) + 'px');
+        });
     }
+
+    /* ---------- 形态切换（评审版 ⇄ 开发版） ---------- */
+    function prdApplyMode(persist) {
+        var isDev = prdMode === 'dev';
+        var root = prdRoot();
+        clearTimeout(prdModeTimer);
+        prdDrawer.classList.toggle('prd-dev', isDev);
+        if (isDev) {
+            root.classList.add('prd-dock');
+        } else if (root.classList.contains('prd-dock')) {
+            // 离开开发版：先把让位变量归零（类还在，宽度过渡生效），过渡结束再摘类
+            root.style.setProperty('--prd-dock-w', '0px');
+            prdModeTimer = setTimeout(function () { root.classList.remove('prd-dock'); }, 300);
+        }
+        if (prdModeBtn) {
+            prdModeBtn.setAttribute('data-mode', prdMode);
+            prdModeBtn.textContent = isDev ? '开发版' : '评审版';
+            prdModeBtn.title = isDev
+                ? '当前：开发版（抽屉停靠、页面让位并排）。点击切换为评审版'
+                : '当前：评审版（抽屉浮于页面之上，收起后不影响页面）。点击切换为开发版';
+        }
+        prdSyncDock();
+        if (persist) {
+            try { localStorage.setItem(PRD_MODE_KEY, prdMode); } catch (err) { /* 存储受限时静默 */ }
+        }
+    }
+
+    function prdSetMode(mode) {
+        if ((mode !== 'demo' && mode !== 'dev') || mode === prdMode) return;
+        prdPersistWidth(prdDrawer.offsetWidth); // 记住旧形态的宽度，切回来仍是这个宽度
+        prdMode = mode;
+        prdApplyMode(true);
+        prdRestoreWidth();
+        if (mode === 'dev' && (window.innerWidth - prdDrawer.offsetWidth) < PRD_DOCK_MIN_PAGE_W) {
+            prdToast('窗口宽度不足 ' + PRD_DOCK_MIN_PAGE_W + 'px 给页面：开发版暂以浮层覆盖显示，拉宽窗口后自动并排');
+            return;
+        }
+        prdToast(mode === 'dev'
+            ? '已切换到开发版：页面让出抽屉宽度并排显示，拖左缘可调宽、双击恢复默认'
+            : '已切换到评审版：抽屉浮于页面之上，关闭后页面不受影响');
+    }
+
+    // 初始化：按记忆 / 配置落形态，再恢复该形态宽度（首帧即正确，不闪一下）
+    (function prdInitMode() {
+        if (prdModeBtn && !PRD_MODE_SWITCH) prdModeBtn.style.display = 'none';
+        prdApplyMode(false);
+        prdRestoreWidth();
+    })();
 
     /* ---------- 手动编辑：localStorage 覆盖层 ---------- */
     // 仅存储与默认内容不同的章节；渲染时覆盖默认 body，默认内容始终可从代码恢复
@@ -709,6 +845,8 @@
 
     function prdOpen(id) {
         prdDrawer.classList.add('open');
+        prdRoot().classList.add('prd-drawer-open'); // 抽屉展开期间收起浮动入口（css 隐藏）
+        prdSyncDock(); // 开发版：页面让出抽屉宽度（并排显示）；评审版：无影响
         if (id) {
             prdLocate(id);
         } else if (!prdToc.querySelector('.prd-toc-item.active')) {
@@ -718,6 +856,8 @@
 
     function prdCloseDrawer() {
         prdDrawer.classList.remove('open');
+        prdRoot().classList.remove('prd-drawer-open');
+        prdSyncDock(); // 开发版：页面恢复全宽（收起后不影响页面）
         prdSearchFold(); // 抽屉收起时一并收起结果浮层，重开不遮挡正文（关键词与高亮保留）
     }
 
@@ -981,10 +1121,11 @@
         if (pos) prdFabApply(pos.side, pos.y);
     })();
 
-    // 视口尺寸变化后按记忆重新吸边钳制，避免 fab 跑出屏幕
+    // 视口尺寸变化：fab 按记忆重新吸边钳制；抽屉宽度重新钳制并重算让位宽度
     window.addEventListener('resize', function () {
         var pos = prdFabReadPos();
         if (pos) prdFabApply(pos.side, pos.y);
+        prdRestoreWidth(); // 视口变窄时抽屉不得吃掉整个页面（按记忆宽度重新钳制）
     });
 
     prdFab.addEventListener('pointerdown', function (e) {
@@ -1032,6 +1173,33 @@
         }
     });
     if (prdCloseBtn) prdCloseBtn.addEventListener('click', prdCloseDrawer);
+
+    // 形态切换：评审版（抽屉浮于页面之上）⇄ 开发版（页面让位并排）
+    if (prdModeBtn) {
+        prdModeBtn.addEventListener('click', function () {
+            prdSetMode(prdMode === 'dev' ? 'demo' : 'dev');
+        });
+    }
+
+    // 悬浮按钮闲置淡出：评审时按钮不抢镜头，鼠标移入 / 键盘聚焦 / 拖动时立即恢复
+    if (PRD_FAB_IDLE_FADE) {
+        var prdFabIdleTimer = null;
+        var prdFabWake = function () {
+            clearTimeout(prdFabIdleTimer);
+            prdFab.classList.remove('prd-fab-dim');
+        };
+        var prdFabSleep = function () {
+            clearTimeout(prdFabIdleTimer);
+            prdFabIdleTimer = setTimeout(function () {
+                if (!prdFabDrag) prdFab.classList.add('prd-fab-dim');
+            }, 2600);
+        };
+        prdFab.addEventListener('pointerenter', prdFabWake);
+        prdFab.addEventListener('focus', prdFabWake);
+        prdFab.addEventListener('pointerleave', prdFabSleep);
+        prdFab.addEventListener('blur', prdFabSleep);
+        prdFabSleep();
+    }
 
     // 目录点击定位（抽屉保持展开，不遮挡原型操作）
     prdToc.addEventListener('click', function (e) {

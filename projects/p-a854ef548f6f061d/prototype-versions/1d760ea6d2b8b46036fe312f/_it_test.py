@@ -123,8 +123,7 @@ with sync_playwright() as p:
     pg.locator('.wb-tab[data-wb="grade"]').click()
     pg.wait_for_timeout(2400)
     chk('切到年级报告', pg.evaluate("document.querySelector('#wb-tabs .wb-tab.active').dataset.wb === 'grade'"))
-    fg = pg.frame_locator('#wb-frame-grade')
-    chk('GR-01 徽章可见', fg.locator('.prd-badge[data-prd="GR-01"]').count() == 1)
+    chk('GR-01 徽章可见', pg.locator('#rp-inline-grade .prd-badge[data-prd="GR-01"]').count() == 1)
     pg.screenshot(path='_it_10_grade.png')
 
     # ── 11. 宿主工作台无 PRD 徽章数据则不报错，抽屉仍可用 ──

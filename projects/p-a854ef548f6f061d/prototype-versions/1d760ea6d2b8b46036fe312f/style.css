@@ -1572,6 +1572,37 @@ body {
     background-color: #f5f7fa;
 }
 
+/* 成绩分段 / 排名分段宽表：分段多、列宽窄，收紧单元格留白并禁止折行 */
+.comparison-table.band-table th,
+.comparison-table.band-table td {
+    padding: 10px 6px;
+    white-space: nowrap;
+}
+
+/* 分段宽表：人数为主值（加粗等宽数字），比例为副值（弱色）；取消「显示比例」后只渲染人数列 */
+.comparison-table.band-table .band-cnt {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.comparison-table.band-table .band-pct {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 成绩分段柱状图容器：与表格二选一显示，高度固定避免切换时页面跳动 */
+.band-chart {
+    width: 100%;
+    height: 340px;
+}
+.band-chart-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
 .section-header {
     display: flex;
     justify-content: space-between;
@@ -3212,7 +3243,13 @@ body.ai-panel-expanded {
 .top-nav .class-select {
     border: 1px solid #dcdfe6; border-radius: 4px;
     background: #fff; padding: 4px 8px; font-size: 13px; color: #303133;
+    cursor: pointer;
 }
+.top-nav .class-select:hover:not(:disabled) { border-color: var(--primary-color); }
+.top-nav .class-select:focus-visible { outline: 2px solid #bcd2ff; outline-offset: 1px; }
+/* 任课教师：只读显示当前班级，不可切换 */
+.top-nav .class-select:disabled { color: #606266; background: #f5f7fa; cursor: default; }
+@media print { .top-nav .class-select { display: none; } }
 /* 电子作业本：基准为无边框蓝色文字链 + 图标 */
 .nav-right .ebook-entry { border-color: transparent; background: transparent; }
 .nav-right .ebook-entry:hover { background: #ecf3ff; color: var(--primary-color); box-shadow: none; }
@@ -3664,5 +3701,734 @@ body.qm-modal-open { overflow: hidden; }
 .gl-footer .btn-outline { border-color: var(--primary-color); color: var(--primary-color); }
 
 .gl-footer .primary-btn { min-height: 36px; }
+
+/* ═══════════ 21. 讲评课件 · 数据分析面板（还原竞品 qsa-box） ═══════════
+   触发：题目卡片底部「数据分析」；工具栏提供「自动展开数据分析」Switch（默认开）。
+   左：列表/图表 + 全部/优秀作答/典型错误/全部错因(AI) + 拆分小题四态分布/高频错因；
+   右：学生姓名与得分 + 优秀/典型标记 + 放大/缩小/恢复默认/全屏 + 作答区。 */
+
+/* ── 21.1 自动展开开关（工具栏 Switch） ── */
+.cw-auto-expand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+.cw-auto-expand input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.cw-auto-expand-track {
+    position: relative;
+    width: 28px;
+    height: 16px;
+    border-radius: 8px;
+    background: #cfd8e8;
+    transition: background 0.18s;
+    flex: none;
+}
+.cw-auto-expand-track i {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+    transition: transform 0.18s;
+}
+.cw-auto-expand input:checked + .cw-auto-expand-track { background: var(--primary-color); }
+.cw-auto-expand input:checked + .cw-auto-expand-track i { transform: translateX(12px); }
+.cw-auto-expand input:focus-visible + .cw-auto-expand-track { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+
+/* ── 21.2 面板外壳（贴卡片底部通栏） ── */
+.question-card > .qsa-box {
+    margin: 16px -20px -20px;
+    border-top: 1px solid #e2ebff;
+    border-radius: 0 0 4px 4px;
+}
+.qsa-box {
+    display: flex;
+    gap: 16px;
+    padding: 10px 16px 16px;
+    background: #f9fafe;
+    color: #333;
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: left;
+}
+.qsa-center {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.qsa-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    min-height: 25px;
+}
+.qsa-box.is-chart .tabs-wrapper { display: none; }
+
+/* 列表/图表 分段 */
+.group-list {
+    display: flex;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #e2ebff;
+    border-radius: 4px;
+    overflow: hidden;
+    flex: none;
+    background: #fff;
+}
+.group-list li {
+    width: 40px;
+    height: 24px;
+    line-height: 24px;
+    text-align: center;
+    font-size: 13px;
+    color: #606266;
+    cursor: pointer;
+    user-select: none;
+}
+.group-list li.group-active {
+    color: #004fff;
+    background: #e2ebff;
+    font-weight: 500;
+}
+
+/* 全部 / 优秀作答 / 典型错误 / 全部错因 */
+.tabs-wrapper {
+    flex: 1;
+    display: flex;
+    justify-content: flex-end;
+    min-width: 0;
+}
+.new-tabs {
+    display: flex;
+    align-items: center;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.new-tabs li {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 24px;
+    font-size: 14px;
+    line-height: 21px;
+    color: #004fff;
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+}
+.new-tabs li:last-child { margin-right: 0; }
+.new-tabs li.tab-active { font-weight: 600; }
+.new-tabs li:hover { color: var(--primary-hover); }
+.error-badge {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    line-height: 14px;
+    text-align: center;
+    margin-left: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    background: #00b86e;
+    border-radius: 2px;
+}
+
+/* ── 21.3 面板主体 / 拆分小题列表 ── */
+.qsa-body { margin-top: 10px; }
+.qsa-list-wrap {
+    max-height: 651px;
+    overflow: auto;
+}
+.split-question-list {
+    background: #f9fafe;
+    border: 1px solid #e2ebff;
+    border-radius: 0 0 4px 4px;
+}
+.split-question-list__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 38px;
+    padding: 0 16px;
+    background: #eff4ff;
+    color: #666;
+    font-size: 14px;
+}
+.split-group__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 16px;
+    min-height: 38px;
+    cursor: pointer;
+    user-select: none;
+}
+.split-group__head:hover { background: #f2f6ff; }
+.split-group__name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+    font-size: 14px;
+    color: #333;
+    white-space: nowrap;
+    flex: none;
+}
+.split-group__caret {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+    color: #999;
+    transition: transform 0.15s;
+}
+.split-group.is-collapsed .split-group__caret { transform: rotate(-90deg); }
+.split-group.is-collapsed .split-group__head { border-bottom: 1px solid #eef2fa; }
+.split-group__stats {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    min-width: 0;
+    overflow: hidden;
+}
+.stat-progress-bar {
+    height: 8px;
+    background: #e2ebff;
+    border-radius: 4px;
+    overflow: hidden;
+}
+.stat-progress-bar__inner {
+    height: 100%;
+    border-radius: 4px;
+}
+.split-group__progress {
+    width: 50px;
+    flex: none;
+}
+.split-group__percent {
+    width: 45px;
+    flex: none;
+    font-size: 13px;
+    font-weight: 500;
+    color: #333;
+}
+.split-group__stat {
+    width: 90px;
+    flex: none;
+    white-space: nowrap;
+}
+.split-group__stat .stat-count { margin-left: 2px; }
+.split-group__stat .stat-percent { margin-left: 4px; }
+
+/* 四态行：满分 / 半对 / 零分 / 未批阅 */
+.stats-block {
+    display: flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 4px 16px 4px 25px;
+    font-size: 14px;
+}
+.stats-block__meta {
+    display: flex;
+    align-items: center;
+    flex: 0 0 52%;
+    min-width: 0;
+    padding-right: 16px;
+}
+.duration-title {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    min-width: 78px;
+}
+.duration-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 8px;
+    flex: none;
+}
+.duration-name {
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.split-progress {
+    flex: 1 1 auto;
+    min-width: 60px;
+    margin-right: 12px;
+}
+.count-percent {
+    flex: none;
+    width: 100px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+.count-num { display: inline-block; }
+.stats-block__students {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.student-name-list { display: flex; align-items: center; }
+.student-name-list__names {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.student-name-list__item {
+    margin-right: 5px;
+    font-size: 14px;
+    color: #333;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.student-name-list__item:hover { color: #004fff; }
+.student-name-list__item.is-active {
+    color: #004fff;
+    font-weight: 500;
+}
+/* 优秀作答(good) / 典型错误(error) 标记徽章：姓名右侧 14×14 小方块 */
+.student-name-list__item > span {
+    position: relative;
+    display: inline-block;
+    line-height: 20px;
+}
+.student-name-list__item > span.good,
+.student-name-list__item > span.error { padding-right: 17px; }
+.student-name-list__item > span.good::after,
+.student-name-list__item > span.error::after {
+    content: "优";
+    position: absolute;
+    top: 3px;
+    right: 0;
+    display: block;
+    width: 14px;
+    height: 14px;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 14px;
+    text-align: center;
+    color: #fff;
+    background: #00b179;
+    border-radius: 2px;
+}
+.student-name-list__item > span.error::after {
+    content: "错";
+    background: #de5647;
+}
+.empty-mark { color: #999; }
+
+/* 高频错因 chips */
+.error-reason-chips {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 41px;
+    padding: 6px 16px 6px 25px;
+}
+.error-reason-chips__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    font-size: 13px;
+    color: #666;
+    white-space: nowrap;
+}
+.error-reason-chips__dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #f4a050;
+}
+.error-reason-chips__list {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+}
+.error-reason-chip {
+    padding: 4px 12px;
+    background: #fff;
+    border: 1px solid #d9d9d9;
+    border-radius: 4px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #666;
+    white-space: nowrap;
+}
+
+/* ── 21.4 全部错因页签 ── */
+.split-error-reason-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.split-error-tab-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid #e2ebff;
+    border-radius: 4px;
+    background: #fff;
+    color: #606266;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+}
+.split-error-tab-item.split-error-tab-active {
+    color: #004fff;
+    background: #e2ebff;
+    border-color: #b8ccff;
+    font-weight: 500;
+}
+.split-error-tab-item .tab-badge {
+    min-width: 16px;
+    height: 16px;
+    line-height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: #f56c6c;
+    color: #fff;
+    font-size: 11px;
+    text-align: center;
+}
+.error-reason-list {
+    background: #f9fafe;
+    border: 1px solid #e2ebff;
+    border-radius: 0 0 4px 4px;
+}
+.error-reason-list__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 38px;
+    padding: 0 16px;
+    background: #eff4ff;
+    color: #666;
+}
+.error-reason-list__title { font-size: 14px; }
+.error-reason-list__expand-all {
+    font-size: 13px;
+    color: #2468f2;
+    cursor: pointer;
+    user-select: none;
+}
+.error-reason-list__expand-all:hover { color: var(--primary-hover); }
+.error-reason-list__empty {
+    padding: 24px;
+    text-align: center;
+    color: #999;
+    font-size: 13px;
+}
+.error-reason-row { flex-wrap: wrap; }
+.error-reason-row .stats-block__meta {
+    flex-basis: 100%;
+    padding-right: 0;
+}
+.error-type-bar {
+    width: 4px;
+    height: 14px;
+    border-radius: 2px;
+    margin-right: 8px;
+    flex: none;
+}
+.error-type-name {
+    font-size: 14px;
+    color: #333;
+    min-width: 96px;
+    white-space: nowrap;
+}
+.expand-arrow {
+    display: inline-flex;
+    align-items: center;
+    color: #999;
+    margin-right: 12px;
+    transition: transform 0.15s;
+}
+.error-reason-row.is-expanded .expand-arrow { transform: rotate(180deg); }
+.reason-progress {
+    flex: 1 1 auto;
+    min-width: 80px;
+    margin-right: 12px;
+}
+.error-reason-students { padding: 0 0 6px 12px; }
+
+/* ── 21.5 图表视图 ── */
+.qsa-body--chart { display: block; }
+.qsa-chart {
+    width: 100%;
+    height: 400px;
+    background: #fff;
+    border: 1px solid #e2ebff;
+    border-radius: 4px;
+}
+.qsa-chart-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: #999;
+    font-size: 13px;
+}
+
+/* ── 21.6 右栏：学生作答区 ── */
+.qsa-right {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.qsa-right__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 13px;
+    min-height: 24px;
+}
+.student-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 24px;
+    color: #333;
+}
+.student-info .student-name { font-weight: 700; white-space: nowrap; }
+.student-info .student-score { font-weight: 500; white-space: nowrap; }
+.qsa-right__tools {
+    display: flex;
+    align-items: center;
+    flex: none;
+}
+.typical-btns {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.typical-btn {
+    height: 24px;
+    padding: 0 7px;
+    font-size: 14px;
+    line-height: 22px;
+    font-weight: 400;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+}
+.typical-btn.is-good { color: #00b179; border: 1px solid #00b179; }
+.typical-btn.is-bad { color: #de5647; border: 1px solid #de5647; }
+.typical-btn.is-good.is-on { background: #00b179; border-color: #00b179; color: #fff; }
+.typical-btn.is-bad.is-on { background: #de5647; border-color: #de5647; color: #fff; }
+.typical-btn:disabled { opacity: 0.45; cursor: not-allowed; background: #fff; }
+.tool-divider {
+    width: 1px;
+    height: 13px;
+    background: #e2ebff;
+    margin: 0 8px;
+    border-radius: 2px;
+    flex: none;
+}
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    color: #999;
+    cursor: pointer;
+    flex: none;
+    transition: color 0.15s, background 0.15s;
+}
+.icon-btn:hover { color: var(--primary-color); background: #ecf3ff; }
+.icon-btn svg { width: 20px; height: 20px; display: block; }
+.qsa-right__content {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 649px;
+    max-height: 649px;
+    border: 1px solid #e2ebff;
+    border-radius: 4px;
+    background: #fff;
+    overflow: auto;
+    padding: 16px;
+}
+.qsa-right__placeholder {
+    font-size: 16px;
+    color: #999;
+}
+.qsa-answer-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform-origin: center center;
+    transition: transform 0.15s;
+}
+.qsa-answer-svg {
+    width: 520px;
+    max-width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* ── 21.7 全屏模式 ── */
+.qsa-box.is-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: #fff;
+    padding: 20px;
+    gap: 16px;
+    overflow: auto;
+    border-radius: 0;
+}
+.qsa-box.is-fullscreen .qsa-center { flex: 1 1 50%; }
+.qsa-box.is-fullscreen .qsa-right { flex: 1 1 50%; }
+.qsa-box.is-fullscreen .qsa-list-wrap { max-height: calc(100vh - 120px); }
+.qsa-box.is-fullscreen .qsa-right__content { min-height: calc(100vh - 110px); max-height: none; }
+
+/* ── 21.8 窄屏：左右栏叠放 ── */
+@media (max-width: 1000px) {
+    .qsa-box { flex-direction: column; }
+    .qsa-right__content { min-height: 300px; max-height: none; }
+    .new-tabs li { margin-right: 14px; font-size: 13px; }
+}
+
+/* ═══════════ 22. 讲评报表 · 设置重点讲评（还原竞品 teacher-box / 表头书签） ═══════════
+   入口：题目明细表头左上角书签图标（灰 #a6b0c7 → 橙 #f4a050，提示 设置/取消重点讲评）；
+   效果：表上方出现「重点讲评：」标签行（题号带出全部小问，点 × 整题移除），
+   讲评课件卡片题号胶囊旁书签同步点亮。 */
+
+/* ── 22.1 表头书签按钮 ── */
+.qm-key {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #a6b0c7;
+    cursor: pointer;
+}
+.qm-key svg { display: block; width: 16px; height: 16px; }
+.qm-key:hover { color: #f4a050; }
+.qm-key.is-on { color: #f4a050; }
+.qm-key:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 2px; }
+
+/* ── 22.2 重点讲评标签行（题目明细 / 题型明细共用） ── */
+.qm-key-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 2px 0 16px;
+}
+.qm-key-label {
+    flex: none;
+    margin-right: 4px;
+    font-size: 16px;
+    line-height: 24px;
+    color: #303133;
+    white-space: nowrap;
+}
+.qm-key-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.qm-key-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 32px;
+    padding: 0 5px;
+    border: 1px solid #e1e1e1;
+    border-radius: 4px;
+    background: #fff;
+    color: #004fff;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 32px;
+    white-space: nowrap;
+}
+.qm-key-pill__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    margin-left: 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #ccc;
+    cursor: pointer;
+}
+.qm-key-pill__close:hover { color: var(--primary-color); }
+.qm-key-pill__close:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; border-radius: 2px; }
+
+/* ── 22.3 讲评课件卡片：题号胶囊 + 书签 ── */
+.q-tag {
+    position: absolute;
+    top: -13px;
+    left: -1px;
+    display: inline-flex;
+    align-items: center;
+}
+.q-tag .q-number { position: static; }
+.cw-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-left: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #a6b0c7;
+    cursor: pointer;
+}
+.cw-key svg { display: block; width: 16px; height: 16px; }
+.cw-key:hover { color: #f4a050; }
+.cw-key.is-on { color: #f4a050; }
+.cw-key:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 2px; }
+
 
 

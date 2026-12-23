@@ -335,9 +335,20 @@ body.wb-list .top-nav {
     display: none;
 }
 
-/* ── 两级层级：作业列表为最外层时隐藏讲评试卷 tab 条（列表 iframe 全屏占据全局栏以下） ── */
+/* ── 两级层级：作业列表为最外层时隐藏讲评试卷 tab 条（列表内联全屏占据全局栏以下） ── */
 body.wb-lv-list #wb-tabs {
     display: none;
+}
+
+/* ── 作业列表内联视图（与班级/作文报告同文档挂载）：全宽铺满全局栏以下区域，
+      不再受 .app-container 居中与内边距约束（列表页自带 .page 负责内边距） ── */
+body.wb-lv-list .app-container {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+body.wb-lv-list #wb-pane-list.lp-root {
+    min-height: calc(100vh - var(--gn-h, 52px));
 }
 
 /* ── 响应式 ─────────────────────────────────────────── */

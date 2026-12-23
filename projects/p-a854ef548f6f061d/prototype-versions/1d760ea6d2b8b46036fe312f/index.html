@@ -11,6 +11,11 @@
     <!-- 引入 Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="prd-viewer.css">
+    <!-- 班级 / 作文报告内联挂载（无 iframe）：共享样式 + 作文私有样式，作用域 .rp-scope 不污染宿主 -->
+    <link rel="stylesheet" href="report.css">
+    <link rel="stylesheet" href="essay-report.css">
+    <!-- 作业列表内联挂载（无 iframe）：列表样式全部收在 .lp-root 下，不污染宿主 -->
+    <link rel="stylesheet" href="list.css">
 <script data-prototype-owned data-proto-hotspot-bootstrap data-proto-review="hotspots">
 /* 点击空白时短暂提示本次需求范围内的真实交互；未声明范围时不扫描整页。 */
 (() => {
@@ -404,13 +409,15 @@
                 </div>
             </div>
             <div class="top-nav-row top-nav-row-2">
-                <select class="class-select">
-                    <option>自动化巡检班-勿动</option>
+                <!-- 班级切换唯一入口：学科组长可跨班切换（原班级报告页头切换器已并入本 select）；
+                     任课教师仅只读显示当前班级，不可切换（由 WB IIFE 的 syncClsSelect 同步选项） -->
+                <select class="class-select" id="wb-cls-select" aria-label="切换班级" title="切换班级">
+                    <option value="71">71 班</option>
                 </select>
                 <div class="exam-info">
                     <span>扫描时间：2026-02-27</span>
                     <span class="divider">|</span>
-                    <span>作业满分：90</span>
+                    <span>作业满分：105</span>
                     <span class="divider">|</span>
                     <span>年级均分：77</span>
                     <span class="divider">|</span>
@@ -440,17 +447,16 @@
             <button type="button" role="tab" aria-selected="false" class="wb-tab" data-wb="class">
                 班级报告
             </button>
-            <!-- 年级报告页签：仅组长显示；教师的年级定位与对标是班级报告 m8 内部模块，
-                 不设与班级报告同级的页签（R2 已退役），教师旧入口仍重定向 m8 -->
+            <!-- 年级报告页签：仅组长显示；教师的学科组对标与共性已拆解进班级报告（m2 对标图 / m3、m4 共性归因 / m6 向最优班学），
+                 不设与班级报告同级的页签（R2 已退役），教师旧入口仍重定向 m3 -->
             <button type="button" role="tab" aria-selected="false" class="wb-tab" data-wb="grade" style="display:none">
                 年级报告
             </button>
         </nav>
 
-        <!-- ══════════ 作业列表视图（iframe 嵌入 list.html；整合版单文件内联为 srcdoc 模板） ══════════ -->
-        <div class="wb-pane active" id="wb-pane-list">
-            <iframe class="wb-frame" id="wb-frame-list" title="作业列表" src="about:blank" data-src="list.html"></iframe>
-        </div>
+        <!-- ══════════ 作业列表视图（同文档内联挂载：DOM 由 list.js 注入 #wb-pane-list.lp-root，样式见 list.css，
+             无 iframe，列表内元素可直接选中调整） ══════════ -->
+        <div class="wb-pane active lp-root" id="wb-pane-list"></div>
 
         <!-- 讲评工作台视图：原讲评试卷页面全部功能（顶级导航层级 + 四个主功能内容区） -->
         <div class="wb-pane" id="wb-pane-workbench">
@@ -523,6 +529,8 @@
                     <span class="qm-hint">小提示：点击题号可以全屏显示该题详情</span>
                     <label class="qm-check"><input type="checkbox" id="qm-rate-asc"> 得分率从低到高排列</label>
                 </div>
+                <!-- 重点讲评：设置后显示（题号 + 小问标签，点 × 整题移除；表格/柱状图视图常显） -->
+                <div class="qm-key-row" style="display: none;"></div>
                 <div class="qm-table-wrap" id="qm-question-wrap">
                     <table class="qm-table" id="qm-question-table">
                         <colgroup id="qm-question-colgroup"></colgroup>
@@ -538,6 +546,11 @@
                         <h3 class="courseware-title">讲评课件</h3>
                         <span class="tip">小提示：点击题目区域可以查看答案和解析</span>
                         <label class="cw-check"><input type="checkbox" checked> 按知识点筛选</label>
+                        <label class="cw-auto-expand" title="开启后，题目卡片的「数据分析」面板将自动展开">
+                            <input type="checkbox" class="cw-auto-expand-input" checked>
+                            <span class="cw-auto-expand-track"><i></i></span>
+                            <span>自动展开数据分析</span>
+                        </label>
                         <span class="cw-sep">排序筛选：</span>
                         <select class="cw-sort-select"><option>按题号排序</option></select>
                         <button type="button" class="primary-btn cw-export-btn">导出讲评课件</button>
@@ -558,7 +571,7 @@
                     </div>
                     <div class="question-card">
                         <div class="question-header">
-                            <span class="q-number">第一.1题</span>
+                            <span class="q-tag"><span class="q-number">第一.1题</span><button type="button" class="cw-key" data-cw-key="第一.1题" title="设置重点讲评" aria-pressed="false" aria-label="设置重点讲评"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path transform="translate(2 2)" fill="currentColor" d="M1,0 L11,0 C11.5522847,0 12,0.44771525 12,1 L12,12 L7.34534559,10.3376234 C6.47535813,10.0269136 5.52464187,10.0269136 4.65465441,10.3376234 L0,12 L0,1 C0,0.44771525 0.44771525,0 1,0 Z"/></svg></button></span>
                         </div>
                         <div class="question-body">
                             <p>本小题没有题干，您可以点击此处来查看本小题的答案和解析</p>
@@ -585,6 +598,8 @@
             <!-- TAB 1: 题型明细（行式统计表：行=题型，列=指标） -->
             <!-- ======================== -->
             <div id="type-content" class="tab-content">
+                <!-- 重点讲评：与题目明细共用同一份标记，切到题型明细同样可见 -->
+                <div class="qm-key-row" style="display: none;"></div>
                 <div class="qm-table-wrap">
                     <table class="qm-table qm-type-table" id="qm-type-table">
                         <colgroup id="qm-type-colgroup"></colgroup>
@@ -599,6 +614,11 @@
                         <h3 class="courseware-title">讲评课件</h3>
                         <span class="tip">小提示：点击题目区域可以查看答案和解析</span>
                         <label class="cw-check"><input type="checkbox" checked> 按知识点筛选</label>
+                        <label class="cw-auto-expand" title="开启后，题目卡片的「数据分析」面板将自动展开">
+                            <input type="checkbox" class="cw-auto-expand-input" checked>
+                            <span class="cw-auto-expand-track"><i></i></span>
+                            <span>自动展开数据分析</span>
+                        </label>
                         <span class="cw-sep">排序筛选：</span>
                         <select class="cw-sort-select"><option>按题号排序</option></select>
                         <button type="button" class="primary-btn cw-export-btn">导出讲评课件</button>
@@ -619,7 +639,7 @@
                     </div>
                     <div class="question-card">
                         <div class="question-header">
-                            <span class="q-number">第一.1题</span>
+                            <span class="q-tag"><span class="q-number">第一.1题</span><button type="button" class="cw-key" data-cw-key="第一.1题" title="设置重点讲评" aria-pressed="false" aria-label="设置重点讲评"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path transform="translate(2 2)" fill="currentColor" d="M1,0 L11,0 C11.5522847,0 12,0.44771525 12,1 L12,12 L7.34534559,10.3376234 C6.47535813,10.0269136 5.52464187,10.0269136 4.65465441,10.3376234 L0,12 L0,1 C0,0.44771525 0.44771525,0 1,0 Z"/></svg></button></span>
                         </div>
                         <div class="question-body">
                             <p>本小题没有题干，您可以点击此处来查看本小题的答案和解析</p>
@@ -675,6 +695,11 @@
                         <h3 class="courseware-title">讲评课件</h3>
                         <span class="tip">小提示：点击题目区域可以查看答案和解析</span>
                         <label class="cw-check"><input type="checkbox" checked> 按知识点筛选</label>
+                        <label class="cw-auto-expand" title="开启后，题目卡片的「数据分析」面板将自动展开">
+                            <input type="checkbox" class="cw-auto-expand-input" checked>
+                            <span class="cw-auto-expand-track"><i></i></span>
+                            <span>自动展开数据分析</span>
+                        </label>
                         <span class="cw-sep">排序筛选：</span>
                         <select class="cw-sort-select" id="cw-sort-knowledge"><option value="number">按题号排序</option><option value="dependency">按知识依赖顺序（推荐）</option></select>
                         <button type="button" class="primary-btn cw-export-btn">导出讲评课件</button>
@@ -789,6 +814,11 @@
                         <h3 class="courseware-title">讲评课件</h3>
                         <span class="tip">小提示：点击题目区域可以查看答案和解析</span>
                         <label class="cw-check"><input type="checkbox" checked> 按知识点筛选</label>
+                        <label class="cw-auto-expand" title="开启后，题目卡片的「数据分析」面板将自动展开">
+                            <input type="checkbox" class="cw-auto-expand-input" checked>
+                            <span class="cw-auto-expand-track"><i></i></span>
+                            <span>自动展开数据分析</span>
+                        </label>
                         <span class="cw-sep">排序筛选：</span>
                         <select class="cw-sort-select"><option>按题号排序</option></select>
                         <button type="button" class="primary-btn cw-export-btn">导出讲评课件</button>
@@ -809,7 +839,7 @@
                     </div>
                     <div class="question-card">
                         <div class="question-header">
-                            <span class="q-number">第一.1题</span>
+                            <span class="q-tag"><span class="q-number">第一.1题</span><button type="button" class="cw-key" data-cw-key="第一.1题" title="设置重点讲评" aria-pressed="false" aria-label="设置重点讲评"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path transform="translate(2 2)" fill="currentColor" d="M1,0 L11,0 C11.5522847,0 12,0.44771525 12,1 L12,12 L7.34534559,10.3376234 C6.47535813,10.0269136 5.52464187,10.0269136 4.65465441,10.3376234 L0,12 L0,1 C0,0.44771525 0.44771525,0 1,0 Z"/></svg></button></span>
                         </div>
                         <div class="question-body">
                             <p>本小题没有题干，您可以点击此处来查看本小题的答案和解析</p>
@@ -908,7 +938,7 @@
                                     </th>
                                     <th rowspan="2" class="num-col col-exam-num">考号</th>
                                     <th rowspan="2" class="num-col col-edu-num">新教育号</th>
-                                    <th rowspan="2" class="num-col col-total">总分<br>150</th>
+                                    <th rowspan="2" class="num-col col-total">总分<br>105</th>
                                     <th rowspan="2" class="num-col">客观题得分</th>
                                     <th rowspan="2" class="num-col">主观题得分</th>
                                     <th rowspan="2" class="num-col">联考排名</th>
@@ -1172,69 +1202,59 @@
                         </div>
                     </div>
                     <div id="class-stats-comparison" style="overflow-x: auto;"></div>
+                    <div id="class-stats-comparison-chart" class="band-chart" style="display: none;"></div>
                 </section>
 
-                <!-- 2. 班级题目得分 -->
+                <!-- 2. 成绩分段（原「2.班级题目得分」卡片已取消，逐题班际对比迁入年级报告模块 3「小题成绩对比」，PRD GR-15） -->
                 <section class="card-box" style="margin-bottom: 8px;">
                     <div class="section-header">
-                        <h3>2.班级题目得分</h3>
-                        <div class="section-actions">
-                            <label class="checkbox-label"><input type="checkbox">手动分组统计</label>
-                            <button type="button" class="btn btn-outline btn-sm">分组设置</button>
-                            <button type="button" class="primary-btn btn-sm">⤴ 导出</button>
-                        </div>
-                    </div>
-                    <div id="class-mistake-comparison" style="overflow-x: auto;"></div>
-                </section>
-
-                <!-- 3. 成绩分段 -->
-                <section class="card-box" style="margin-bottom: 8px;">
-                    <div class="section-header">
-                        <h3>3.成绩分段</h3>
-                        <div class="section-actions">
-                            <div class="capsule-toggle">
-                                <button type="button" class="capsule-btn active" data-view="table">表格</button>
-                                <button type="button" class="capsule-btn" data-view="line">折线图</button>
-                            </div>
-                            <label class="checkbox-label"><input type="checkbox">显示比例</label>
-                            <button type="button" class="primary-btn btn-sm">⤴ 导出</button>
-                        </div>
-                    </div>
-                    <div id="class-score-distribution" style="overflow-x: auto;"></div>
-                </section>
-
-                <!-- 4. 排名分段 -->
-                <section class="card-box">
-                    <div class="section-header">
-                        <h3>4.排名分段</h3>
+                        <h3>2.成绩分段</h3>
                         <div class="section-actions">
                             <div class="capsule-toggle">
                                 <button type="button" class="capsule-btn active" data-view="table">表格</button>
                                 <button type="button" class="capsule-btn" data-view="bar">柱状图</button>
                             </div>
-                            <label class="checkbox-label"><input type="checkbox" checked>显示比例</label>
+                            <label class="checkbox-label"><input type="checkbox" id="score-pct-toggle" checked>显示比例</label>
+                            <button type="button" class="primary-btn btn-sm">⤴ 导出</button>
+                        </div>
+                    </div>
+                    <div id="class-score-distribution" style="overflow-x: auto;"></div>
+                    <div id="class-score-distribution-chart" class="band-chart" style="display: none;"></div>
+                </section>
+
+                <!-- 3. 排名分段 -->
+                <section class="card-box">
+                    <div class="section-header">
+                        <h3>3.排名分段</h3>
+                        <div class="section-actions">
+                            <div class="capsule-toggle">
+                                <button type="button" class="capsule-btn active" data-view="table">表格</button>
+                                <button type="button" class="capsule-btn" data-view="bar">柱状图</button>
+                            </div>
+                            <label class="checkbox-label"><input type="checkbox" id="rank-pct-toggle" checked>显示比例</label>
                             <button type="button" class="primary-btn btn-sm">⤴ 导出</button>
                         </div>
                     </div>
                     <div id="class-wrong-distribution" style="overflow-x: auto;"></div>
+                    <div id="class-wrong-distribution-chart" class="band-chart" style="display: none;"></div>
                 </section>
             </div>
         </div>
         </div><!-- /wb-pane-workbench（讲评工作台视图结束） -->
 
-        <!-- ══════════ 班级报告视图（iframe 嵌入 class-report.html，?embed=1 隐藏子页顶栏） ══════════ -->
+        <!-- ══════════ 班级报告视图（内联挂载 class-report.js：与宿主同文档，元素可直接选中调整） ══════════ -->
         <div class="wb-pane" id="wb-pane-class">
-            <iframe class="wb-frame" id="wb-frame-class" title="班级报告" src="about:blank" data-src="class-report.html"></iframe>
+            <div class="rp-inline-root rp-scope" id="rp-inline-class"></div>
         </div>
 
-        <!-- ══════════ 年级报告视图（iframe 嵌入 grade-report.html，?embed=1 隐藏子页顶栏） ══════════ -->
+        <!-- ══════════ 年级报告视图（内联挂载 grade-report.js：与宿主同文档，元素可直接选中调整） ══════════ -->
         <div class="wb-pane" id="wb-pane-grade">
-            <iframe class="wb-frame" id="wb-frame-grade" title="年级报告" src="about:blank" data-src="grade-report.html"></iframe>
+            <div class="rp-inline-root rp-scope" id="rp-inline-grade"></div>
         </div>
 
-        <!-- ══════════ 作文报告视图（iframe 嵌入 essay-report.html，?embed=1 隐藏子页顶栏） ══════════ -->
+        <!-- ══════════ 作文报告视图（内联挂载 essay-report.js：与宿主同文档，元素可直接选中调整） ══════════ -->
         <div class="wb-pane" id="wb-pane-essay">
-            <iframe class="wb-frame" id="wb-frame-essay" title="班级作文报告" src="about:blank" data-src="essay-report.html"></iframe>
+            <div class="rp-inline-root rp-scope" id="rp-inline-essay"></div>
         </div>
 
         <!-- ======================== -->
@@ -1261,8 +1281,8 @@
                     <!-- 基本信息 -->
                     <div class="student-info-grid" id="modal-info-grid" style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px;">
                         <div style="display: flex; flex-wrap: wrap; gap: 32px; font-size: 14px;">
-                            <span>得分：<strong id="si-score">112分</strong></span>
-                            <span>满分：<strong id="si-total">150分</strong></span>
+                            <span>得分：<strong id="si-score">78分</strong></span>
+                            <span>满分：<strong id="si-total">105分</strong></span>
                             <span>等级：<strong id="si-grade">B</strong></span>
                             <span>班名：<strong id="si-classRank">第5名</strong></span>
                             <span>级名：<strong id="si-gradeRank">第10名</strong></span>
@@ -1460,8 +1480,14 @@
     <script src="main.js"></script>
     <!-- 作文报告准入判断（rpHwHasEssay）与作文 mock 数据：与报告页同源共享数据层 -->
     <script src="report-data.js"></script>
+    <!-- 班级 / 年级 / 作文报告可重入挂载函数（rpMountClass / rpMountGrade / rpMountEssay）：由下方作业视图 IIFE 按需调用 -->
+    <script src="class-report.js"></script>
+    <script src="grade-report.js"></script>
+    <script src="essay-report.js"></script>
     <!-- 知识点图谱三视图引擎（迁移自学科学情「知识点分析」：树状图 / 力导向 / 放射） -->
     <script src="kg-graph.js"></script>
+    <!-- 作业列表（LP）：向 #wb-pane-list 注入列表 DOM，暴露 window.LP 供下方 WB IIFE 桥接（角色同步 / 切入收尾） -->
+    <script src="list.js"></script>
 
     <!-- ════════════════════════════════════════════════════
          AI 解读侧边面板
@@ -1626,8 +1652,8 @@
                     <span class="ai-section-arrow">▼</span>
                 </div>
                 <div class="ai-section-bd">
-                    <p>本次数学考试（满分 90 分）班级均分 <strong>82 分</strong>，年级均分 <strong>77 分</strong>，班级整体表现<strong>高于年级 5 分</strong>。</p>
-                    <p>得分率 <strong>91.1%</strong>，基础知识掌握扎实，但综合大题失分明显。</p>
+                    <p>本次数学考试（满分 105 分）班级均分 <strong>82 分</strong>，年级均分 <strong>77 分</strong>，班级整体表现<strong>高于年级 5 分</strong>。</p>
+                    <p>得分率 <strong>78.1%</strong>，基础知识掌握扎实，但综合大题失分明显。</p>
                     <p><span class="ai-tag ai-tag-ok">优势</span>客观题平均得分率 88%，基础稳定</p>
                     <p><span class="ai-tag ai-tag-warn">关注</span>主观大题平均得分率仅 74%，步骤规范待提升</p>
                 </div>
@@ -1747,8 +1773,8 @@
     /* ══════════ 作业视图切换（4.0 同页 tab：讲评工作台 / 班级报告 / 年级报告） ══════════
        - 两级层级：作业列表为最外层（tab 条隐藏）；点「查看详情」进入讲评试卷，
          讲评工作台 / 班级报告 / 年级报告 / 作文报告为讲评试卷内同页 tab（?wb= 直链不变）
-       - 报告以 iframe 嵌入本页（embed=1 隐藏子页顶栏），无需打开新页面
-       - 子页面经 postMessage 请求返回作业列表 / 切换报告 tab
+       - 作业列表（list.js）与班级 / 年级 / 作文报告全部内联挂载本页（同文档无 iframe），页面元素可直接选中调整
+       - 列表 → 报告走 window.__wbNav 直连；独立报告页 / 旧消息仍经 postMessage rp-nav 进入同一入口
     ══════════ */
     (function () {
         var wbTabs = document.querySelectorAll('#wb-tabs .wb-tab');
@@ -1759,42 +1785,177 @@
             grade: document.getElementById('wb-pane-grade'),
             essay: document.getElementById('wb-pane-essay')
         };
-        var frames = {
-            list: document.getElementById('wb-frame-list'),
-            'class': document.getElementById('wb-frame-class'),
-            grade: document.getElementById('wb-frame-grade'),
-            essay: document.getElementById('wb-frame-essay')
-        };
-        var WB = { active: 'list', loaded: {}, hw: '', cls: '', role: 'teacher', anchor: '' };
+        var WB = { active: 'list', loaded: {}, hw: '', cls: '', role: 'teacher', anchor: '', q: '' };
 
-        /* ── 宿主侧遮罩（承载 iframe 内浮层盖不到的顶部区域） ──
-           iframe 内 position:fixed 只相对子文档视口，宿主顶栏（全局导航 / 作业标题行 / 视图页签）
-           永远在 iframe 之外，z-index 也跨不过文档边界：子视图打开弹窗时上报，
-           由宿主在文档顶层补一段与子页同色的遮罩，高度对齐当前视图 iframe 的上沿，视觉上连成整屏 */
-        function wbMaskEl() { return document.getElementById('wbOverlayMask'); }
-        function wbMaskTop() {
-            var fr = frames[WB.active];
-            if (!fr || WB.active === 'workbench') return 0;
-            return Math.max(0, Math.round(fr.getBoundingClientRect().top));
+        /* ── 班级切换器合并（讲评页顶栏第二行 select#wb-cls-select）──
+           组长：下拉列出 RP_CLASSES 全部班级（未批阅班禁用），切换即改 WB.cls 并原地重挂班级 / 作文报告；
+           教师：无跨班入口，只显示当前班级且禁用。报告页头不再渲染第二个班级下拉 */
+        var clsSelect = document.getElementById('wb-cls-select');
+        function curCls() { return WB.cls || '71'; }
+        function syncClsSelect() {
+            if (!clsSelect) return;
+            var cur = curCls();
+            if (WB.role === 'leader' && typeof RP_CLASSES !== 'undefined') {
+                clsSelect.disabled = false;
+                clsSelect.innerHTML = RP_CLASSES.map(function (c) {
+                    var ok = c.status === 'reviewed';
+                    return '<option value="' + c.cls + '"' + (c.cls === cur ? ' selected' : '') + (ok ? '' : ' disabled') + '>'
+                        + c.cls + ' 班' + (ok ? '' : '（未批阅）') + '</option>';
+                }).join('');
+                clsSelect.title = '切换班级（学科组长可跨班查看）';
+            } else {
+                clsSelect.disabled = true;
+                clsSelect.innerHTML = '<option value="' + cur + '" selected>' + cur + ' 班</option>';
+                clsSelect.title = '任课教师仅可查看本人班级';
+            }
         }
-        function wbMaskOpen(color) {
-            var el = wbMaskEl();
-            if (!el) return;
-            if (color) el.style.background = color;
-            el.style.height = wbMaskTop() + 'px';
-            el.classList.add('on');
+        if (clsSelect) {
+            clsSelect.addEventListener('change', function () {
+                if (WB.role !== 'leader') { syncClsSelect(); return; }
+                var next = clsSelect.value;
+                if (!next || next === curCls()) return;
+                WB.cls = next;
+                WB.anchor = '';
+                try {
+                    var u = new URL(location.href);
+                    u.searchParams.set('cls', next);
+                    history.replaceState(null, '', u);
+                } catch (e) { }
+                if (WB.active === 'class' || WB.active === 'essay') {
+                    mountInline(WB.active);
+                } else if (WB.active === 'grade') {
+                    userToast('年级报告为全年级口径；已切换到 ' + next + ' 班，点「班级报告」即查看该班');
+                } else {
+                    userToast('已切换到 ' + next + ' 班（演示原型：讲评工作台仍为当前 mock 数据）');
+                }
+                syncClsSelect();
+            });
         }
-        function wbMaskClose() {
-            var el = wbMaskEl();
-            if (el) el.classList.remove('on');
+
+        /* ── 内联挂载（班级 / 作文报告）：与宿主同文档，无 iframe，元素可直接选中调整 ──
+           同一时刻只挂一个报告（两页共用 #rp-main / m1~m7 等 ID），切走即卸载；
+           内联走文档自然滚动（不锁 overflow），吸顶偏移按顶栏实测高度注入版式令牌；
+           绝不设 window.__RPQ（会让 prd-viewer 误判嵌入态隐藏宿主 PRD 入口） */
+        var INLINE_KINDS = { 'class': true, grade: true, essay: true };
+        function inlineRoot(kind) { return document.getElementById('rp-inline-' + kind); }
+        function setInlineOffsets(root) {
+            if (!root) return;
+            var gn = document.querySelector('header.topnav');
+            var bar = document.getElementById('wb-tabs');
+            var top = (gn ? gn.getBoundingClientRect().height : 0) + (bar ? bar.getBoundingClientRect().height : 0);
+            var anchor = root.querySelector('#rp-anchor');
+            var ah = (anchor && anchor.getBoundingClientRect().height) || 41;
+            root.style.setProperty('--rp-sticky-top', Math.round(top) + 'px');
+            root.style.setProperty('--rp-mod-offset', Math.round(top + ah + 10) + 'px');
+            root.style.setProperty('--rp-scroll-offset', Math.round(top + ah + 10) + 'px');
         }
-        /* 切回某视图时，请该视图子页自报浮层状态：
-           抽屉 / 弹窗在子页内不会随视图切换销毁，回来时需按真实状态恢复宿主遮罩 */
-        function wbAskMaskSync() {
-            var fr = frames[WB.active];
-            if (!fr || WB.active === 'workbench') return;
-            try { fr.contentWindow.postMessage({ type: 'rp-mask-ask' }, '*'); } catch (e) { }
+        function unmountInline() {
+            if (window.__rpClassDestroy) window.__rpClassDestroy();
+            if (window.__rpGradeDestroy) window.__rpGradeDestroy();
+            if (window.__rpEssayDestroy) window.__rpEssayDestroy();
+            if (window.__rpShellCleanup) window.__rpShellCleanup();
+            if (typeof rpExpClose === 'function') rpExpClose(true);
+            if (typeof rpDrawerClose === 'function') rpDrawerClose(true);
+            var mask = document.getElementById('esStuMask');
+            if (mask && mask.parentNode) mask.parentNode.removeChild(mask);
+            document.documentElement.classList.remove('rp-noscroll');
+            ['class', 'grade', 'essay'].forEach(function (k) {
+                var root = inlineRoot(k);
+                if (root) root.innerHTML = '';
+                WB.loaded[k] = false;
+            });
+            window.__RP_INLINE = false;
         }
+        function mountInline(kind) {
+            unmountInline();
+            window.__RP_INLINE = true;
+            rpSetParams({
+                hw: WB.hw || 'HW-0910-U1', cls: WB.cls || '71', role: WB.role,
+                anchor: kind === 'class' ? (WB.anchor || '') : '',
+                q: kind === 'essay' ? (WB.q || '') : '',
+                embed: false, page: WB_FILE[kind]
+            });
+            var root = inlineRoot(kind);
+            if (!root) return;
+            root.innerHTML = '<div class="rp-wrap" id="rp-wrap">'
+                + (kind === 'class' || kind === 'grade' ? '<span class="prd-badge prd-badge-r prd-badge-in" data-prd="RP-01" title="查看 PRD RP-01：报告公共框架与双角色">RP-01</span>' : '')
+                + '<nav class="rp-anchor no-print" id="rp-anchor" aria-label="模块锚点导航"></nav>'
+                + '<main id="rp-main"></main>'
+                + (kind === 'class' || kind === 'grade' ? '<div class="prd-q-wrap"><span class="prd-badge prd-badge-r" data-prd="QT-01" title="查看 PRD QT-01：指标口径与判定阈值">QT-01</span></div>' : '')
+                + '</div>';
+            if (kind === 'essay') {
+                /* 学生智批弹窗必须挂 body 下：.wb-pane.active 的 fadeIn 动画含 transform，
+                   会劫持 pane 内 fixed 后代的包含块；挂 body 后浮层天然覆盖宿主顶栏 */
+                var mask = document.createElement('div');
+                mask.className = 'es-stu-mask rp-scope';
+                mask.id = 'esStuMask';
+                mask.hidden = true;
+                document.body.appendChild(mask);
+            }
+            setInlineOffsets(root);
+            if (kind === 'class') window.rpMountClass();
+            else if (kind === 'grade') window.rpMountGrade();
+            else window.rpMountEssay();
+            setInlineOffsets(root);
+            /* 初始锚点：mount 内已按预估偏移跳过一次，这里按实测锚点条高度精修落位 */
+            if (kind === 'class' && RP_PARAMS.anchor) {
+                var t = document.getElementById(RP_PARAMS.anchor);
+                if (t) t.scrollIntoView({ block: 'start' });
+            }
+            WB.loaded[kind] = true;
+        }
+        /* 内联报告的页内跳转钩子（rpGo 调用）：作文切题 / 班级报告切班 → 同页重挂，不导航地址栏。
+           内联态由报告页直接调用本函数（同文档不走 postMessage）；独立报告页仍走 postMessage rp-nav → 宿主 __wbNav */
+        window.__rpInlineNav = function (patch) {
+            if (patch && patch.to === 'class') {
+                WB.cls = patch.cls || WB.cls;
+                WB.anchor = '';
+                switchWb('class');
+                return;
+            }
+            if (patch && patch.cls !== undefined) {
+                WB.cls = patch.cls || WB.cls;
+                WB.anchor = '';
+                if (WB.active === 'class') mountInline('class');
+                syncClsSelect();
+            }
+            if (patch && patch.q !== undefined) {
+                WB.q = patch.q || '';
+                if (WB.active === 'essay') mountInline('essay');
+            }
+        };
+
+        /* ── 列表 / 报告统一导航入口（window.__wbNav）──
+           list.js 内联态由 lpNav 直连调用（原 iframe postMessage 的直连版）；
+           独立报告页与旧消息的 rp-nav 也统一走这里（同文档 self message 的 source 是自身窗口，不能按 iframe 校验） */
+        window.__wbNav = function (d) {
+            if (!d || typeof d !== 'object') return;
+            if (d.to) WB.anchor = typeof d.anchor === 'string' ? d.anchor : '';
+            if (d.role === 'leader' || d.role === 'teacher') {
+                if (WB.role !== d.role) {
+                    WB.role = d.role;
+                    if (window.LP && window.LP.setRole) window.LP.setRole(d.role);
+                    if (WB.role === 'teacher' && WB.active === 'grade') switchWb('grade');
+                    else if (INLINE_KINDS[WB.active]) mountInline(WB.active);
+                }
+                syncRoleUI();
+                syncClsSelect();
+            }
+            if (typeof d.hw === 'string') {
+                WB.hw = d.hw;
+                if (window.__hwSelect) window.__hwSelect(WB.hw || 'CUR');
+                syncEssayTab();
+                if (WB.active === 'class') mountInline('class');
+                if (WB.active === 'grade') mountInline('grade');
+            }
+            if (typeof d.cls === 'string') {
+                WB.cls = d.cls;
+                if (WB.active === 'class') mountInline('class');
+                else if (WB.active === 'essay') mountInline('essay');
+                syncClsSelect();
+            }
+            if (d.to === 'workbench' || d.to === 'list' || d.to === 'class' || d.to === 'grade' || d.to === 'essay') switchWb(d.to);
+        };
 
         /* 入口参数：?wb=&hw=&cls=&role=（整合版默认落在作业列表层级；直链 ?wb=workbench|class|grade|essay 进讲评试卷层级） */
         (function () {
@@ -1803,6 +1964,7 @@
             WB.cls = q.get('cls') || '';
             WB.role = q.get('role') === 'leader' ? 'leader' : 'teacher';
             WB.anchor = q.get('anchor') || (location.hash ? location.hash.slice(1) : '');
+            WB.q = q.get('q') || '';
             var wb = q.get('wb');
             if (wb === 'list' || wb === 'workbench' || wb === 'class' || wb === 'grade' || wb === 'essay') {
                 WB.active = wb;
@@ -1810,11 +1972,11 @@
                 /* 无 wb 但带 hw 的直链（如 list.html 独立态「查看详情」→ index.html?hw=xxx）= 讲评工作台入口 */
                 WB.active = 'workbench';
             }
-            /* R2 直链退役：教师进入班级报告 m8；组长 ?wb=grade 仍保持完整 R4 */
+            /* R2 直链退役：教师进入班级报告 m3（知识点分析与共性归因）；组长 ?wb=grade 仍保持完整 R4 */
             if (WB.active === 'grade' && WB.role !== 'leader') {
                 WB.active = 'class';
                 WB.cls = WB.cls || '71';
-                WB.anchor = 'm8';
+                WB.anchor = 'm3';
             }
         })();
 
@@ -1826,8 +1988,8 @@
         var roleBadge = document.getElementById('gn-role-badge');
         var gradeTab = document.querySelector('#wb-tabs .wb-tab[data-wb="grade"]');
         function syncRoleUI() {
-            /* “年级定位与对标”是班级报告 m8 的内部模块，不设与班级报告同级的页签：
-               教师隐藏该页签（列表入口与旧直链仍重定向 m8）；组长保留“年级报告”页签进完整 R4 */
+            /* “学科组对标与共性”已拆解进班级报告内部模块（m2 / m3 / m5），不设与班级报告同级的页签：
+               教师隐藏该页签（列表入口与旧直链仍重定向 m3）；组长保留“年级报告”页签进完整 R4 */
             if (gradeTab) {
                 var isLeader = WB.role === 'leader';
                 gradeTab.style.display = isLeader ? '' : 'none';
@@ -1856,60 +2018,21 @@
             }
         }
 
-        var WB_FILE = { list: 'list.html', 'class': 'class-report.html', grade: 'grade-report.html', essay: 'essay-report.html' };
-        function frameSrc(kind) {
-            var qs = 'embed=1';
-            if (WB.hw) qs += '&hw=' + encodeURIComponent(WB.hw);
-            if ((kind === 'class' || kind === 'essay') && WB.cls) qs += '&cls=' + encodeURIComponent(WB.cls);
-            if (kind === 'class' && WB.anchor) qs += '&anchor=' + encodeURIComponent(WB.anchor);
-            if (WB.role === 'leader') qs += '&role=leader';
-            /* srcdoc 无地址栏：报告页内跳转（如作文题切换）需知道自身文件名，随参数注入 */
-            if (kind !== 'list') qs += '&page=' + encodeURIComponent(WB_FILE[kind]);
-            return WB_FILE[kind] + '?' + qs;
-        }
-
-        /* 装载视图 iframe：
-           - 整合版单文件：window.__WB_TPL[kind] 存在时以 srcdoc 内联模板装载（srcdoc 无地址栏，
-             参数经注入 window.__RPQ 传入子视图，格式同 query 字符串）；
-           - 开发形态：直接用真实文件 src（?embed=1&...，行为不变） */
-        function loadFrame(kind, fr) {
-            var src = frameSrc(kind);
-            if (window.__WB_TPL && typeof window.__WB_TPL[kind] === 'string') {
-                fr.srcdoc = window.__WB_TPL[kind].replace('__RPQ__', JSON.stringify(src.split('?')[1] || ''));
-            } else {
-                fr.src = src;
-            }
-        }
-
-        /* iframe 高度 = 视口 - 吸顶栏下沿（父页面锁定滚动，报告在 iframe 内独立滚动）；
-           列表层级 tab 条已隐藏，改为对齐全局顶栏底边 */
-        function fitFrame(fr) {
-            var bar = document.getElementById('wb-tabs');
-            var bottom = bar.getBoundingClientRect().bottom;
-            if (document.body.classList.contains('wb-lv-list')) {
-                var gn = document.querySelector('header.topnav');
-                bottom = gn ? gn.getBoundingClientRect().bottom : 0;
-            }
-            var h = window.innerHeight - bottom;
-            fr.style.height = Math.max(320, Math.floor(h)) + 'px';
-        }
+        /* 报告源文件名：内联挂载时随 rpSetParams 传入（rpGo / 路径解析用） */
+        var WB_FILE = { 'class': 'class-report.html', grade: 'grade-report.html', essay: 'essay-report.html' };
 
         function switchWb(name) {
-            /* 教师年级页签 / 旧消息统一重定向到整合班级报告 m8 */
+            /* 教师年级页签 / 旧消息统一重定向到整合班级报告 m3（知识点分析与共性归因） */
             if (name === 'grade' && WB.role !== 'leader') {
                 name = 'class';
                 WB.cls = WB.cls || '71';
-                WB.anchor = 'm8';
+                WB.anchor = 'm3';
                 WB.loaded['class'] = false;
             }
             if (!panes[name]) return;
             /* 已激活且已装载的视图无需重复切换；未装载的默认视图（初始化）会走完装载流程 */
             if (name === WB.active && WB.loaded[name]) return;
             WB.active = name;
-            /* 切视图：子页弹窗随视图一起消失，宿主遮罩同步收起 */
-            wbMaskClose();
-            /* 视图装载完成后再向子页要一次浮层状态，避免旧状态与遮罩不一致 */
-            setTimeout(wbAskMaskSync, 80);
             var isList = name === 'list';
             /* 两级层级：作业列表为最外层（隐藏作业标题行与 tab 条）；
                讲评工作台 / 班级报告 / 年级报告 / 作文报告为讲评试卷内同页 tab */
@@ -1926,17 +2049,23 @@
             document.body.classList.toggle('wb-report', name !== 'workbench');
             /* 作业列表视图：隐藏作业标题行（列表自带筛选头，无作业上下文） */
             document.body.classList.toggle('wb-list', isList);
-            var lockScroll = name !== 'workbench';
-            document.documentElement.style.overflow = lockScroll ? 'hidden' : '';
-            document.body.style.overflow = lockScroll ? 'hidden' : '';
+            /* 全部视图同文档内联：文档自然滚动，不再锁 overflow（旧 iframe 锁定机制已移除） */
+            document.documentElement.style.overflow = '';
+            document.body.style.overflow = '';
             window.scrollTo(0, 0);
-            if (lockScroll) {
-                var fr = frames[name];
-                if (!WB.loaded[name]) { WB.loaded[name] = true; loadFrame(name, fr); }
-                fitFrame(fr);
+            if (INLINE_KINDS[name]) {
+                /* 内联报告：每次切入按当前上下文重新挂载 */
+                mountInline(name);
             } else {
-                /* 工作台内图表从 display:none 恢复，通知 ECharts 重算尺寸 */
-                setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 80);
+                unmountInline();
+                if (isList) {
+                    /* 作业列表内联（list.js 常驻 #wb-pane-list）：切入时收起浮层并按宿主角色对齐 */
+                    if (window.LP && window.LP.onShow) window.LP.onShow(WB.role);
+                    WB.loaded.list = true;
+                } else {
+                    /* 工作台内图表从 display:none 恢复，通知 ECharts 重算尺寸 */
+                    setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 80);
+                }
             }
         }
 
@@ -1979,12 +2108,13 @@
                         userToast('当前已是「' + ROLE_NAME[WB.role] + '」视角');
                     } else {
                         WB.role = next;
-                        ['list', 'class', 'grade'].forEach(function (k) {
-                            if (WB.loaded[k]) loadFrame(k, frames[k]);
-                        });
+                        if (window.LP && window.LP.setRole) window.LP.setRole(next);
                         syncRoleUI();
+                        syncClsSelect();
+                        /* 年级报告仅组长可见：切回教师时先改道班级报告，再按新口径挂载 */
                         if (next === 'teacher' && WB.active === 'grade') switchWb('grade');
-                        userToast('已切换至「' + ROLE_NAME[next] + '」视角：班级/年级报告已按新口径重新加载');
+                        else if (INLINE_KINDS[WB.active]) mountInline(WB.active);
+                        userToast('已切换至「' + ROLE_NAME[next] + '」视角：作业列表与班级/年级报告已按新口径重新加载');
                     }
                     setUserMenu(false);
                     return;
@@ -1996,77 +2126,35 @@
             });
         }
 
-        /* 子页面（嵌入视图）消息：切换视图 + 携带作业/班级/角色上下文
-           - 作业列表入口进入工作台/班级/年级报告：带 hw/cls/role，宿主更新上下文后重载相关视图
-           - 报告页「返回作业列表 / 返回工作台」：仅切视图 */
+        /* 报告页 / 旧嵌入视图消息：PRD 编号与导航统一转交宿主入口
+           - rp-prd：PRD 徽章统一由宿主打开全视口抽屉（覆盖整屏，不被顶栏与页签条裁切）
+           - rp-nav：切换视图 + 携带作业/班级/角色上下文，统一走 window.__wbNav */
         window.addEventListener('message', function (e) {
             var d = e.data;
             if (!d || typeof d !== 'object') return;
-            /* 嵌入视图（列表/报告）的 PRD 徽章：统一由宿主打开全视口抽屉——
-               iframe 内抽屉的 fixed 只能覆盖 iframe 区域，顶部会被宿主顶栏与 tab 条裁掉半截 */
             if (d.type === 'rp-prd') {
                 if (d.id && typeof window.__prdOpenSection === 'function') window.__prdOpenSection(d.id);
                 return;
             }
-            /* 嵌入视图的弹窗遮罩：iframe 内的 fixed 遮罩盖不到宿主顶部，
-               由宿主在文档顶层补一段与子页同色的遮罩补齐整屏 */
-            if (d.type === 'rp-mask') {
-                if (e.source === window) return;
-                /* 只认当前激活视图的消息：切走后隐藏视图里的浮层不得再开合宿主遮罩 */
-                var cur = frames[WB.active];
-                if (cur && e.source && e.source !== cur.contentWindow) return;
-                if (d.state === 'open') wbMaskOpen(d.color);
-                else wbMaskClose();
-                return;
-            }
             if (d.type !== 'rp-nav') return;
-            if (d.to) WB.anchor = typeof d.anchor === 'string' ? d.anchor : '';
-            if (d.role === 'leader' || d.role === 'teacher') {
-                if (WB.role !== d.role) {
-                    WB.role = d.role;
-                    ['list', 'class', 'grade'].forEach(function (k) {
-                        if (WB.loaded[k]) loadFrame(k, frames[k]);
-                    });
-                }
-                syncRoleUI();
-            }
-            if (typeof d.hw === 'string') {
-                WB.hw = d.hw;
-                if (window.__hwSelect) window.__hwSelect(WB.hw || 'CUR');
-                syncEssayTab();
-                if (WB.loaded['class']) loadFrame('class', frames['class']);
-                if (WB.loaded.grade) loadFrame('grade', frames.grade);
-            }
-            if (typeof d.cls === 'string') {
-                WB.cls = d.cls;
-                if (WB.loaded['class']) loadFrame('class', frames['class']);
-                if (WB.loaded.essay) loadFrame('essay', frames.essay);
-            }
-            if (d.to === 'workbench' || d.to === 'list' || d.to === 'class' || d.to === 'grade' || d.to === 'essay') switchWb(d.to);
+            window.__wbNav(d);
         });
 
-        /* 窗口尺寸变化时重算报告 iframe 高度 */
+        /* 窗口尺寸变化：内联报告重算吸顶偏移 */
         window.addEventListener('resize', function () {
-            if (WB.active !== 'workbench' && frames[WB.active]) fitFrame(frames[WB.active]);
-            var m = wbMaskEl();
-            if (m && m.classList.contains('on')) m.style.height = wbMaskTop() + 'px';
-        });
-
-        /* 子页装载完成：若它是当前视图，向它要一次浮层状态（遮罩与真实浮层保持一致） */
-        Object.keys(frames).forEach(function (k) {
-            frames[k].addEventListener('load', function () {
-                if (WB.active === k) setTimeout(wbAskMaskSync, 40);
-            });
+            if (INLINE_KINDS[WB.active]) setInlineOffsets(inlineRoot(WB.active));
         });
 
         /* ── 作文报告入口准入：仅当前作业含已智批作文题时可见（ES-01） ──
-           无作文题且正停留在作文视图 → 退回工作台；有作文题且 iframe 已加载 → 按新作业重载 */
+           无作文题且正停留在作文视图 → 退回工作台；有作文题且正在作文视图 → 按新作业重挂 */
         var essayTab = document.getElementById('wb-tab-essay');
         function syncEssayTab() {
             var has = !!(WB.hw && typeof rpHwHasEssay === 'function' && rpHwHasEssay(WB.hw));
             if (essayTab) essayTab.style.display = has ? '' : 'none';
             if (!has && WB.active === 'essay') { switchWb('workbench'); return; }
-            if (has && WB.loaded.essay) { frames.essay.src = frameSrc('essay'); }
+            /* 仅 pane 已激活时才重挂：初始化前（pane 还是 markup 默认 list）先挂会置 loaded=true，
+               使首次 switchWb 被「已装载」守卫短路，pane / tab / 层级类全部停在列表态 */
+            if (has && WB.active === 'essay' && panes.essay.classList.contains('active')) { WB.q = ''; mountInline('essay'); }
         }
         /* 作业切换联动（作业下拉 IIFE 调用）：更新作业上下文 + 地址栏，作文报告按准入重载 */
         window.__wbSetHw = function (hwId) {
@@ -2081,6 +2169,7 @@
 
         syncRoleUI();
         syncEssayTab();
+        syncClsSelect();
         /* 初始化切换：loaded 全空时 switchWb 不会短路（直链 ?hw=?wb= 与默认列表层级均走完层级/装载流程） */
         switchWb(WB.active);
     })();
@@ -2222,15 +2311,20 @@
     })();
     </script>
 
-    <!-- 宿主侧遮罩：承载 iframe 内弹窗盖不到的顶部区域（全局导航 / 作业标题行 / 视图页签） -->
-    <div class="wb-overlay-mask" id="wbOverlayMask" aria-hidden="true"></div>
+    <!-- 宿主侧遮罩：承载 iframe 内弹窗盖不到的顶部区域（开发版让位时随抽屉左缘收缩） -->
+    <div class="wb-overlay-mask prd-dock-shrink" id="wbOverlayMask" aria-hidden="true"></div>
 
     <!-- ══════════ PRD 查看器（悬浮徽章 → 右侧抽屉） ══════════ -->
-    <button type="button" class="prd-fab" id="prdFab" title="查看产品需求文档（PRD）"><span class="prd-fab-ico">📖</span><span>PRD</span></button>
+    <button type="button" class="prd-fab" id="prdFab" title="查看产品需求文档（PRD）· 可拖动，松手自动吸边"><span class="prd-fab-ico">📖</span><span>PRD</span></button>
     <aside class="prd-drawer" id="prdDrawer" aria-label="PRD 查看器">
-        <div class="prd-resize" id="prdResize" title="拖动调节抽屉宽度"></div>
+        <div class="prd-resize" id="prdResize" title="拖动调节抽屉宽度（双击恢复默认）"></div>
+        <!-- 拖宽时浮在手柄旁显示当前像素宽度 -->
+        <div class="prd-width-tip" id="prdWidthTip" aria-hidden="true"></div>
         <div class="prd-drawer-head">
-            <div class="prd-drawer-title"><span class="prd-title-ico">📖</span> 产品需求文档（PRD）<span class="prd-drawer-sub">讲评试卷 4.0 · v1.0</span></div>
+            <div class="prd-drawer-title"><span class="prd-title-ico">📖</span> <span class="prd-title-txt">产品需求文档（PRD）</span><span class="prd-drawer-sub">讲评试卷 4.0 · v1.0</span></div>
+            <!-- 形态切换：评审版 = 抽屉浮于页面之上（收起后不影响页面）；开发版 = 抽屉停靠、页面让位并排 -->
+            <button type="button" class="prd-mode-btn" id="prdModeBtn" data-mode="demo"
+                title="切换查看方式：评审版（抽屉浮于页面之上）/ 开发版（页面让位，与抽屉并排）">评审版</button>
             <span class="prd-head-btn" id="prdExport" title="导出 PRD 为 Markdown 文档（含全部本地修改）">⬇</span>
             <span class="prd-head-btn" id="prdImport" title="导入 PRD Markdown 文档（按「## 编号」覆盖本地修改）">⬆</span>
             <span class="prd-drawer-close" id="prdClose" title="关闭">✕</span>
@@ -2262,6 +2356,7 @@
         ['#fbfbfb', '白色'], ['#ec4954', '红色'], ['#ff9f29', '橙色']
     ];
     const DEFAULT_PIN = '#2563eb', INK = '#191919', STROKE = '#4e5560', ON_BLUE = '#ffffff';
+    const DEFAULT_PIN_SIZE = 26, MIN_PIN_SIZE = 14, MAX_PIN_SIZE = 56;
     const PIN_COLORS = [
         [DEFAULT_PIN, '默认蓝色'],
         ['#acbcd1', '灰蓝'], ['#ff9e93', '珊瑚'], ['#ff9e47', '橙色'], ['#fdd143', '黄色'], ['#9dc4ff', '浅蓝'],
@@ -2272,20 +2367,38 @@
         const color = String(note?.color || '').toLowerCase();
         return PIN_COLORS.some(([hex]) => hex === color) || LEGACY_PIN_COLORS.includes(color) ? color : DEFAULT_PIN;
     }
-    function applyPin(element, note) {
-        const color = pinColor(note), custom = color !== DEFAULT_PIN;
-        element.style.setProperty('--pin-fill', color);
-        element.style.setProperty('--pin-ink', custom ? INK : ON_BLUE);
-        element.style.setProperty('--pin-stroke', custom ? STROKE : ON_BLUE);
+    function pinStyle(value) {
+        const style = value && typeof value === 'object' ? value : {};
+        return { size: Number.isInteger(style.size) && style.size >= MIN_PIN_SIZE && style.size <= MAX_PIN_SIZE ? style.size : DEFAULT_PIN_SIZE,
+            ...(/^#[0-9a-f]{6}$/i.test(style.color || '') ? { color: style.color.toLowerCase() } : {}) };
     }
-    window.ProtoAppearance = { TEXT_COLORS, PIN_COLORS, DEFAULT_PIN, pinColor, applyPin };
+    function applyPin(element, note, value) {
+        const global = pinStyle(value), color = global.color || pinColor(note), custom = color !== DEFAULT_PIN;
+        let ink = custom ? INK : ON_BLUE, stroke = custom ? STROKE : ON_BLUE;
+        if (global.color) {
+            const rgb = [1,3,5].map(i => parseInt(color.slice(i,i+2),16)/255).map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4);
+            const lum = rgb[0]*.2126 + rgb[1]*.7152 + rgb[2]*.0722;
+            ink = lum > .179 ? '#000000' : '#ffffff'; stroke = ink;
+        }
+        element.style.setProperty('--pin-fill', color);
+        element.style.setProperty('--pin-ink', ink);
+        element.style.setProperty('--pin-stroke', stroke);
+    }
+    function applyPinSize(element, value) {
+        const {size} = pinStyle(value);
+        element.style.setProperty('--pin-size', size + 'px');
+        element.style.setProperty('--pin-font', Math.max(10, Math.round(7 + size * 6 / 36)) + 'px');
+        element.style.setProperty('--pin-padding', Math.max(4, Math.round(size * 8 / 36)) + 'px');
+        element.style.setProperty('--pin-border', Math.max(1.5, Math.min(3, Math.round(size / 6) / 2)) + 'px');
+    }
+    window.ProtoAppearance = { TEXT_COLORS, PIN_COLORS, DEFAULT_PIN, DEFAULT_PIN_SIZE, MIN_PIN_SIZE, MAX_PIN_SIZE, pinColor, pinStyle, applyPin, applyPinSize };
 })();
 
 </script>
 <script data-proto-review="anchors">
 /* 稳定锚点与可见元素选择；不向业务 DOM 注入高亮 class。
    基线复用自「原型生成全流程」extension/content/anchors.js；标注工作台增补折叠引导、条件显现路径与响应式落点。
-   全流程已于 2026-09-26 归档至 独立项目\_归档\原型生成全流程\。 */
+   全流程已于 2026-09-26 归档至 Projects/Work/Prototypes/_归档/原型生成全流程/。 */
 (() => {
     'use strict';
     if (globalThis.ProtoAnchors) return;
@@ -2596,6 +2709,101 @@
         occupied.push({ left: placed.x, right: placed.x + width, top: placed.y - height, bottom: placed.y });
         return placed;
     }
+    const GUIDE_CONTENT_TAGS = new Set(['IMG', 'SVG', 'CANVAS', 'VIDEO', 'INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A', 'I']);
+    const GUIDE_CONTENT_ROLES = new Set(['button', 'tab', 'checkbox', 'radio', 'switch', 'menuitem', 'link', 'option']);
+    function rectsOverlap(a, b, pad = 0) {
+        return a.left < b.right + pad && a.right + pad > b.left && a.top < b.bottom + pad && a.bottom + pad > b.top;
+    }
+    function textOverlapsRect(el, target) {
+        if (!el || !el.childNodes?.length || typeof document.createRange !== 'function') return false;
+        let range = null;
+        for (const child of el.childNodes) {
+            if (child.nodeType !== 3 || !child.nodeValue || !child.nodeValue.trim()) continue;
+            try {
+                if (!range) range = document.createRange();
+                range.selectNodeContents(child);
+                for (const r of range.getClientRects()) {
+                    if (r.width > 0.5 && r.height > 0.5 && rectsOverlap(r, target, 1)) return true;
+                }
+            } catch (_) { /* ignore */ }
+        }
+        return false;
+    }
+    function guideTagPosition(box, tagWidth, tagHeight, occupied = [], viewportWidth = innerWidth, viewportHeight = innerHeight, triggerEl = null) {
+        const gap = 4, margin = 2;
+        const w = Math.max(tagWidth || 30, 16), h = Math.max(tagHeight || 18, 14);
+        const clamp = (value, min, max) => Math.max(min, Math.min(value, Math.max(min, max)));
+        const cx = box.left + (box.width - w) / 2;
+        const cy = box.top + (box.height - h) / 2;
+        const candidates = [
+            { placement: 'bottom', x: cx, y: box.bottom + gap, bias: 0 },
+            { placement: 'bottom-start', x: box.left, y: box.bottom + gap, bias: 1 },
+            { placement: 'bottom-end', x: box.right - w, y: box.bottom + gap, bias: 2 },
+            { placement: 'bottom-far', x: cx, y: box.bottom + gap + 8, bias: 3 },
+            { placement: 'top', x: cx, y: box.top - h - gap, bias: 5 },
+            { placement: 'top-start', x: box.left, y: box.top - h - gap, bias: 6 },
+            { placement: 'top-end', x: box.right - w, y: box.top - h - gap, bias: 7 },
+            { placement: 'right', x: box.right + gap, y: cy, bias: 9 },
+            { placement: 'left', x: box.left - w - gap, y: cy, bias: 10 },
+        ];
+        const samples = [[0.5, 0.5], [0.12, 0.2], [0.88, 0.2], [0.12, 0.8], [0.88, 0.8]];
+        const maxContainerArea = Math.max(1, viewportWidth * viewportHeight * 0.35);
+
+        function contentPenalty(cand) {
+            let penalty = 0;
+            if (cand.left < margin || cand.top < margin || cand.right > viewportWidth - margin || cand.bottom > viewportHeight - margin) {
+                penalty += 1000;
+            }
+            if (rectsOverlap(cand, box, 0)) penalty += 120;
+            for (const occ of occupied) {
+                if (rectsOverlap(cand, occ, 3)) penalty += 90;
+            }
+            if (typeof document.elementsFromPoint !== 'function') return penalty;
+            const seen = new Set();
+            let hitText = false, hitControl = false;
+            for (const [u, v] of samples) {
+                const px = cand.left + w * u, py = cand.top + h * v;
+                if (px < 0 || py < 0 || px > viewportWidth || py > viewportHeight) continue;
+                let stack;
+                try { stack = document.elementsFromPoint(px, py); } catch (_) { continue; }
+                for (const el of stack) {
+                    if (!el || seen.has(el) || el === document.documentElement || el === document.body || owned(el)) continue;
+                    seen.add(el);
+                    if (!hitText && textOverlapsRect(el, cand)) hitText = true;
+                    if (!hitControl) {
+                        const isTriggerAncestor = triggerEl && (el === triggerEl || (typeof el.contains === 'function' && el.contains(triggerEl)));
+                        const tag = el.tagName;
+                        const role = (el.getAttribute?.('role') || '').toLowerCase();
+                        if (!isTriggerAncestor && (GUIDE_CONTENT_TAGS.has(tag) || GUIDE_CONTENT_ROLES.has(role))) {
+                            const er = el.getBoundingClientRect?.();
+                            const ew = er ? (Number.isFinite(er.width) ? er.width : (er.right - er.left)) : 0;
+                            const eh = er ? (Number.isFinite(er.height) ? er.height : (er.bottom - er.top)) : 0;
+                            if (!er || ew * eh <= maxContainerArea) hitControl = true;
+                        }
+                    }
+                    if (hitText && hitControl) break;
+                }
+                if (hitText && hitControl) break;
+            }
+            if (hitText) penalty += 100;
+            if (hitControl) penalty += 80;
+            return penalty;
+        }
+
+        let best = null;
+        for (const item of candidates) {
+            const cand = { left: item.x, top: item.y, right: item.x + w, bottom: item.y + h };
+            const collision = contentPenalty(cand);
+            const score = collision + item.bias;
+            if (!best || score < best.score) best = { ...item, cand, score, collision };
+            if (collision === 0 && item.bias === 0) break;
+        }
+        const finalLeft = clamp(best.cand.left, margin, viewportWidth - w - margin);
+        const finalTop = clamp(best.cand.top, margin, viewportHeight - h - margin);
+        const rect = { left: finalLeft, top: finalTop, right: finalLeft + w, bottom: finalTop + h };
+        occupied.push(rect);
+        return { left: finalLeft, top: finalTop, dx: finalLeft - box.left, dy: finalTop - box.top, placement: best.placement, rect };
+    }
     function inBox(box) {
         const nodes = [
             ...document.querySelectorAll(
@@ -2677,12 +2885,14 @@
         }
         return fallback;
     }
-    function manualCondition(anchor, attempted = new Set()) {
+    function manualCondition(anchor, attempted = new Set(), allowConcealed = false) {
         const steps = anchor?.revealSteps || [];
+        const target = allowConcealed ? resolveHidden(anchor) : null;
+        const concealed = target && declaredCondition(target, true)?.element;
         const controls = steps.map(step => {
             let matches = [];
             try { matches = [...document.querySelectorAll(step.protoId ? `[data-proto-id="${CSS.escape(step.protoId)}"]` : step.selector || ':not(*)')]; } catch (_) { /* invalid locator */ }
-            return matches.length === 1 && !owned(matches[0]) && visible(matches[0]) && !matches[0].disabled && matches[0].getAttribute('aria-disabled') !== 'true' ? matches[0] : null;
+            return matches.length === 1 && !owned(matches[0]) && (visible(matches[0]) || matches[0] === concealed) && !matches[0].disabled && matches[0].getAttribute('aria-disabled') !== 'true' ? matches[0] : null;
         });
         for (let i = 0; i < steps.length; i++) {
             const condition = steps[i], element = controls[i];
@@ -2696,7 +2906,7 @@
                 return false;
             })) continue;
             if (condition.kind !== 'click' && conditionValue(element, condition) === condition.value) continue;
-            return { element, condition, label: condition.label || conditionGuideLabel(condition) };
+            return { element, condition, label: condition.label || conditionGuideLabel(condition), indirect: i < steps.length - 1 };
         }
         return null;
     }
@@ -2759,25 +2969,45 @@
         }
         return null;
     }
-    function declaredCondition(el) {
-        // 从外向内找当前可用的入口；导入标注没有 conditions 时也读取页面上的显现声明。
+    function ancestors(el) {
         const chain = [];
         for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) chain.unshift(n);
-        for (const node of chain) {
+        return chain;
+    }
+    function declaredCondition(el, allowConcealed = false, visited = new Set()) {
+        // 从外向内找当前可用的入口；导入标注没有 conditions 时也读取页面上的显现声明。
+        if (visited.has(el)) return null;
+        visited.add(el);
+        for (const node of ancestors(el)) {
             const by = node.getAttribute?.('data-proto-reveal-by');
             if (!by || !hidden(node)) continue;
             let controls = [];
             try { controls = [...document.querySelectorAll(by)]; } catch (_) { continue; }
             if (controls.length !== 1) continue;
             const control = controls[0];
-            if (owned(control) || !visible(control) || control.disabled || control.getAttribute('aria-disabled') === 'true' || revealFailed(el, control)) continue;
+            if (owned(control) || control.disabled || control.getAttribute('aria-disabled') === 'true' || revealFailed(el, control)) continue;
             const raw = node.getAttribute('data-proto-reveal-value') ?? 'true';
             const kind = control.tagName === 'SELECT' ? 'select' : /^(checkbox|radio)$/.test(control.type) ? control.type : 'click';
-            const condition = { selector: by, kind, value: kind === 'select' ? raw : kind === 'click' ? raw : raw === 'true', explicit: true,
-                label: node.getAttribute('data-proto-reveal-label') || controlLabel(control), option: raw };
-            return { element: control, condition, label: node.getAttribute('data-proto-reveal-label') || conditionGuideLabel(condition) };
+            if (!visible(control)) {
+                if (!(allowConcealed && kind === 'click' && isTransparentControl(control))) {
+                    // 浮层可能挂在 body 下。沿隐藏入口自身的声明查找外层路径，与浮层原来的 DOM 位置无关。
+                    const upstream = declaredCondition(control, allowConcealed, visited);
+                    if (upstream && !revealFailed(el, upstream.element)) return { ...upstream, indirect: true };
+                    continue;
+                }
+            }
+            const label = node.getAttribute('data-proto-reveal-label');
+            const condition = { selector: by, kind, value: kind === 'select' || kind === 'click' ? raw : raw === 'true', explicit: true,
+                label: label || controlLabel(control), option: raw };
+            const clickLabel = control.getAttribute('aria-label') || text(control) || condition.label || '展开';
+            return { element: control, condition, label: label || (kind === 'click' ? clickLabel : conditionGuideLabel(condition)) };
         }
         return null;
+    }
+    function isTransparentControl(control) {
+        if (control.hidden || control.inert || control.getAttribute('aria-hidden')?.toLowerCase() === 'true' || !control.getClientRects().length) return false;
+        const style = getComputedStyle(control);
+        return style.opacity === '0' && style.visibility === 'visible' && style.contentVisibility !== 'hidden' && !hiddenRoot(control.parentElement);
     }
     let revealNotes = [];
     function setRevealNotes(notes) { revealNotes = Array.isArray(notes) ? notes : []; }
@@ -2825,29 +3055,34 @@
             return result(broken ? 'needed' : 'manual', broken ? '手动路径当前不可用，请检查入口或补充上层步骤' : !el ? '目标当前未渲染，可测试手动路径后检查定位' : '按手动配置的顺序展开', rows, { source: '手动配置' });
         }
         if (!el) return result('missing', '标注目标未找到，请先检查页面状态或重新绑定序号');
-        const chain = [];
-        for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) chain.unshift(n);
+        const chain = ancestors(el), visited = new Set();
         const steps = [], seen = new Set(); let problem = '';
         const add = step => { const key = JSON.stringify([step.selector, step.kind, step.value]); if (!seen.has(key)) { seen.add(key); steps.push(inspectStep(step)); } };
         const ariaControls = [...document.querySelectorAll('[aria-controls]')].filter(c => !owned(c));
-        for (const node of chain) {
-            const by = node.getAttribute('data-proto-reveal-by');
-            if (by) {
-                const matches = find(by), control = matches.length === 1 ? matches[0] : null;
-                const raw = node.getAttribute('data-proto-reveal-value') ?? 'true';
-                const kind = control?.tagName === 'SELECT' ? 'select' : /^(checkbox|radio)$/.test(control?.type) ? control.type : 'click';
-                add({ selector: by, kind, value: kind === 'select' || kind === 'click' ? raw : raw === 'true',
-                    label: node.getAttribute('data-proto-reveal-label') || text(control) || controlLabel(control) || '展开' });
-            } else if (node.tagName === 'DETAILS') {
-                const summary = node.querySelector('summary');
-                if (summary) add({ selector: selector(summary), kind: 'click', value: 'true', label: text(summary) || '展开折叠区' });
-                else problem = '折叠区缺少展开入口，请手动补充';
-            } else if (node.id) {
-                const controls = ariaControls.filter(c => (c.getAttribute('aria-controls') || '').split(/\s+/).includes(node.id));
-                if (controls.length === 1) add({ selector: selector(controls[0]), kind: 'click', value: 'true', label: text(controls[0]) || controlLabel(controls[0]) || '展开' });
-                else if (controls.length > 1) problem = '发现多个不同入口，请选择实际使用的展开路径';
+        function collect(nodes) {
+            for (const node of nodes) {
+                if (visited.has(node)) continue;
+                visited.add(node);
+                const by = node.getAttribute('data-proto-reveal-by');
+                if (by) {
+                    const matches = find(by), control = matches.length === 1 ? matches[0] : null;
+                    if (control) collect(ancestors(control));
+                    const raw = node.getAttribute('data-proto-reveal-value') ?? 'true';
+                    const kind = control?.tagName === 'SELECT' ? 'select' : /^(checkbox|radio)$/.test(control?.type) ? control.type : 'click';
+                    add({ selector: by, kind, value: kind === 'select' || kind === 'click' ? raw : raw === 'true',
+                        label: node.getAttribute('data-proto-reveal-label') || text(control) || controlLabel(control) || '展开' });
+                } else if (node.tagName === 'DETAILS') {
+                    const summary = node.querySelector('summary');
+                    if (summary) add({ selector: selector(summary), kind: 'click', value: 'true', label: text(summary) || '展开折叠区' });
+                    else problem = '折叠区缺少展开入口，请手动补充';
+                } else if (node.id) {
+                    const controls = ariaControls.filter(c => (c.getAttribute('aria-controls') || '').split(/\s+/).includes(node.id));
+                    if (controls.length === 1) add({ selector: selector(controls[0]), kind: 'click', value: 'true', label: text(controls[0]) || controlLabel(controls[0]) || '展开' });
+                    else if (controls.length > 1) problem = '发现多个不同入口，请选择实际使用的展开路径';
+                }
             }
         }
+        collect(chain);
         const report = (rows, reason, extra = {}) => {
             const broken = rows.find(s => ['missing', 'duplicate', 'disabled'].includes(s.status));
             const message = broken ? `入口“${broken.label}”${{ missing: '未找到', duplicate: '定位不唯一', disabled: '当前禁用' }[broken.status]}，请检查或手动调整` : problem || (!shown && rows.every(s => s.status === 'hidden') ? '所有入口当前均隐藏，请先展开其所在区域或补充上层入口' : '');
@@ -2883,34 +3118,32 @@
         }
         return shown && !semantic ? result('visible', '目标当前直接可见，无需添加展开入口') : result('needed', shown ? '目标位于可收起区域，尚未识别打开入口' : '目标已隐藏，尚未识别展开入口');
     }
-    function revealHint(anchor, el = resolveHidden(anchor)) {
+    function revealHint(anchor, el = resolveHidden(anchor), allowConcealed = false) {
         if (el && !hidden(el)) return null; // 目标已显现；若落点异常应走失锚/响应式回退，不能继续显示条件引导
-        if (anchor?.revealSteps?.length) {
-            const manual = manualCondition(anchor);
-            return manual ? { trigger: manual.element, target: anchor, label: manual.label, kind: 'condition' } : null;
-        }
-        const declared = el ? declaredCondition(el) : null;
-        if (declared) return { trigger: declared.element, target: anchor || el, label: declared.label, kind: 'condition' };
+        const conditionHint = (hit, target) => hit && { trigger: hit.element, target, label: hit.label, kind: 'condition', action: hit.condition.kind, indirect: hit.indirect };
+        if (anchor?.revealSteps?.length) return conditionHint(manualCondition(anchor, new Set(), allowConcealed), anchor);
+        const declared = el ? declaredCondition(el, allowConcealed) : null;
+        if (declared) return conditionHint(declared, anchor || el);
         // 优先语义明确的 details / aria-controls；其次用创建标注时记录的、当前值确实不同的状态条件；
         // 再用邻近按钮弱推断；条件值已满足却仍隐藏的同值重放排最后（否则弹层折叠时会误显「选择 智能体」）。
         const direct = el ? revealTrigger(el, true) : null;
         if (direct) return { trigger: direct, target: el, label: '展开', kind: 'disclosure' };
         const condition = conditionTrigger(anchor);
-        const conditionHint = condition ? { trigger: condition.element, target: anchor, label: condition.label, kind: 'condition' } : null;
-        if (conditionHint && !condition.satisfied) return conditionHint;
+        const recorded = conditionHint(condition, anchor);
+        if (recorded && !condition.satisfied) return recorded;
         const fallback = el ? revealTrigger(el) : null;
         if (fallback) return { trigger: fallback, target: el, label: '展开', kind: 'disclosure' };
-        if (conditionHint) return conditionHint;
+        if (recorded) return recorded;
         const shared = sharedReveal(anchor, el), manual = shared && manualCondition({ revealSteps: shared.steps });
-        return manual ? { trigger: manual.element, target: { ...anchor, revealSteps: shared.steps }, label: manual.label, kind: 'condition', sourceNoteIds: shared.sourceNoteIds } : null;
+        return manual ? { ...conditionHint(manual, { ...anchor, revealSteps: shared.steps }), sourceNoteIds: shared.sourceNoteIds } : null;
     }
     function reveal(target, attempted = new Set(), notify = true) {
         const anchor = target && target.nodeType === 1 ? null : target;
         let el = target && target.nodeType === 1 ? target : resolveHidden(target);
+        if (el && !hidden(el)) return el;
         if (anchor?.revealSteps?.length) {
-            if (el && !hidden(el)) return el;
             for (let i = 0; i < anchor.revealSteps.length; i++) {
-                const hit = manualCondition(anchor, attempted);
+                const hit = manualCondition(anchor, attempted, true);
                 if (!hit) break;
                 attempted.add(hit.element);
                 applyCondition(hit);
@@ -2922,7 +3155,7 @@
         const shared = anchor && sharedReveal(anchor, el);
         if (shared && !revealTrigger(el)) return reveal({ ...anchor, revealSteps: shared.steps }, attempted, notify);
         // 条件控件先恢复到创建标注时的值；change/click 处理器可同步显现，也可由 MutationObserver 在异步渲染后接力。
-        const condition = (el ? declaredCondition(el) : null) || (anchor ? conditionTrigger(anchor) : null);
+        const condition = (el ? declaredCondition(el, true) : null) || (anchor ? conditionTrigger(anchor) : null);
         if (condition && !condition.satisfied && !attempted.has(condition.element)) {
             attempted.add(condition.element);
             if (applyCondition(condition)) el = resolveHidden(anchor) || el;
@@ -2932,7 +3165,7 @@
         const clicked = attempted;
         let lastAttempt = null;
         for (let g = 0; el && g < 10 && hidden(el); g++) {
-            const declared = declaredCondition(el);
+            const declared = declaredCondition(el, true);
             const trig = declared?.element || revealTrigger(el);
             if (!trig || clicked.has(trig)) break;
             clicked.add(trig);
@@ -3018,6 +3251,7 @@
         placement,
         point,
         pinPosition,
+        guideTagPosition,
         at,
         inBox,
         currentIds,
@@ -3030,7 +3264,7 @@
 /* 展示编号投影：不改元数据 number，所有定位与编辑始终使用稳定 id。
    排序键是页面逻辑坐标（视口坐标加回各级滚动偏移），从上到下、从左到右。
    目标当前不可见、但能在主页面流里靠「展开 / 选中 / 点击」显现的标注（折叠区、条件行、页签），
-   用它的显现触发器位置代位参与主序，编号在展开前后保持一致，而不是被甩到末尾；
+   用直接显现入口的位置参与排序。跨视图路径的前置入口只用于定位，不作为目标的坐标；
    落在弹窗 / 抽屉 / 提示等分支容器里的目标整体排在主页序号之后再自然排序；彻底失锚的排最后。 */
 (() => {
     'use strict';
@@ -3069,11 +3303,10 @@
         if (el && el.getClientRects().length) return logicalPoint({ element: el, point: el.getBoundingClientRect(), legacy: true }, win);
         let hint = null;
         try {
-            hint = PA.revealHint?.(note.anchor, el) ||
-                (el && PA.revealTrigger?.(el) ? { trigger: PA.revealTrigger(el) } : null);
+            hint = PA.revealHint?.(note.anchor, el, true);
         } catch (_) { /* 条件选择器失效等同无触发器 */ }
         const trigger = hint?.trigger;
-        if (!trigger || !trigger.getClientRects?.().length) return null;
+        if (hint?.indirect || !trigger || !trigger.getClientRects?.().length) return null;
         const p = logicalPoint({ element: trigger, point: {}, legacy: true }, win);
         return p && { x: p.x, y: p.y + trigger.getBoundingClientRect().height };
     }
@@ -3088,13 +3321,19 @@
         }
         return result;
     }
-    /* records: { note, point, group }。group 0 = 主页面流，1 = 分支容器；同组内按行序，组间主页面流在前；无 point 的失锚置底。 */
+    /* 同组先按位置排序，仍存在但没有可用坐标的隐藏目标沿用存储顺序。失锚置底。 */
     function arrange(records) {
-        const placed = records.filter(r => r.point);
+        const group = (branch) => {
+            const items = records.filter(r => !!r.group === branch);
+            return [
+                ...rows(items.filter(r => r.point)),
+                ...items.filter(r => r.deferred).sort((a, b) => (a.note.number ?? Infinity) - (b.note.number ?? Infinity) || stable(a.note, b.note)),
+            ];
+        };
         const result = [
-            ...rows(placed.filter(r => !r.group)),
-            ...rows(placed.filter(r => r.group)),
-            ...records.filter(r => !r.point).sort((a, b) => stable(a.note, b.note)),
+            ...group(false),
+            ...group(true),
+            ...records.filter(r => !r.point && !r.deferred).sort((a, b) => stable(a.note, b.note)),
         ];
         return result.map((r, i) => ({ ...r.note, displayNumber: i + 1 }));
     }
@@ -3106,7 +3345,7 @@
         if (!el && note.anchor) { try { el = PA.resolveHidden?.(note.anchor) || null; } catch (_) { /* 旧选择器失效 */ } }
         if (!point && note.anchor) { try { point = proxyPoint(note, el, win); } catch (_) { /* 代位失败按失锚处理 */ } }
         const group = el && inBranch(el, win) ? 1 : 0;
-        return { note, point, group };
+        return { note, point, group, deferred: !point && !!el && PA.hidden?.(el) };
     }
     function project(notes, win, pending = null) {
         const records = notes.map(note => classify(note, win));
@@ -3231,6 +3470,7 @@
                 window.ProtoHotspots?.hide();
                 document.documentElement.dataset.protoHost = 'review';
                 window.__REVIEW__.notes = Array.isArray(m.notes) ? m.notes : [];
+                window.__REVIEW__.pinStyle = m.pinStyle;
                 window.__REVIEW__.selectedNoteId = m.selectedNoteId || null;
                 window.__reviewSelectNote?.(window.__REVIEW__.selectedNoteId);
                 asideOpen = m.asideOpen !== false;
@@ -3287,12 +3527,12 @@
     const style = document.createElement('style');
     style.setAttribute('data-prototype-owned', '');
     style.textContent = `
-.__review_pin{position:absolute;display:grid;place-items:center;min-width:36px;height:36px;padding:0 8px;border:3px solid #fff;border-radius:50% 50% 50% 2px;background:#2563eb;color:#fff;font:600 13px/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 8px 24px rgba(16,24,40,.24);transform:translateY(-100%);cursor:pointer;pointer-events:auto;}
+.__review_pin{position:absolute;box-sizing:border-box;display:grid;place-items:center;min-width:var(--pin-size,26px);height:var(--pin-size,26px);padding:0 var(--pin-padding,6px);border:var(--pin-border,2px) solid #fff;border-radius:50% 50% 50% 2px;background:#2563eb;color:#fff;font:600 var(--pin-font,11px)/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 3px 10px rgba(16,24,40,.22);transform:translateY(-100%);cursor:pointer;pointer-events:auto;}
 .__review_pin:hover{background:#1d4ed8;}
 .__review_pin:not(.__stale){background:var(--pin-fill);color:var(--pin-ink);border-color:var(--pin-stroke);}
 .__review_pin:not(.__stale):hover{background:var(--pin-fill);filter:brightness(.96);}
 .__review_pin.__stale{background:#626b78;cursor:default;}
-.__review_pin.__review_selected{outline:3px solid #2563eb;outline-offset:3px;z-index:2;}
+.__review_pin.__review_selected{outline:2px solid #2563eb;outline-offset:2px;z-index:2;}
 @media(prefers-color-scheme:dark){.__review_pin{border-color:#121519;}}
 .__review_pop{position:fixed;box-sizing:border-box;z-index:2147482001;width:min(360px,calc(100vw - 16px));max-width:calc(100vw - 16px);overflow:visible;border:1px solid #d8dee3;border-radius:10px;background:#fff;color:#1a1d23;font:14px/1.7 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:.02em;box-shadow:0 8px 24px rgba(16,24,40,.24);display:none;}
 .__review_pop_body{box-sizing:border-box;max-height:calc(100vh - 36px);overflow:auto;overscroll-behavior:contain;padding:4px 14px 12px;border-radius:inherit;}
@@ -3311,32 +3551,31 @@
 .__review_pop p{margin:0 0 10px;overflow-wrap:anywhere;}
 .__review_pop img{display:block;max-width:100%;height:auto;margin:8px 0;border-radius:6px;}
 .__review_pop h1{font-size:18px;}.__review_pop h2{font-size:16px;}.__review_pop h3,.__review_pop h4{font-size:14px;}
+.__review_pop ol{list-style-type:decimal;}.__review_pop ol ol{list-style-type:lower-alpha;}.__review_pop ol ol ol{list-style-type:lower-roman;}
+.__review_pop_title{display:block;font-weight:700;margin:0 0 8px;overflow-wrap:anywhere;}
 .__review_pop ul,.__review_pop ol{padding-left:20px;margin:6px 0 10px;}.__review_pop li.task{list-style:none;margin-left:-18px;}
 .__review_pop code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:rgba(127,127,127,.16);padding:1px 5px;border-radius:4px;}
 .__review_pop pre{background:rgba(127,127,127,.14);padding:10px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;}.__review_pop pre code{background:none;padding:0;}
 .__review_pop table{border-collapse:collapse;width:100%;}.__review_pop th,.__review_pop td{border:1px solid #d8dee3;padding:6px;text-align:left;}
 @media(prefers-color-scheme:dark){.__review_pop th,.__review_pop td{border-color:#363c44;}}
 .__review_pop blockquote{border-left:3px solid #d8dee3;margin:8px 0;padding:2px 12px;color:#4e5560;}.__review_pop a{color:#2563eb;}.__review_pop hr{border:0;border-top:1px solid #d8dee3;}
-/* 点击引导：与操作界面 .pa-guide 同式——亮黄色系，与蓝色水滴序号在 色相 / 形状 / 动效 三方面区分。
-   框 = 透明可点区：虚线、静态不呼吸；悬停转实线 + 加深底色 + 外环。标签 = 与框左上角拼成一体的选区式标签，只有标签呼吸。
-   偏离 DESIGN_MASTER --accent-amber #b45309（实看发褐）：框线 #d97706（白底 3.19:1），标签 #fbbf24 配深棕字 #5c3300（6.52:1）。
-   固定浅色、不随 prefers-color-scheme 切换：引导叠在原型页面上，颜色跟随页面而非系统。 */
-.__review_guide{--g-line:#d97706;--g-fill:#fbbf24;--g-ink:#5c3300;position:absolute;box-sizing:border-box;margin:0;padding:0;border:2px dashed var(--g-line);border-radius:0 8px 8px 8px;background:rgba(251,191,36,.10);cursor:pointer;pointer-events:auto;transition:background-color 150ms ease-out,box-shadow 150ms ease-out;}
-.__review_guide:hover{border-style:solid;background:rgba(251,191,36,.30);box-shadow:0 0 0 3px rgba(251,191,36,.38);}
-.__review_guide:active{background:rgba(251,191,36,.45);}
+/* 点击引导：与操作界面 .pa-guide 同式——醒目暖橙色系，与蓝色水滴序号在 色相 / 形状 / 动效 三方面区分。
+   描边让原型继续接收真实 hover 和 click；外置于右上外侧的紧凑暖橙胶囊（白边实底 + 动态点击小图标 + 隐藏标注数），与目标元素错开不遮挡。
+   完整说明保留在 title / aria-label；固定浅色、不随 prefers-color-scheme 切换。 */
+.__review_guide{--g-line:#ea580c;--g-fill:#ea580c;--g-ink:#ffffff;position:absolute;box-sizing:border-box;margin:0;padding:0;border:1.5px dashed rgba(234,88,12,.78);border-radius:8px;background:rgba(249,115,22,.07);pointer-events:none;transition:background-color 150ms ease-out,border-color 150ms ease-out,box-shadow 150ms ease-out;}
+.__review_guide:hover{border-style:solid;border-color:var(--g-line);background:rgba(249,115,22,.18);box-shadow:0 0 0 2px rgba(234,88,12,.26);}
+.__review_guide:active{background:rgba(249,115,22,.28);}
 .__review_guide:focus-visible{outline:2px solid var(--g-line);outline-offset:2px;}
-.__review_guide_tag{position:absolute;box-sizing:border-box;left:-2px;top:-2px;transform:translateY(-100%);display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 7px 0 5px;border:1px solid var(--g-line);border-radius:6px 6px 6px 0;background:var(--g-fill);color:var(--g-ink);font:600 11px/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;white-space:nowrap;pointer-events:none;animation:__rvGuideTag 1.8s ease-in-out infinite;animation-delay:var(--g-delay,0s);}
-.__review_guide_tag svg{width:10px;height:10px;animation:__rvGuideBob 1.8s ease-in-out infinite;animation-delay:var(--g-delay,0s);}
-.__review_guide:hover .__review_guide_tag{animation:none;box-shadow:0 0 0 3px rgba(251,191,36,.38);}
-.__review_guide.__review_guide_below{border-radius:8px 8px 8px 0;}
-.__review_guide.__review_guide_below .__review_guide_tag{top:auto;bottom:-2px;transform:translateY(100%);border-radius:0 6px 6px 6px;}
-.__review_guide.__review_guide_end{border-radius:8px 0 8px 8px;}
-.__review_guide.__review_guide_end .__review_guide_tag{left:auto;right:-2px;border-radius:6px 6px 0 6px;}
-.__review_guide.__review_guide_below.__review_guide_end{border-radius:8px 8px 0 8px;}
-.__review_guide.__review_guide_below.__review_guide_end .__review_guide_tag{border-radius:6px 0 6px 6px;}
-@keyframes __rvGuideTag{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,0),0 1px 2px rgba(92,51,0,.18);}50%{box-shadow:0 0 0 4px rgba(251,191,36,.42),0 1px 2px rgba(92,51,0,.18);}}
-@keyframes __rvGuideBob{0%,100%{transform:translateY(-1px);}50%{transform:translateY(1px);}}
-@media(prefers-reduced-motion:reduce){.__review_guide_tag,.__review_guide_tag svg{animation:none;}}
+.__review_guide_tag{position:absolute;box-sizing:border-box;left:0;top:calc(100% + 4px);display:inline-flex;align-items:center;gap:2px;height:18px;min-width:30px;padding:0 5px 0 4px;border:1.5px solid #fff;border-radius:999px;background:var(--g-fill);color:var(--g-ink);font:600 11px/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 2px 6px rgba(234,88,12,.34);pointer-events:none;transition:background-color 150ms ease-out,box-shadow 150ms ease-out;}
+.__review_guide_tag svg{width:11px;height:11px;flex:none;overflow:visible;}
+.__review_guide_ptr{transform-origin:4.5px 4.5px;animation:__rvGuideTap 2s ease-in-out infinite;animation-delay:var(--g-delay,0s);}
+.__review_guide_ring{transform-origin:4.5px 4.5px;opacity:0;animation:__rvGuideRipple 2s ease-out infinite;animation-delay:var(--g-delay,0s);}
+.__review_guide_count{line-height:1;}
+.__review_guide[data-action] .__review_guide_tag{pointer-events:auto;cursor:pointer;}
+.__review_guide:hover .__review_guide_tag{background:#c2410c;box-shadow:0 0 0 2px rgba(234,88,12,.30),0 2px 6px rgba(234,88,12,.38);}
+@keyframes __rvGuideTap{0%,55%,100%{transform:translate(0,0) scale(1);}18%{transform:translate(-.4px,-.4px) scale(.86);}32%{transform:translate(0,0) scale(1);}}
+@keyframes __rvGuideRipple{0%,14%{opacity:0;transform:scale(.45);}22%{opacity:.85;transform:scale(.75);}56%,100%{opacity:0;transform:scale(1.75);}}
+@media(prefers-reduced-motion:reduce){.__review_guide_ptr,.__review_guide_ring{animation:none;}.__review_guide_ring{opacity:.45;transform:scale(1);}}
 `;
     (document.head || document.documentElement).appendChild(style);
 
@@ -3493,6 +3732,7 @@
         popNoteId = note.id;
         pin.setAttribute('aria-expanded', 'true');
         popBody.innerHTML = R.renderBody ? R.renderBody(note) : (note.body || '');
+        if (note.title) { const title = document.createElement('strong'); title.className = '__review_pop_title'; title.textContent = note.title; popBody.prepend(title); }
         popBody.scrollTop = 0;
         pop.style.display = 'block';
         pop.style.visibility = 'hidden';
@@ -3523,28 +3763,34 @@
     window.addEventListener('scroll', e => {
         if (pop && pop.style.display === 'block' && pop.contains(e.target)) return;
         hidePop();
-        scheduleLayout();
+        scheduleLayout(true);
     }, { passive: true, capture: true });
     window.addEventListener('resize', () => { hidePop(); scheduleLayout(); }, { passive: true });
 
-    let layoutFrame = 0;
-    function scheduleLayout() {
+    let layoutFrame = 0, orderDirty = false;
+    function scheduleLayout(geometryOnly = false) {
+        if (!geometryOnly) orderDirty = true;
         if (layoutFrame) return;
-        layoutFrame = requestAnimationFrame(() => { layoutFrame = 0; layout(); });
+        layoutFrame = requestAnimationFrame(() => {
+            layoutFrame = 0;
+            const refreshOrder = orderDirty;
+            orderDirty = false;
+            layout(!refreshOrder);
+        });
     }
 
     const stateOf = () => document.documentElement.dataset.protoState || 'default';
-    let lastState = '', lastX = -1, lastY = -1, lastW = 0, lastH = 0;
-    let lastOrder = '', lastStale = '';
+    let lastState = '', lastX = scrollX, lastY = scrollY, lastW = innerWidth, lastH = innerHeight;
+    let lastOrder = '', lastStale = '', arranged = [];
     const pinsById = new Map();
 
-    function layout() {
+    function layout(geometryOnly = false) {
         const state = stateOf();
         if (state !== lastState) hidePop(); // 只在原型状态切换时关气泡；纯几何重排不关（避免侧栏收起引发的 reflow 误关刚弹出的气泡）
         const notes = (R.notes || []).filter(n => n.stateId === state);
         window.ProtoAnchors.setRevealNotes?.(notes);
         if (selectedNoteId && !notes.some(n => n.id === selectedNoteId)) selectNote(null);
-        const arranged = window.ProtoOrder.project(notes, window);
+        if (geometryOnly !== true || state !== lastState) arranged = window.ProtoOrder.project(notes, window);
         const stale = [], noPoint = [];
         const visibleIds = new Set(), occupied = [];
         for (const n of arranged) {
@@ -3561,16 +3807,17 @@
                 pinsById.set(n.id, pin);
                 layer.appendChild(pin);
             }
-            window.ProtoAppearance?.applyPin(pin, n);
+            window.ProtoAppearance?.applyPin(pin, n, R.pinStyle);
+            window.ProtoAppearance?.applyPinSize?.(pin, R.pinStyle);
             pin.classList.toggle('__review_selected', n.id === selectedNoteId);
             pin.setAttribute('aria-current', String(n.id === selectedNoteId));
             if (pin.textContent !== String(n.displayNumber)) pin.textContent = n.displayNumber;
-            pin.setAttribute('aria-label', `标注 ${n.displayNumber}`);
+            pin.setAttribute('aria-label', `标注 ${n.displayNumber}${n.title ? '：' + n.title : ''}`);
             pin.setAttribute('aria-haspopup', 'dialog');
             pin.setAttribute('aria-controls', '__review_popover');
             pin.setAttribute('aria-expanded', String(popNoteId === n.id && pop?.style.display === 'block'));
             const placed = window.ProtoAnchors.pinPosition
-                ? window.ProtoAnchors.pinPosition(found.point.x, found.point.y, pin.offsetWidth || 36, pin.offsetHeight || 36, occupied)
+                ? window.ProtoAnchors.pinPosition(found.point.x, found.point.y, pin.offsetWidth || 22, pin.offsetHeight || 22, occupied)
                 : found.point;
             pin.style.left = placed.x + 'px';
             pin.style.top = placed.y + 'px';
@@ -3604,18 +3851,18 @@
                 continue;
             }
             let g = groups.get(hint.trigger);
-            const actionKey = `${hint.kind}\n${hint.label}`;
-            if (!g) groups.set(hint.trigger, (g = { target: hint.target, label: hint.label, actionKey, notes: [] }));
+            const actionKey = `${hint.kind}\n${hint.action || ''}\n${hint.label}`;
+            if (!g) groups.set(hint.trigger, (g = { target: hint.target, label: hint.label, action: hint.action, actionKey, notes: [] }));
             if (g.actionKey === actionKey) g.notes.push(n);
         }
-        const GICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        const GICON = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle class="__review_guide_ring" cx="4.5" cy="4.5" r="3" stroke="currentColor" stroke-width="1.35"/><path class="__review_guide_ptr" d="M4.5 4.5L7.4 13.4L9.2 10.1L12.6 8.3L4.5 4.5Z" fill="currentColor" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round"/></svg>';
         const existing = [...glayer.querySelectorAll('.__review_guide')];
         const alive = new Set();
         let gi = existing.length;   // 新建引导错峰呼吸（与 proto-annotate.js 一致）：负 delay 立处不同相位
         groups.forEach((g, trig) => {
             const r = trig.getBoundingClientRect();
             if (r.width === 0 && r.height === 0) return;
-            // 描边框套在触发器外 4px，小图标至少 22px 保证可点；裁到视口内，完全出视口就不画（与 proto-annotate.js layoutGuides 同算法）
+            // 描边外扩 4px，小图标至少使用 22px 的提示框，并裁到视口内。
             const pad = 4, w = Math.max(r.width + pad * 2, 22), h = Math.max(r.height + pad * 2, 22);
             let left = r.left + r.width / 2 - w / 2, top = r.top + r.height / 2 - h / 2;
             const right = Math.min(innerWidth - 2, left + w), bottom = Math.min(innerHeight - 2, top + h);
@@ -3631,15 +3878,23 @@
                 glayer.appendChild(guide);
             }
             guide.__rvTarget = g.target;
-            const safeLabel = String(g.label).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
-            const html = '<span class="__review_guide_tag">' + GICON + '<span>' + safeLabel + ' · ' + g.notes.length + '</span></span>';
+            const html = '<span class="__review_guide_tag">' + GICON + '<span class="__review_guide_count">' + g.notes.length + '</span></span>';
             if (guide.__rvHtml !== html) { guide.innerHTML = html; guide.__rvHtml = html; }
-            guide.title = '点击“' + g.label + '”以显示 ' + g.notes.length + ' 处标注（' + g.notes.map(n => n.displayNumber).join(' ') + '）';
+            const actionable = ['select', 'checkbox', 'radio'].includes(g.action);
+            guide.toggleAttribute('data-action', actionable);
+            guide.toggleAttribute('inert', !actionable);
+            guide.title = g.label + ' · ' + g.notes.length + ' 处标注（' + g.notes.map(n => n.displayNumber).join(' ') + '）';
             guide.setAttribute('aria-label', guide.title);
-            guide.style.left = left + 'px'; guide.style.top = top + 'px';
-            guide.style.width = (right - left) + 'px'; guide.style.height = (bottom - top) + 'px';
-            guide.classList.toggle('__review_guide_below', top < 24);            // 贴顶时标签改挂底边，不被视口切掉
-            guide.classList.toggle('__review_guide_end', left + 84 > innerWidth); // 贴右时标签改挂右角
+            const box = { left, top, right, bottom, width: right - left, height: bottom - top };
+            guide.style.left = box.left + 'px'; guide.style.top = box.top + 'px';
+            guide.style.width = box.width + 'px'; guide.style.height = box.height + 'px';
+            const tagEl = guide.querySelector('.__review_guide_tag');
+            if (tagEl && window.ProtoAnchors?.guideTagPosition) {
+                const placedTag = window.ProtoAnchors.guideTagPosition(box, tagEl.offsetWidth || 32, tagEl.offsetHeight || 18, occupied, innerWidth, innerHeight, trig);
+                tagEl.style.left = placedTag.dx + 'px';
+                tagEl.style.top = placedTag.dy + 'px';
+                tagEl.dataset.placement = placedTag.placement;
+            }
             alive.add(guide);
         });
         existing.forEach(x => { if (!alive.has(x)) x.remove(); });
@@ -3660,15 +3915,15 @@
             .observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true,
                 attributeFilter: ['class', 'style', 'hidden', 'open', 'aria-expanded', 'aria-hidden', 'inert', 'data-proto-state'] });
     }
-    for (const event of ['transitionend', 'animationend', 'load'])
+    for (const event of ['transitionend', 'animationend', 'load', 'pointerover', 'pointerout'])
         document.addEventListener(event, e => { if (!owned(e.target)) scheduleLayout(); }, true);
     document.fonts?.ready.then(scheduleLayout);
 
     setInterval(() => {
-        if (stateOf() !== lastState || scrollX !== lastX || scrollY !== lastY ||
-            innerWidth !== lastW || innerHeight !== lastH) {
+        const refreshOrder = stateOf() !== lastState || innerWidth !== lastW || innerHeight !== lastH;
+        if (refreshOrder || scrollX !== lastX || scrollY !== lastY) {
             lastX = scrollX; lastY = scrollY; lastW = innerWidth; lastH = innerHeight;
-            layout();
+            layout(!refreshOrder);
         }
     }, 350);
 
