@@ -1207,7 +1207,6 @@ let analysisEmptyActive = false;
 let chapterSidebarExpanded = true; // 目录显隐独立于数据与分析视图
 let currentView = 'tree';      // tree | heat | table
 let currentTableMode = 0;      // 0 全部 / 1 一级 / 2 二级 / 3 三级
-let showAllKp = false;         // 「查看全部知识点」范围开关（默认仅周期学情包含的知识点模块；渲染层过滤，不动统计口径）
 let currentDetailItem = null;
 let currentDetailType = 'all'; // all | assignment | exam
 let masteryLevelCount = 3;
@@ -1417,7 +1416,7 @@ function refreshDashboard() {
     const mistakes = mistakeSource();
     const mistakesByRange = mistakes.filter(m => m.classRate >= 0 && m.classRate <= 60).length;
 
-    // 卡1（知识点维度）：覆盖率口径「周期已检测 x / 全体系总数」，不随「查看全部知识点」开关变化（统计红线）
+    // 卡1（知识点维度）：覆盖率口径「周期已检测 x / 全体系总数」（统计红线）
     const unit1El = document.querySelector('#cardSummary1 .value-unit');
     if (currentDimension === 'kp') {
         const cov = kpCoverageTotal();
@@ -1568,8 +1567,8 @@ function initTreeChart() {
     const shown = dirStateOf();
     const fullTree = currentTree();
     const tree = { ...fullTree, children: (fullTree.children || []).filter(c => shown[c.name] !== false) };
-    // 证据四态着色（仅知识点维度）：none/unlearned 恒灰（勾选「查看全部知识点」后仍灰，可分辨无数据节点）；
-    // history 用例外表历史得分率；范围开关仅控制 none 的显隐（kpScopeKeep），不影响配色
+    // 证据四态着色（仅知识点维度）：none/unlearned 恒灰（无数据节点可分辨）；
+    // history 用例外表历史得分率；仅展示周期学情已挂接的知识点（kpScopeKeep），不影响配色
     const process = (n) => {
         const ev = (currentDimension === 'kp' && n.level > 0) ? evidenceStateOf(n.name) : null;
         const gray = !!ev && (ev.state === 'none' || ev.state === 'unlearned');
@@ -1771,13 +1770,11 @@ function kgVisibleKpNodes(ignoreModules) {
         const info = kgIndex.byName[n.name];
         if (!ignoreModules && kgState.modules[info.module] === false) return false;
         if (n.level > kgState.depth) return false;
-        // 范围开关（渲染层）：默认仅保留周期学情包含的知识点——零覆盖一级模块按归属模块整棵剔除
+        // 仅保留周期学情已挂接的知识点（渲染层）：零覆盖一级模块按归属模块整棵剔除
         // （模块行及其全部后代含 unlearned，避免孤儿节点漂浮；目录行同步隐藏），
-        // 有覆盖模块内 none 节点隐藏；勾选后全量；图谱固定知识点树，不随当前维度豁免
-        if (!showAllKp) {
-            if (n.level >= 1 && kpModuleCoverage(info.module).covered === 0) return false;
-            if (n.level >= 2 && evidenceStateOf(n.name).state === 'none') return false;
-        }
+        // 有覆盖模块内 none 节点隐藏；图谱固定知识点树，不随当前维度豁免
+        if (n.level >= 1 && kpModuleCoverage(info.module).covered === 0) return false;
+        if (n.level >= 2 && evidenceStateOf(n.name).state === 'none') return false;
         return true;
     });
 }
@@ -1912,7 +1909,7 @@ function kgRender() {
     Object.values(kpSet).forEach(n => {
         const info = kgIndex.byName[n.name];
         const isFault = kgFaultNames.has(n.name);
-        // 证据四态灰色编码：none/unlearned 恒灰+降透明度（勾选「查看全部知识点」后仍灰，可分辨无数据节点）；
+        // 证据四态灰色编码：none/unlearned 恒灰+降透明度（可分辨无数据节点）；
         // 无证据节点不展示掌握度（未知 ≠ 未掌握）
         const ev = evidenceStateOf(n.name);
         const noEv = ev.state === 'none' || ev.state === 'unlearned';
@@ -2338,9 +2335,8 @@ function kgRenderModules() {
     const tree = useKpDir ? AppData.kpTree : AppData.abilityTree;
     const state = useKpDir ? kgState.modules : (kgState.abilityModules || (kgState.abilityModules = {}));
     const modules = (tree.children || []);
-    // 范围开关联动目录：默认（未勾选）仅显示周期学情包含的知识点模块（零覆盖模块行隐藏，计数随可见集合）；
-    // 勾选后显示全部（零覆盖模块琥珀警示 + 可开关）；能力目录无证据概念不受影响；隐藏模块的开关状态字典保留，恢复显示不丢
-    const dirModules = (useKpDir && !showAllKp)
+    // 目录仅显示周期学情已挂接的知识点模块（零覆盖模块行隐藏，计数随可见集合）；能力目录无证据概念不受影响
+    const dirModules = useKpDir
         ? modules.filter(m => kpModuleCoverage(m.name).covered > 0)
         : modules;
     listEl.innerHTML = dirModules.map(m => {
@@ -2378,13 +2374,6 @@ function kgRenderModules() {
     if (cntEl) cntEl.innerText = `${onCnt}/${dirModules.length}`;
     const titleEl = document.getElementById('dirTitle');
     if (titleEl) titleEl.innerText = useKpDir ? '知识模块' : '核心素养';
-    // 「查看全部知识点」复选框：仅知识点目录显示（能力树无证据状态概念；图谱视图固定知识点树故恒显）；勾选态与 showAllKp 同步
-    const showAllWrap = document.getElementById('kgShowAllWrap');
-    const showAllBox = document.getElementById('kgShowAll');
-    if (showAllWrap) {
-        showAllWrap.style.display = useKpDir ? '' : 'none';
-        if (showAllBox && showAllBox.checked !== showAllKp) showAllBox.checked = showAllKp;
-    }
 }
 
 // 掌握度色阶图例项（与 statusOf / 图谱节点 / 目录色点同源；withGray 控制是否附「无证据」灰项）
@@ -2468,15 +2457,6 @@ function initKnowledgeGraph() {
     // 仅看有关联的知识点（画布边只剩 kp↔kp，非知识点节点不参与）
     const chkOnly = document.getElementById('kgOnlyRelated');
     if (chkOnly) chkOnly.onchange = (e) => { kgState.onlyRelated = e.target.checked; kgRender(); };
-
-    // 「查看全部知识点」范围开关：目录行 + 树状图 / 表格 / 关联图谱同步过滤（渲染层，统计口径不动）；
-    // 热力演进不随开关变化（XK-06.4）
-    const showAllBox = document.getElementById('kgShowAll');
-    if (showAllBox) showAllBox.onchange = () => {
-        showAllKp = showAllBox.checked;
-        kgRenderModules();      // 零覆盖模块行随开关显隐（勾选态同步在 kgRenderModules 内，程序设 checked 不触发 onchange）
-        refreshViewsForDir();
-    };
 
     kgRender();
     kgSelectNode('对数函数');   // 默认选中示例节点（断层演示链：38% 未掌握 + 前置根因，展示关联详情与红色入口；原「相等向量与共线向量」已划入本期未检测例外）
@@ -3073,8 +3053,8 @@ function setHeatFocus(focus) {
 function renderHeatView() {
     if (!El.heatView) return;
     const label = dimensionLabel();
-    // 口径说明（XK-06.4）：热力演进 = 周期内实际考查的考核项 × 任务矩阵，不随「查看全部知识点」范围开关变化
-    // （矩阵行仅含已考查项，未检测知识点无失分率数据，不在本图展示——如需查看全体系覆盖请用树状图/关联图谱）
+    // 口径说明（XK-06.4）：热力演进 = 周期内实际考查的考核项 × 任务矩阵
+    // （矩阵行仅含已考查项，未检测知识点无失分率数据，不在本图展示；本期各视图均只展示周期学情已挂接的知识点）
     // 渲染层过滤：目录中关闭的一级节点对应考核项不展示（未命中索引的行默认保留）
     const shown = dirStateOf();
     const heatRows = heatData[currentDimension].filter(r => {
@@ -3310,7 +3290,7 @@ function kpHexOf(name) {
     return (rate === null || rate === undefined) ? '#94a3b8' : statusOf(rate).hexColor;
 }
 
-// 知识点维度覆盖统计（卡1 口径：有检测证据 = period + history；不随「查看全部知识点」开关变化，统计红线）
+// 知识点维度覆盖统计（卡1 口径：有检测证据 = period + history，统计红线）
 function kpCoverageTotal() {
     let covered = 0;
     kgIndex.list.forEach(n => {
@@ -3332,12 +3312,11 @@ function kpModuleCoverage(moduleName) {
     return { covered, total: nodes.length };
 }
 
-// 范围保留判定（showAllKp=false 时仅保留周期学情包含的知识点：
+// 范围保留判定（仅保留周期学情已挂接的知识点；全量知识点前端渲染卡顿，本期不做全量展开）：
 // 零覆盖一级模块（子树无任何 period/history 证据）整棵剔除，目录行同步隐藏；
-// 有覆盖模块内 none（已学未考）隐藏、history 保留历史线索、unlearned 保留结构完备；
-// 勾选后全量显示，未检测/未学灰色标识）
+// 有覆盖模块内 none（已学未考）隐藏、history 保留历史线索、unlearned 保留结构完备
 function kpScopeKeep(node) {
-    if (showAllKp || currentDimension !== 'kp') return true;
+    if (currentDimension !== 'kp') return true;
     if (node.level === 0) return true;
     if (node.level === 1) return kpModuleCoverage(node.name).covered > 0;
     return evidenceStateOf(node.name).state !== 'none';
@@ -4536,8 +4515,6 @@ function renderRelDiagBody(name) {
     const drillSecs = drillSectionsOf(name).secs;
     const availablePurposes = new Set(drillSecs.map(sec => sec.key));
     const confPairs = kgBuildConfusions().filter(c => c.a === name || c.b === name);
-    const genBtn = document.getElementById('relDiagGenDrill');
-    if (genBtn) genBtn.hidden = !drillSecs.length;
 
     const ownRate = ev.state === 'period'
         ? `<b style="color:${st.color}">${m.toFixed(1)}%</b>`
@@ -4598,7 +4575,6 @@ function renderRelDiagBody(name) {
                 <span class="rd-group-tag" style="background:${md.color}">${md.label}</span>
                 <span class="rd-group-cnt">${cnt} 人</span>
             </div>
-            <div class="rd-group-reason">${escapeHTML(grp.reason)}</div>
             <div class="rd-group-chips">${chips}</div>
             <button type="button" class="rd-mini-btn rd-btn-${g.key}" data-act="${g.key}" data-kp="${escapeHTML(name)}">查看分组建议</button>
         </div>`;
@@ -4635,13 +4611,9 @@ function renderRelDiagBody(name) {
         ${relSection('易混淆知识点', KP_RELATION_DEFS.confusable.color, confKeys, confRows)}
         ${relSection('后续知识', '#22c55e', nextKeys, nextRows)}
         ${groupsHtml ? `<div class="rd-sec">
-            <div class="rd-sec-title" style="color:#0f172a">学生分组建议 <span>按知识点作答证据，非总分分层</span></div>
+            <div class="rd-sec-title" style="color:#0f172a">学生分组建议</div>
             <div class="rd-groups">${groupsHtml}</div>
-        </div>` : ''}
-        <div class="rd-redline">
-            <i class="fas fa-shield-halved"></i>
-            判断边界：综合题失分 ≠ 全关联薄弱；班级均值 ≠ 人人有问题；无作答证据 = 未知，先诊断再下结论。
-        </div>`;
+        </div>` : ''}`;
 
     const closeX = document.getElementById('rdCloseX');
     if (closeX) closeX.onclick = closeRelDiagDrawer;
@@ -5529,7 +5501,7 @@ function currentTableRows(mode) {
     const shown = dirStateOf();
     const walk = (n) => {
         if (n.level > 0 && (isAll || n.level === mode)) flat.push(n);
-        // 范围开关（渲染层）：默认零覆盖一级模块整棵剔除、有覆盖模块内 none 节点剔除（kpScopeKeep）；勾选后全量
+        // 渲染层过滤：零覆盖一级模块整棵剔除、有覆盖模块内 none 节点剔除（kpScopeKeep）
         if (n.children) n.children.filter(kpScopeKeep).forEach(walk);
     };
     // 渲染层过滤：目录中关闭的一级节点整棵子树不进表格；零覆盖模块由 kpScopeKeep 在入口剔除
@@ -6126,8 +6098,6 @@ function bindEvents() {
     };
 
     // F14：关联诊断抽屉 / 分目的加练抽屉（两抽屉互斥，Esc 关闭最上层）
-    document.getElementById('relDiagClose').onclick = closeRelDiagDrawer;
-    document.getElementById('relDiagGenDrill').onclick = () => { if (relDiagTarget) openDrillDrawer(relDiagTarget); };
     // 分目的加练抽屉顶部面包屑：返回上一层「前后序关联诊断」（同一目标点；学生追踪入口的个人视角上下文保留）
     document.getElementById('drillBackRelDiag').onclick = () => {
         if (drillTarget && kgIndex.byName[drillTarget]) openRelDiagDrawer(drillTarget, null, relDiagStudentCtx);
@@ -7147,7 +7117,7 @@ init();
                 '',
                 '| 卡 | 口径与交互 |',
                 '| --- | --- |',
-                '| 卡1 周期已检测知识点 / 考核项数量 | 知识点：有检测证据（本期任务或历史考试）的节点数，不随「查看全部知识点」开关变化；能力：非根节点总数；无点击交互 |',
+                '| 卡1 周期已检测知识点 / 考核项数量 | 知识点：有检测证据（本期任务或历史考试）的节点数；能力：非根节点总数；无点击交互 |',
                 '| 卡2 未掌握数量 | 掌握度低于未掌握阈值（默认 60%）的节点数，随档位联动；无点击交互 |',
                 '| 卡3 共性错题数 | 一期隐藏（页面结构保留），二期恢复；清单仅保留历史错题数据，本版不提供题目生成或组卷 |',
                 '| 卡4 班级平均得分率 | 一期隐藏（页面结构保留）；原口径：周期平均得分率，仅选中具体班级时显示 |',
@@ -7159,9 +7129,9 @@ init();
             id: 'XK-06', group: 'XK', title: '知识点分析明细',
             body: [
                 '- **标题联动**：模块标题随维度显示「知识点分析明细」或「能力分析明细」，主页签名恒为「知识点分析」。',
-                '- **统一目录**：一级节点多选开关 + 「已开/总数」计数 + 覆盖徽章「已考 x/y」（子树有检测证据节点数 ÷ 子树节点总数）；关闭项灰显加删除线，再次点击恢复，只影响展示层；零覆盖一级模块默认隐藏，勾选「查看全部知识点」后显示（琥珀提醒，得分率位改「未检测」）；目录色点 = 该模块掌握度档位色，无证据恒灰，不按模块类型取色。',
-                '- **查看全部知识点**：默认不勾选，仅知识点维度渲染；勾选后目录、树状图、表格、关联图谱显示全部 111 个节点；统计口径（摘要卡、KPI、诊断计数、教学建议）不随开关变化，属统计红线；知识点与能力两个维度的开关状态分别记忆。',
-                '- **树状图（默认）**：节点按掌握度档位着色；暂无证据与未学恒灰（勾选后仍灰，悬停提示证据状态）；有历史得分的按历史得分率着色；底部图例随掌握档位实时生成。',
+                '- **统一目录**：一级节点多选开关 + 「已开/总数」计数 + 覆盖徽章「已考 x/y」（子树有检测证据节点数 ÷ 子树节点总数）；关闭项灰显加删除线，再次点击恢复，只影响展示层；零覆盖一级模块整棵隐藏（目录行不出现）；目录色点 = 该模块掌握度档位色，无证据恒灰，不按模块类型取色。',
+                '- **展示范围**：知识点维度各视图（目录、树状图、表格、关联图谱、导出）一律只展示周期学情已挂接的知识点（零覆盖一级模块整棵隐藏）；本期不提供「查看全部知识点」全量展开开关（全量节点前端渲染卡顿）；统计口径（摘要卡、KPI、诊断计数、教学建议）只以周期学情已挂接集合为准，属统计红线。',
+                '- **树状图（默认）**：节点按掌握度档位着色；暂无证据与未学恒灰（悬停提示证据状态）；有历史得分的按历史得分率着色；底部图例随掌握档位实时生成。',
                 '- **表格**：层级页签「全部/一级/二级/三级」；不显示检测状态列；无本期证据的行数值显示「—」，未知不算未掌握。',
                 '- **关联图谱**：深度一级 / 二级 / 三级（默认）；关系类型不给筛选开关（关联关系按需加载、数据量过大无法一次性取全，画布固定按默认口径渲染：前置·后续 + 树状结构）；另有标签策略（简洁 / 自动 / 全显，控制画布文字说明）、仅看关联、力导向 / 放射布局。画布只渲染知识点节点及其间边，能力、题型、方法、易错点四类关联对象只在节点详情面板的关联清单出现，不占节点也不连边（清单显示口径见下节「详情面板关联清单显示口径」）；节点填充色 = 掌握度档位色，断层节点改红色描边 + 红晕 + 加粗线宽（填充仍表掌握度）；断层红边只画有证据的前置关系；统计条只给两个数字「知识点 当前显示数 / 总数」（总数不随目录模块开关变化，目录隐藏模块时只有显示数减少；未检测数量与口径见悬停提示）。',
                 '- **导出**：按当前维度、层级、目录过滤后的同口径数据导出 CSV（带 BOM），含检测状态列。',
@@ -7684,7 +7654,7 @@ init();
                 '| --- | --- |',
                 '| 设置掌握程度 | 3 档 / 4 档单选，显示最后保存时间与操作人；学科组长及以上可改并确认，确认后班级与学生追踪同步；打开后若他人已保存，须选择「使用最新」或「以我的为准」。学科教师 / 班主任只读：选项与区间呈灰色禁改态，区间用灰底虚线和禁止光标，仅右上角 × 关闭，不显示取消 / 确认及权限说明条 |',
                 '| 学情来源与统计范围 | 顶部为学年 / 月 / 周 / 自定义时间条及对应日期控件；**标题旁小字**注明「最多支持分析 20 份作业或考试」（达上限转琥珀）；下方作业 / 考试双栏，支持单选、栏头全选和已选计数；底栏左组为回显「已选 N / 20 份」+ 内联配额状态（还可再选 N 份 / 已达上限）+「恢复最近 20 份」按钮（置于回显后），与筛选栏胶囊同步；底栏不再回显时间范围（时间范围只在筛选栏胶囊）。选择即时生效，取消不回滚；作业截至前一天且不含今天，考试仅计已发布完整学情；学生追踪复用同款弹窗 |',
-                '| 关联诊断抽屉 | 右侧滑入白底抽屉，宽不超过 560px、窄屏为视口 94%，内容滚动、底栏固定。头部显示知识点层级、名称、路径、证据、周期汇总、掌握档位和未掌握人数；正文按前置、易混淆、后续、学生分组排列。点击关系名可切换目标点；仅有关系时显示对应区，仅有建议时显示建议入口 |',
+                '| 关联诊断抽屉 | 右侧滑入白底抽屉，宽不超过 560px、窄屏为视口 94%，内容滚动；头部右上角提供关闭按钮，Esc 也可关闭，不设底部操作栏。头部显示知识点层级、名称、路径、证据、周期汇总、掌握档位和未掌握人数；正文按前置、易混淆、后续、学生分组排列。点击关系名可切换目标点；仅有关系时显示对应区，仅有建议时显示建议入口 |',
                 '| 分组教学建议抽屉 | 显示六类建议的教学动作、关注范围、建议对象和判定依据；顶部可返回关联诊断，底部支持关闭、复制建议、导出 CSV。从指定建议进入时滚动定位并短暂高亮；无建议时显示统一空态 |',
                 '| 题库知识图谱组件 | 一期保留自研图谱组件；题库组件仅提供全屏查看入口 |',
                 '| 设置权重（已移除） | 不再提供权重设置；得分率统一由后台默认时间衰减模型聚合 |',
@@ -7717,8 +7687,8 @@ init();
                 '| 未学 | 显示「未学·仅衔接」，状态色 #94A3B8 | 只保留关系与未学标识，不生成诊断、补练或后续应用 |',
                 '',
                 '- **关系区**：区标题只显示关系名称与数量；关系行不重复显示类型标签，顶部不放聚合或点击提示。',
-                '- **建议入口**：对应建议区实际生成后才显示「查看分组建议」；至少一个建议区存在时，底部才显示「查看分组教学建议」。',
-                '- **学生分组**：只显示有建议且名单非空的分组卡；全部为空则隐藏整个分组区，不显示「本组无人」「暂无分组数据」等占位。',
+                '- **建议入口**：对应建议区实际生成后才显示「查看分组建议」，分别进入并定位到对应分组教学建议；不设底部总入口。',
+                '- **学生分组**：只显示有建议且名单非空的分组卡；区标题只显示名称，不附带口径说明，抽屉不展示判断边界说明块；卡片仅展示分组类型、人数、学生名单与「查看分组建议」入口，不重复展示分组理由；全部为空则隐藏整个分组区，不显示「本组无人」「暂无分组数据」等占位。',
                 '- **个人视角**：仅从学生追踪进入时，顶部增加个人掌握、与班级差和个人断层根因横幅；下方证据链与分组仍为班级口径。',
                 '',
                 '### XK-12.2 三类已演示关系的行级规则',
@@ -7762,7 +7732,7 @@ init();
                 '',
                 '### XK-12.4 学生分组与六类建议',
                 '',
-                '建议区、学生分组卡和建议按钮共用同一生成结果；必要条件任一不满足即隐藏。分组理由只由实时数据拼接，不另存固定文案。',
+                '建议区、学生分组卡和建议按钮共用同一生成结果；必要条件任一不满足即隐藏。分组卡只承担名单概览与入口，分组理由、教学动作、关注范围和建议对象统一在分组教学建议抽屉展示；分组理由只由实时数据拼接，不另存固定文案。',
                 '',
                 '| 建议 | 显示条件 | 对象、范围与依据 |',
                 '| --- | --- | --- |',
@@ -7804,7 +7774,7 @@ init();
                 '',
                 '### XK-12.5 无死文案验收',
                 '',
-                '- 每条关系说明、分组卡、建议区、空态和底部按钮都必须能对应 XK-12.1～XK-12.4 的条件；无法对应的文案或建议删除。',
+                '- 每条关系说明、分组卡、建议区和空态都必须能对应 XK-12.1～XK-12.4 的条件；无法对应的文案或建议删除。',
                 '- 前置改为历史证据后不得出现补练按钮；改为暂无证据后只能出现前置诊断，名单或范围为空时按钮也隐藏。',
                 '- 清空分组名单后，对应分组卡和建议区同时消失；全部建议为空时只显示统一空态，不得声称「前置均达标」或「周期汇总 ≥80%」。',
                 '- 将任一易混端点改为暂无周期数据后，该对不得进入正式清单或显示优先辨析；保留关系，并在当前点非未学时只生成预防性辨析，不判定实际混淆。',
@@ -8023,6 +7993,12 @@ init();
             id: 'CHG-01', group: 'CHG', title: '更新记录',
             body: [
                 '**用途**：登记 PRD 口径的每次修订（时间、涉及章节、改了什么），供评审与二次开发核对；只记变更，不重复正文。历史条目中的旧子章节编号只用于追溯当时改动，不代表现行目录仍保留这些章节；当前口径以 XK-07 为准。',
+                '',
+                '**2026-12-23 · XK-05、XK-06 取消「查看全部知识点」全量展开开关**',
+                '',
+                '- 目录上方「查看全部知识点」复选框（`kgShowAllWrap` / `kgShowAll`）及 `.kg-check.kg-showall` 样式删除，页面不再提供全量展开入口。',
+                '- 原因：全量知识点（111 个节点）前端渲染明显卡顿，本期各视图只展示周期学情已挂接的知识点；原未勾选时的口径即现行唯一口径（零覆盖一级模块整棵隐藏、有覆盖模块内 none 节点隐藏）。',
+                '- 统计口径不变：卡1 已检测节点数、诊断计数与教学建议仍以周期学情已挂接集合为准；XK-05 卡1、XK-06 目录与树状图同步改写。',
                 '',
                 '**2026-12-07 · XK-04、CALC-01 稳定度需至少两次有效场次**',
                 '',
@@ -8455,7 +8431,9 @@ init();
             + '<i class="fas fa-pen prd-sec-edit" data-prd-edit="' + s.id + '" title="编辑本章节"></i>'
             + '</div><div class="prd-sec-body">' + prdMdBox(prdBodyOf(s)) + '</div></section>'
         ).join('')
-            + '<p class="prd-note">与原型目录下的 PRD.md 同源，徽章（XK-nn / ST-nn）与章节一一对应。抽屉左边缘可拖动调宽（360~960px，双击复位 640px，宽度记忆在本浏览器）；章节铅笔图标可编辑正文（<b>Markdown 原文</b>，存 localStorage，可经头部导出 / 导入 .md 文档）。隐藏模块（学科学情卡3、共性错题清单；学生追踪卡3、个人失分明细）DOM 保留，可直接恢复。</p>';
+            + '<p class="prd-note">与原型目录下的 PRD.md 同源，徽章（XK-nn / ST-nn）与章节一一对应。头部胶囊可在评审版（抽屉悬浮，页面零改动）与开发版（抽屉停靠右侧，页面让位并排）之间切换；抽屉左边缘可拖动调宽（360~960px，双击复位该形态默认宽度，两形态各自记忆）；章节铅笔图标可编辑正文（<b>Markdown 原文</b>，存 localStorage，可经头部导出 / 导入 .md 文档）。隐藏模块（学科学情卡3、共性错题清单；学生追踪卡3、个人失分明细）DOM 保留，可直接恢复。</p>';
+
+        prdSearchRefresh();   // 重渲（编辑保存 / 恢复默认 / 导入）后重放搜索命中与高亮
     }
 
     // 定位到指定章节：目录选中 + 内容滚动 + 标题闪烁高亮
@@ -8485,47 +8463,212 @@ init();
         return (tmp.textContent || '').replace(/\s+/g, ' ').trim();
     }
 
-    function prdSearch(query) {
+    let prdTerms = [];        // 当前关键词（小写；空格分隔多词按 AND 过滤）
+    let prdHits = [];         // [{ id, titleHtml, snippet, count }]，与结果浮层一一对应
+    let prdHitIdx = 0;        // 键盘回车下一个要定位的序号
+
+    function prdOcc(hay, needle) {
+        if (!needle) return 0;
+        let n = 0;
+        let i = hay.indexOf(needle);
+        while (i > -1) { n++; i = hay.indexOf(needle, i + needle.length); }
+        return n;
+    }
+
+    // 标题 / 片段高亮：先转义原文再按关键词包 mark（不引入用户输入）
+    function prdHi(text) {
+        const src = String(text);
+        const lower = src.toLowerCase();
+        const ranges = [];
+        prdTerms.forEach(t => {
+            let i = lower.indexOf(t);
+            while (i > -1) { ranges.push([i, i + t.length]); i = lower.indexOf(t, i + t.length); }
+        });
+        if (!ranges.length) return prdEsc(src);
+        ranges.sort((a, b) => a[0] - b[0]);
+        let out = '';
+        let pos = 0;
+        ranges.forEach(r => {
+            if (r[0] < pos) return;   // 关键词重叠：只取先出现的一段
+            out += prdEsc(src.slice(pos, r[0])) + '<mark>' + prdEsc(src.slice(r[0], r[1])) + '</mark>';
+            pos = r[1];
+        });
+        return out + prdEsc(src.slice(pos));
+    }
+
+    // 命中片段：取最先出现的那个关键词的首处命中，前后各留一段上下文
+    function prdSnippet(plain) {
+        const lower = plain.toLowerCase();
+        let at = -1;
+        let len = 0;
+        prdTerms.forEach(t => {
+            const i = lower.indexOf(t);
+            if (i > -1 && (at === -1 || i < at)) { at = i; len = t.length; }
+        });
+        if (at === -1) return '';
+        const start = Math.max(0, at - 24);
+        const end = Math.min(plain.length, at + len + 28);
+        return (start > 0 ? '…' : '') + prdEsc(plain.slice(start, at))
+            + '<mark>' + prdEsc(plain.slice(at, at + len)) + '</mark>'
+            + prdEsc(plain.slice(at + len, end)) + (end < plain.length ? '…' : '');
+    }
+
+    /* 正文命中高亮：只用 TreeWalker 在文本节点内包 mark，绝不重写 innerHTML ——
+       表格单元格数、列表层级、提示块结构在搜索前后必须完全一致；
+       清除时把 mark 拆回文本并 normalize() 合并相邻文本，可反复搜索 / 清空。 */
+    function prdClearMarks() {
+        prdContent.querySelectorAll('mark.prd-hit').forEach(m => {
+            const parent = m.parentNode;
+            if (!parent) return;
+            parent.replaceChild(document.createTextNode(m.textContent), m);
+            parent.normalize();
+        });
+    }
+
+    function prdMarkNode(node) {
+        const text = node.nodeValue;
+        const lower = text.toLowerCase();
+        const ranges = [];
+        prdTerms.forEach(t => {
+            let i = lower.indexOf(t);
+            while (i > -1) {
+                if (!ranges.some(r => i < r[1] && i + t.length > r[0])) ranges.push([i, i + t.length]);
+                i = lower.indexOf(t, i + t.length);
+            }
+        });
+        if (!ranges.length) return;
+        ranges.sort((a, b) => a[0] - b[0]);
+        const frag = document.createDocumentFragment();
+        let pos = 0;
+        ranges.forEach(r => {
+            if (r[0] < pos) return;
+            if (r[0] > pos) frag.appendChild(document.createTextNode(text.slice(pos, r[0])));
+            const m = document.createElement('mark');
+            m.className = 'prd-hit';
+            m.textContent = text.slice(r[0], r[1]);
+            frag.appendChild(m);
+            pos = r[1];
+        });
+        if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+        node.parentNode.replaceChild(frag, node);
+    }
+
+    function prdMarkIn(root) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+            acceptNode(node) {
+                const p = node.parentNode;
+                if (!p || !node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+                if (/^(SCRIPT|STYLE|TEXTAREA|MARK)$/.test(p.nodeName)) return NodeFilter.FILTER_REJECT;
+                return NodeFilter.FILTER_ACCEPT;
+            }
+        });
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(prdMarkNode);   // 先收集再替换：边遍历边改 DOM 会让 TreeWalker 丢节点
+    }
+
+    function prdMarkBody() {
+        prdClearMarks();
+        if (!prdTerms.length) return;
+        prdContent.querySelectorAll('.prd-sec').forEach(sec => {
+            if (sec.classList.contains('prd-editing')) return;   // 编辑中的章节由输入框接管
+            const box = sec.querySelector('.prd-sec-body');
+            if (box) prdMarkIn(box);
+            const head = sec.querySelector('.prd-sec-h');    // 章节标题也参与命中高亮（计数含标题口径）
+            if (head) prdMarkIn(head);
+        });
+    }
+
+    // 目录反馈：命中章节加橙杠与浅底，未命中章节淡化
+    function prdMarkToc() {
+        const on = prdTerms.length > 0;
+        prdToc.querySelectorAll('.prd-toc-item').forEach(el => {
+            const hit = on && prdHits.some(h => h.id === el.getAttribute('data-sec'));
+            el.classList.toggle('toc-hit', hit);
+            el.classList.toggle('toc-dim', on && !hit);
+        });
+    }
+
+    // 定位：滚到章节内首个命中（无命中退回章节顶部），首个命中加橙描边，标题闪烁
+    function prdSearchGo(id) {
+        if (prdSearchResults) prdSearchResults.classList.remove('show');
+        prdLocate(id);
+        prdContent.querySelectorAll('mark.prd-hit-cur').forEach(m => m.classList.remove('prd-hit-cur'));
+        const sec = document.getElementById('prd-sec-' + id);
+        const first = sec ? sec.querySelector('mark.prd-hit') : null;
+        if (!first) return;
+        first.classList.add('prd-hit-cur');
+        const top = first.getBoundingClientRect().top - prdContent.getBoundingClientRect().top
+            + prdContent.scrollTop - 64;
+        prdContent.scrollTop = Math.max(0, top);
+    }
+
+    // 结果浮层键盘选中项（↑↓ 循环）
+    function prdSearchSelect(idx) {
+        if (!prdHits.length) return;
+        prdHitIdx = (idx + prdHits.length) % prdHits.length;
+        prdSearchResults.querySelectorAll('.prd-search-item').forEach(el => {
+            el.classList.toggle('sel', Number(el.getAttribute('data-idx')) === prdHitIdx);
+        });
+        const cur = prdSearchResults.querySelector('.prd-search-item.sel');
+        if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+    }
+
+    // 检索：标题 + 正文双范围，空格分隔多词按 AND；refresh=true 为重渲后重放（不主动弹浮层）
+    function prdSearch(query, refresh) {
         if (!prdSearchResults) return;
         const q = (query || '').trim();
-        if (!q) {
+        prdTerms = q.toLowerCase().split(/\s+/).filter(Boolean);
+        prdHitIdx = 0;
+        if (!prdTerms.length) {
+            prdHits = [];
             prdSearchResults.classList.remove('show');
             prdSearchResults.innerHTML = '';
+            prdClearMarks();
+            prdMarkToc();
             return;
         }
-        const ql = q.toLowerCase();
+        const wasOpen = prdSearchResults.classList.contains('show');
         const hits = [];
+        let total = 0;
         PRD_SECTIONS.forEach(s => {
             const title = s.id + ' ' + s.title;
-            const body = prdPlainText(prdBodyOf(s));   // 搜索覆盖层生效后的正文，与渲染一致
-            const ti = title.toLowerCase().indexOf(ql);
-            const bi = body.toLowerCase().indexOf(ql);
-            if (ti === -1 && bi === -1) return;
-            let snippet = '';
-            if (ti === -1) {
-                const start = Math.max(0, bi - 24);
-                const end = Math.min(body.length, bi + q.length + 28);
-                snippet = (start > 0 ? '…' : '') + body.substring(start, bi)
-                    + '<mark>' + body.substring(bi, bi + q.length) + '</mark>'
-                    + body.substring(bi + q.length, end) + (end < body.length ? '…' : '');
-            }
-            hits.push({ s, snippet, inTitle: ti !== -1, markTitle: ti !== -1
-                ? title.substring(0, ti) + '<mark>' + title.substring(ti, ti + q.length) + '</mark>' + title.substring(ti + q.length)
-                : title });
+            const titleLower = title.toLowerCase();
+            const plain = prdPlainText(prdBodyOf(s));   // 覆盖层生效后的正文，与右侧渲染一致
+            const bodyLower = plain.toLowerCase();
+            // AND：每个关键词至少在本章标题或正文出现一次
+            if (!prdTerms.every(t => titleLower.indexOf(t) > -1 || bodyLower.indexOf(t) > -1)) return;
+            let count = 0;
+            prdTerms.forEach(t => { count += prdOcc(titleLower, t) + prdOcc(bodyLower, t); });
+            hits.push({ id: s.id, titleHtml: prdHi(title), snippet: prdSnippet(plain), count: count });
+            total += count;
         });
-        hits.sort((a, b) => (b.inTitle - a.inTitle) || (a.s.id < b.s.id ? -1 : 1));
+        prdHits = hits;
         if (!hits.length) {
             prdSearchResults.innerHTML = '<div class="prd-search-empty">无匹配章节，试试「顽固」「错因」「口径」</div>';
         } else {
-            prdSearchResults.innerHTML = hits.slice(0, 20).map(h =>
-                '<button type="button" class="prd-search-item" data-sec="' + h.s.id + '">'
-                + '<span class="prd-search-no">' + h.s.id + '</span>'
-                + '<span class="prd-search-txt"><b>' + h.markTitle + '</b>'
-                + (h.inTitle ? '' : '<em>' + h.snippet + '</em>') + '</span>'
-                + '</button>'
-            ).join('') + (hits.length > 20 ? '<div class="prd-search-more">共 ' + hits.length + ' 条匹配，仅显示前 20 条</div>' : '');
+            prdSearchResults.innerHTML = '<div class="prd-search-count">' + hits.length + ' 个章节 · ' + total + ' 处命中</div>'
+                + hits.map((h, i) =>
+                    '<button type="button" class="prd-search-item' + (i === 0 ? ' sel' : '') + '" data-sec="' + h.id + '" data-idx="' + i + '">'
+                    + '<span class="prd-search-no">' + h.id + '</span>'
+                    + '<span class="prd-search-txt"><b>' + h.titleHtml + '</b>'
+                    + (h.snippet ? '<em>' + h.snippet + '</em>' : '') + '</span>'
+                    + '<span class="prd-search-cnt">' + h.count + '</span>'
+                    + '</button>'
+                ).join('');
         }
-        prdSearchResults.classList.add('show');
+        if (refresh && !wasOpen) prdSearchResults.classList.remove('show');
+        else prdSearchResults.classList.add('show');
+        prdMarkBody();
+        prdMarkToc();
+    }
+
+    // 重渲（编辑保存 / 恢复默认 / 导入）后重放命中与高亮，不改变当前滚动位置
+    function prdSearchRefresh() {
+        if (!prdTerms.length) return;
+        const top = prdContent.scrollTop;
+        prdSearch(prdTerms.join(' '), true);
+        prdContent.scrollTop = top;
     }
 
     if (prdSearchInput) {
@@ -8538,15 +8681,28 @@ init();
             if (prdSearchInput.value) prdSearch(prdSearchInput.value);
         });
         prdSearchInput.addEventListener('keydown', (e) => {
+            const open = prdSearchResults && prdSearchResults.classList.contains('show');
             if (e.key === 'Escape') {
-                // 关键词已空：不拦截，让行给抽屉自身的 Esc（否则第二次 Esc 会被吞掉）
-                if (!prdSearchInput.value) return;
-                e.stopPropagation();   // 先清空搜索，不让 Esc 直接收起抽屉
+                if (open) { e.stopPropagation(); prdSearchResults.classList.remove('show'); return; }   // 先收浮层
+                if (!prdSearchInput.value) return;   // 关键词已空：让行给抽屉自身的 Esc
+                e.stopPropagation();                 // 再清关键词与高亮，不让 Esc 直接收起抽屉
                 prdSearchInput.value = '';
                 prdSearch('');
-            } else if (e.key === 'Enter') {
-                const first = prdSearchResults && prdSearchResults.querySelector('.prd-search-item');
-                if (first) first.click();
+                return;
+            }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                if (!prdHits.length) return;
+                e.preventDefault();
+                prdSearchSelect(prdHitIdx + (e.key === 'ArrowDown' ? 1 : -1));
+                if (!open) prdSearchResults.classList.add('show');
+                return;
+            }
+            if (e.key === 'Enter') {
+                if (!prdHits.length) return;
+                e.preventDefault();
+                const h = prdHits[prdHitIdx];
+                prdSearchSelect(prdHitIdx + 1);   // 下一次回车定位下一条
+                if (h) prdSearchGo(h.id);
             }
         });
     }
@@ -8561,8 +8717,7 @@ init();
         prdSearchResults.addEventListener('click', (e) => {
             const item = e.target.closest('.prd-search-item');
             if (!item) return;
-            prdSearchResults.classList.remove('show');
-            prdLocate(item.getAttribute('data-sec'));
+            prdSearchGo(item.getAttribute('data-sec'));
         });
     }
     // 点击搜索区以外任意位置收起结果下拉
@@ -8574,6 +8729,7 @@ init();
 
     function prdOpen(id) {
         prdDrawer.classList.add('open');
+        prdSyncDock();                                                     // 开发版：展开即让位
         if (prdSearchResults) prdSearchResults.classList.remove('show');   // 展开抽屉时收起搜索下拉
         if (id) {
             prdLocate(id);
@@ -8584,36 +8740,167 @@ init();
 
     function prdCloseDrawer() {
         prdDrawer.classList.remove('open');
+        prdSyncDock();   // 开发版：页面恢复全宽，body 的 margin-right 还原为原型原值
+        if (prdSearchResults) prdSearchResults.classList.remove('show');
     }
 
-    /* ---------- 抽屉宽度拖动调节（左边缘手柄） ---------- */
-    // 区间：min 360px ~ max 960px（同时受 CSS max-width 94vw 约束，取小值）；双击手柄复位默认 640px；宽度记忆在 localStorage
-    const PRD_WIDTH_KEY = 'xkStPrdWidth_v1';
-    const PRD_WIDTH_MIN = 360;
-    const PRD_WIDTH_DEFAULT = 640;
-    const PRD_WIDTH_MAX = 960;
+    /* ---------- 视图形态：评审版（悬浮）/ 开发版（停靠并排） ----------
+       评审版：抽屉悬浮在页面上方，页面零改动；开发版：抽屉停靠右侧，页面按同宽让位，两边并排对照。
+       形态切换入口为抽屉头部胶囊（PRD_MODE_SWITCH）；形态与两形态各自的宽度分别记忆在 localStorage。
+       形态差异只落在 html 的 prd-dock / prd-mode-dev / --prd-dock-w 与 body 的一条内联 margin-right 上：
+       不改原型 DOM 结构、不改 body 宽度、不缩放页面。 */
+    const PRD_VIEW_MODE = 'demo';         // 首次默认形态：'demo' 评审版 / 'dev' 开发版
+    const PRD_MODE_SWITCH = true;         // true = 头部显示形态胶囊，可来回切
+    const PRD_HOME_SECTION = 'XK-01';     // 无目标章节时默认定位的章节
+    const PRD_MODE_KEY = 'xkStPrdMode_phase1_v1';
+    const PRD_DRAWER_MIN_W = 360;
+    const PRD_DRAWER_MAX_W = 960;
+    const PRD_DRAWER_DEFAULT_DEMO = 640;
+    const PRD_DRAWER_DEFAULT_DEV = 720;
+    const PRD_DRAWER_WIDTH_KEY = 'xkStPrdDrawerW_phase1_v2';   // { demo, dev } 两形态各自的宽度
+    const PRD_WIDTH_KEY_V1 = 'xkStPrdWidth_v1';               // 旧版单值：并入评审版宽度
+    const PRD_DOCK_MIN_PAGE_W = 560;                          // 开发版给页面保留的最小宽度
+
+    const prdRoot = document.documentElement;
+    const prdModeBtn = document.getElementById('prdModeBtn');
+    const prdWidthTip = document.getElementById('prdWidthTip');
+    // 原型 body 原本的内联 margin-right：懒捕获，收起时按原值还原（不得写死成 0）
+    let prdBodyMR0 = null;
     let prdDragState = null;   // { startX, startWidth }
 
     const prdResizeHandle = document.getElementById('prdResizeHandle');
+    let prdMode = prdLoadMode();
+    let prdWidths = prdLoadWidths();
 
-    function prdMaxWidth() { return Math.min(PRD_WIDTH_MAX, window.innerWidth * 0.94); }
-    function prdClampWidth(w) { return Math.max(PRD_WIDTH_MIN, Math.min(w, prdMaxWidth())); }
-    function prdSetWidth(w) {
-        const cw = prdClampWidth(w);
-        prdDrawer.style.width = cw + 'px';
-        try { localStorage.setItem(PRD_WIDTH_KEY, String(cw)); } catch (err) { /* 隐私模式等存储不可用时忽略 */ }
+    function prdLoadMode() {
+        if (!PRD_MODE_SWITCH) return PRD_VIEW_MODE;   // 固定版式以配置为准，不读旧记忆
+        try {
+            const m = localStorage.getItem(PRD_MODE_KEY);
+            if (m === 'demo' || m === 'dev') return m;
+        } catch (err) { /* 存储受限时用默认形态 */ }
+        return PRD_VIEW_MODE;
     }
 
-    // 恢复记忆宽度（首次使用为默认 640px；记忆值越界时重新收敛到合法区间）
-    (function () {
-        const saved = Number(localStorage.getItem(PRD_WIDTH_KEY));
-        if (saved && saved >= PRD_WIDTH_MIN) prdDrawer.style.width = prdClampWidth(saved) + 'px';
-    })();
+    function prdLoadWidths() {
+        const def = { demo: PRD_DRAWER_DEFAULT_DEMO, dev: PRD_DRAWER_DEFAULT_DEV };
+        try {
+            const obj = JSON.parse(localStorage.getItem(PRD_DRAWER_WIDTH_KEY) || 'null');
+            if (obj && typeof obj === 'object') {
+                return { demo: Number(obj.demo) || def.demo, dev: Number(obj.dev) || def.dev };
+            }
+        } catch (err) { /* 忽略损坏记忆 */ }
+        try {
+            const legacy = Number(localStorage.getItem(PRD_WIDTH_KEY_V1));
+            if (legacy >= PRD_DRAWER_MIN_W) return { demo: legacy, dev: def.dev };
+        } catch (err) { /* 同上 */ }
+        return def;
+    }
 
-    // 视口变窄时（如旋转/缩放窗口）仅收敛渲染宽度，不覆盖记忆值
+    function prdPersistWidths() {
+        try { localStorage.setItem(PRD_DRAWER_WIDTH_KEY, JSON.stringify(prdWidths)); } catch (err) { /* 存储受限时静默 */ }
+    }
+
+    function prdDrawerWidth() {
+        const inline = parseFloat(prdDrawer.style.width);
+        if (Number.isFinite(inline) && inline > 0) return inline;
+        return prdWidths[prdMode] || PRD_DRAWER_DEFAULT_DEMO;
+    }
+
+    // 宽度上限：360~960px 且 ≤ 94vw；开发版再受「页面至少保留 PRD_DOCK_MIN_PAGE_W」约束
+    function prdMaxWidth() {
+        const cap = Math.min(PRD_DRAWER_MAX_W, window.innerWidth * 0.94);
+        if (prdMode !== 'dev') return cap;
+        return Math.max(PRD_DRAWER_MIN_W, Math.min(cap, window.innerWidth - PRD_DOCK_MIN_PAGE_W));
+    }
+
+    function prdClampWidth(w) {
+        return Math.max(PRD_DRAWER_MIN_W, Math.min(Math.round(w), prdMaxWidth()));
+    }
+
+    // 开发版实际让位宽度：窗口放不下（抽屉宽 + 页面 560px）时返回 0，抽屉退回悬浮覆盖，不把页面挤成窄条
+    function prdDockOffset() {
+        if (prdMode !== 'dev' || !prdDrawer.classList.contains('open')) return 0;
+        const w = Math.round(prdDrawer.getBoundingClientRect().width) || Math.round(prdDrawerWidth());
+        return window.innerWidth - w >= PRD_DOCK_MIN_PAGE_W ? w : 0;
+    }
+
+    // 当前窗口能否真正并排（与抽屉开合无关，供切形态时判定提示）
+    function prdCanDock() {
+        return window.innerWidth - Math.round(prdDrawerWidth()) >= PRD_DOCK_MIN_PAGE_W;
+    }
+
+    // 页面让位只改 body 的一条内联 margin-right + html 上的宽度变量；收起时还原为原型原值
+    function prdSyncDock() {
+        const dock = prdDockOffset();
+        if (prdBodyMR0 === null) prdBodyMR0 = document.body.style.marginRight || '';
+        prdRoot.style.setProperty('--prd-dock-w', dock + 'px');
+        document.body.style.marginRight = dock ? dock + 'px' : prdBodyMR0;
+        prdRoot.classList.toggle('prd-dock', dock > 0);
+        prdRoot.classList.toggle('prd-mode-dev', prdMode === 'dev');
+        prdRoot.classList.toggle('prd-drawer-open', prdDrawer.classList.contains('open'));
+    }
+
+    function prdSetWidth(w, persist) {
+        const cw = prdClampWidth(w);
+        prdDrawer.style.width = cw + 'px';
+        prdWidths[prdMode] = cw;
+        if (persist !== false) prdPersistWidths();
+        prdSyncDock();   // 开发版：页面宽度实时跟随抽屉
+    }
+
+    // 落实形态：胶囊高亮 + 该形态记忆宽度 + 页面让位
+    function prdApplyMode() {
+        if (prdModeBtn) {
+            prdModeBtn.hidden = !PRD_MODE_SWITCH;
+            prdModeBtn.querySelectorAll('[data-prd-mode]').forEach(el => {
+                el.classList.toggle('on', el.getAttribute('data-prd-mode') === prdMode);
+            });
+            prdModeBtn.title = PRD_MODE_SWITCH
+                ? '切换查看形态：评审版 = 抽屉悬浮在页面上方，不影响页面；开发版 = 抽屉停靠右侧，页面让位并排核对'
+                : '当前为' + (prdMode === 'dev' ? '开发版' : '评审版');
+        }
+        prdDrawer.style.width = prdClampWidth(prdWidths[prdMode]) + 'px';
+        prdSyncDock();
+    }
+
+    function prdSetMode(mode) {
+        if ((mode !== 'demo' && mode !== 'dev') || mode === prdMode) return;
+        prdMode = mode;
+        prdApplyMode();
+        if (PRD_MODE_SWITCH) {
+            try { localStorage.setItem(PRD_MODE_KEY, mode); } catch (err) { /* 同 */ }
+        }
+        if (mode === 'dev' && !prdCanDock()) {
+            prdToast('窗口宽度不足，抽屉暂时悬浮覆盖（开发版并排需给页面保留 ' + PRD_DOCK_MIN_PAGE_W + 'px）');
+        } else {
+            prdToast(mode === 'dev' ? '已切到开发版：抽屉停靠右侧，页面让位并排' : '已切到评审版：抽屉悬浮，页面不受影响');
+        }
+    }
+
+    if (prdModeBtn) {
+        prdModeBtn.addEventListener('click', (e) => {
+            const seg = e.target.closest('[data-prd-mode]');
+            prdSetMode(seg ? seg.getAttribute('data-prd-mode') : (prdMode === 'dev' ? 'demo' : 'dev'));
+        });
+    }
+
+    prdApplyMode();
+
+    /* ---------- 抽屉宽度拖动调节（左边缘手柄，两形态各自记忆） ---------- */
+    // 区间：360px ~ 960px 且 ≤ 94vw（开发版另受页面最小宽度限制）；
+    // 双击手柄复位当前形态默认宽度（评审版 640 / 开发版 720）；宽度存 localStorage，刷新沿用
+    function prdShowTip(w) {
+        if (!prdWidthTip) return;
+        prdWidthTip.textContent = Math.round(w) + 'px';
+        prdWidthTip.classList.add('show');
+    }
+
+    // 视口变化：宽度越界时只收敛渲染宽度（不覆盖记忆值），开发版重新判定还能否并排
     window.addEventListener('resize', () => {
-        const w = parseFloat(prdDrawer.style.width) || PRD_WIDTH_DEFAULT;
-        if (w > prdMaxWidth()) prdDrawer.style.width = prdMaxWidth() + 'px';
+        const w = prdDrawerWidth();
+        const cw = prdClampWidth(w);
+        if (cw !== Math.round(w)) prdDrawer.style.width = cw + 'px';
+        prdSyncDock();
     });
 
     if (prdResizeHandle) {
@@ -8623,23 +8910,29 @@ init();
             try { prdResizeHandle.setPointerCapture(e.pointerId); } catch (err) { /* 合成事件无真实指针，忽略 */ }
             prdResizeHandle.classList.add('prd-resizing');
             document.body.classList.add('prd-resizing');
+            prdShowTip(prdDragState.startWidth);
             e.preventDefault();
         });
-        // 抽屉锚定右缘：向左拖（clientX 减小）变宽，实时 clamp 到 [min, max] 区间
+        // 抽屉锚定右缘：向左拖（clientX 减小）变宽，实时 clamp 到合法区间
         prdResizeHandle.addEventListener('pointermove', (e) => {
             if (!prdDragState) return;
-            prdSetWidth(prdDragState.startWidth + (prdDragState.startX - e.clientX));
+            prdSetWidth(prdDragState.startWidth + (prdDragState.startX - e.clientX), false);
+            prdShowTip(prdDrawerWidth());
         });
         const prdEndDrag = (e) => {
             if (!prdDragState) return;
             prdDragState = null;
             prdResizeHandle.classList.remove('prd-resizing');
             document.body.classList.remove('prd-resizing');
+            if (prdWidthTip) prdWidthTip.classList.remove('show');
+            prdPersistWidths();   // 松手才写入记忆
             try { prdResizeHandle.releasePointerCapture(e.pointerId); } catch (err) { /* 同上 */ }
         };
         prdResizeHandle.addEventListener('pointerup', prdEndDrag);
         prdResizeHandle.addEventListener('pointercancel', prdEndDrag);
-        prdResizeHandle.addEventListener('dblclick', () => prdSetWidth(PRD_WIDTH_DEFAULT));
+        prdResizeHandle.addEventListener('dblclick', () => {
+            prdSetWidth(prdMode === 'dev' ? PRD_DRAWER_DEFAULT_DEV : PRD_DRAWER_DEFAULT_DEMO);
+        });
     }
 
     /* ---------- 手动编辑：编辑态切换 / 保存 / 恢复 / 导入导出 ---------- */
@@ -8995,17 +9288,22 @@ init();
     if (prdExportBtn) prdExportBtn.addEventListener('click', prdExport);
     if (prdImportBtn) prdImportBtn.addEventListener('click', prdImport);
 
-    // Esc：搜索下拉优先收起，其次编辑态取消编辑，再次弹窗让行，最后收起抽屉
+    // Esc 分层：编辑态 > 搜索浮层 > 关键词与高亮 > 其他浮层 > 收起抽屉
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         if (!prdDrawer.classList.contains('open')) return;
+        if (prdEditingId) {
+            const id = prdEditingId;
+            if (prdConfirmDiscard()) prdRerenderKeeping(id);
+            return;
+        }
         if (prdSearchResults && prdSearchResults.classList.contains('show')) {
             prdSearchResults.classList.remove('show');
             return;
         }
-        if (prdEditingId) {
-            const id = prdEditingId;
-            if (prdConfirmDiscard()) prdRerenderKeeping(id);
+        if (prdTerms.length) {
+            if (prdSearchInput) prdSearchInput.value = '';
+            prdSearch('');
             return;
         }
         if (prdAnyOverlayOpen()) return;

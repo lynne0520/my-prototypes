@@ -1,25 +1,11 @@
 <!DOCTYPE html>
-<!--
-  学科学情分析系统 · 一期独立分享版
-  构建时间: 2026-11-02 15:48（多文件工程版：2026-11-03 反向拆分）
-  范围: 学情汇总、知识点分析、学生追踪、关联诊断与教学建议。
-  边界: 不包含题目生成、组卷配置、mock 题干、保存题库或布置新练习。
-  形态: 多文件工程版（index.html + styles/*.css + js/app.js + vendor/echarts.min.js）。
-        shared 单文件分享版仍见《学科学情\学科学情_一期独立分享版.html》，双击即开。
-  离线: 样式、脚本、ECharts、Font Awesome 与 Outfit 字体全部本地，无外部网络请求。
-  数据: 原型演示数据；PRD 本地修改使用一期独立 localStorage 命名空间。
--->
 <html lang="zh-CN">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>学科学情分析系统 · 一期</title>
-    <link rel="stylesheet" href="styles/app.css">
-    <link rel="stylesheet" href="styles/fontawesome.css">
-    <link rel="stylesheet" href="styles/fonts.css">
-    <!-- ECharts 5.4.2：本地 vendor 副本，无外部网络请求 -->
-    <script data-prototype-owned data-proto-hotspot-bootstrap data-proto-review="hotspots">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学科学情 · 计算口径看板（本期）</title>
+<link rel="stylesheet" href="styles.css" />
+<script data-prototype-owned data-proto-hotspot-bootstrap data-proto-review="hotspots">
 /* 点击空白时短暂提示本次需求范围内的真实交互；未声明范围时不扫描整页。 */
 (() => {
     'use strict';
@@ -326,1075 +312,278 @@
 })();
 
 </script>
-<script src="vendor/echarts.min.js"></script>
 </head>
-
 <body>
-    <div class="app-shell">
-        <!-- Main Content Area -->
-        <div class="main-wrapper">
-            <!-- Top Navigation (Global) -->
-            <nav class="top-nav">
-                <div class="brand">
-                    <div class="logo-container"><i class="fas fa-bolt"></i></div>
-                    <div class="brand-text">
-                        <div class="brand-name">新教育</div>
-                        <div class="brand-sub">xinjiaoyu.com</div>
-                    </div>
-                </div>
-                <div class="top-nav-menu">
-                    <div class="top-nav-item">首页</div>
-                    <div class="top-nav-item">备课授课</div>
-                    <div class="top-nav-item">作业</div>
-                    <div class="top-nav-item">错题本</div>
-                    <div class="top-nav-item">题库卷库</div>
-                    <div class="top-nav-item active">学情分析</div>
-                    <div class="top-nav-item">考试</div>
-                    <div class="top-nav-item">试卷库</div>
-                    <div class="top-nav-item">资源库</div>
-                    <div class="top-nav-item">班级管理</div>
-                </div>
-                <div class="top-nav-actions">
-                    <div class="nav-grid-icon" title="应用中心"><i class="fas fa-th-large"></i></div>
-                    <div class="nav-divider"></div>
-                    <div class="user-entry">
-                        <div class="user-avatar"><i class="fas fa-user"></i></div>
-                        <span class="user-name">王老师</span>
-                        <i class="fas fa-chevron-down user-caret"></i>
-                    </div>
-                </div>
-            </nav>
 
-            <!-- Sub Navigation (secondary level) -->
-            <nav class="sub-nav">
-                <div class="sub-nav-item" data-view="school">校级报告</div>
-                <div class="sub-nav-item" data-view="class">班级报告</div>
-                <div class="sub-nav-item active" data-view="subject" id="subNavSubject">学科学情</div>
-                <div class="sub-nav-item" data-view="track" id="subNavTrack">学生追踪</div>
-            </nav>
+<header class="topbar">
+  <div class="topbar-main">
+    <div class="brand">
+      <span class="brand-tag">技术评审用</span>
+      <h1>学科学情 · 计算口径看板</h1>
+    </div>
+    <p class="topbar-sub">
+      本期范围：真实数据接入后的派生链（CALC-01 §7）、时间衰减模型（XK-06A）、均价类指标、达标率与顽固判定、热力演进、错因迁移（班级口径）。
+      已下线：学生学情主页签、学生追踪-知识点分析、环比体系、需关注名单与状态判定 V3.0。
+      不含二期：规则 6 方法聚合 / 规则 7 能力二分 / 规则 8 考法覆盖 / 方法·能力独立标签 / 跟进功能。
+    </p>
+  </div>
+  <div class="topbar-rules">
+    <div class="rule-card">
+      <b>铁律一 · 口径不互引</b>
+      <span>单场原值、算术平均、时间衰减加权是三类独立口径，各自只与同类比较。</span>
+    </div>
+    <div class="rule-card">
+      <b>铁律二 · 未知 ≠ 0</b>
+      <span>未考查、无证据、未学不进分子也不进分母，显示「—」。按 0 计入会系统性压低全部均值。</span>
+    </div>
+    <div class="rule-card">
+      <b>铁律三 · 阈值单点</b>
+      <span>全部阈值只在参数沙盘定义一次，页面文案、悬停、导出不得出现第二套数字。</span>
+    </div>
+  </div>
+  <div class="legend">
+    <span class="lg-title">口径色标</span>
+    <span class="chip q-raw">原值</span>
+    <span class="chip q-mean">算术平均</span>
+    <span class="chip q-w">时间衰减加权</span>
+    <span class="chip q-rule">判定 / 计数</span>
+    <span class="chip q-none">未知 · 不参与</span>
+  </div>
+</header>
 
-            <!-- Scrollable Content -->
-            <main class="content-body slide-up">
-                <!-- ===== 学科学情视图（sub-nav: 学科学情） ===== -->
-                <div id="subjectView">
-                <!-- Dashboard Filters -->
-                <header class="filter-bar">
-                    <!-- Left: basic dimensions -->
-                    <div class="filter-bar-left">
-                        <!-- 学年下拉：只展示学年，不展示各学年所带年级班级；查询范围恒取当前学年任教的班级，按所选学年回查历史作业与考试（映射规则见 PRD XK-02，页面不渲染） -->
-                        <div class="select-group">
-                            <select id="yearAuthSelect" title="教师任教学年；以当前学年任教班级为查询范围，回查所选学年的作业与考试数据">
-                                <option selected>2025-2026学年</option>
-                                <option>2024-2025学年</option>
-                                <option>2023-2024学年</option>
-                            </select>
-                        </div>
-                        <div class="cascade-group" id="gradeClassCascade">
-                            <button type="button" class="cascade-trigger" id="cascadeTrigger">
-                                <span id="cascadeValue">高二1班</span>
-                                <i class="fas fa-chevron-down"></i>
-                            </button>
-                            <div class="cascade-panel" id="cascadePanel">
-                                <ul class="cascade-col" id="cascadeGrades">
-                                    <li data-grade="高一">高一</li>
-                                    <li data-grade="高二">高二</li>
-                                    <li data-grade="高三">高三</li>
-                                </ul>
-                                <ul class="cascade-col" id="cascadeClasses">
-                                    <!-- 班级列表动态生成 -->
-                                </ul>
-                            </div>
-                        </div>
-                        <!-- 学科下拉：演示为三学科教务权限（数学 / 语文 / 英语）。数学有完整知识体系；语文有任务、有批改但无知识体系，切过去走「无知识点」空态；英语本周期没有任何作业考试，切过去走「无数据」空态（口径见 PRD XK-13），不出现「无可选学科」 -->
-                        <div class="select-group">
-                            <select id="subjectSelect" title="教师教务权限内的学科（演示：数学 / 语文 / 英语）">
-                                <option selected>数学</option>
-                                <option>语文</option>
-                                <option>英语</option>
-                            </select>
-                        </div>
-                    </div>
+<nav class="toc" id="toc">
+  <a href="#map">01 计算地图</a>
+  <a href="#traces">02 复算卡</a>
+  <a href="#sandbox">03 参数沙盘</a>
+  <a href="#pitfalls">04 坑清单</a>
+  <a href="#asserts">05 断言清单</a>
+</nav>
 
-                    <!-- Right: 时间范围与学情来源合并入口（外部只回显，档位/日期/勾选统一在弹窗内一次设定） -->
-                    <div class="filter-bar-right">
-                        <button type="button" class="filter-count filter-scope" id="filterCount"
-                            title="设置统计时间范围与学情来源（与下方明细同口径）">
-                            <i class="fas fa-calendar-day"></i>
-                            <span class="filter-scope-range" id="filterRangeText">2026年9月</span>
-                            <span class="filter-scope-sep">·</span>
-                            <span class="filter-scope-count" id="filterCountText">已选 20 份</span>
-                            <i class="fas fa-chevron-down filter-scope-caret"></i>
-                        </button>
-                        <!-- 掌握程度设置：对整体学科学情生效，与学情来源同级放筛选栏；入口随角色权限切换（学科组长及以上可改，其余只读） -->
-                        <div class="filter-setup" id="btnMasterySetup" role="button" tabindex="0">
-                            <i class="fas fa-cog" id="masterySetupIcon"></i>
-                            <span id="masterySetupText">设置掌握程度</span>
-                                                    </div>
-                        <span class="prd-badge" data-prd="XK-02" title="查看 PRD XK-02：顶部筛选栏">XK-02</span>
-                    </div>
-                </header>
+<main>
 
-                <!-- 主页签：学情汇总 / 知识点分析（filter-bar 下的内容分两个页签） -->
-                <div class="subject-main-tabs" id="subjectMainTabs">
-                    <span class="subject-main-tab active" data-main-tab="summary">学情汇总</span>
-                    <span class="subject-main-tab" data-main-tab="analysis">知识点分析</span>
-                    <!-- 维度子导航：仅「知识点分析」页签激活且维度 ≥2 时展开（chip 由 JS 渲染）；单维度学科不渲染不占位 -->
-                    <div class="dim-group dim-collapsed" id="dimGroup">
-                        <span class="dim-divider"></span>
-                        <div class="dim-chips" id="dimChipGroup">
-                            <!-- Injected by JS -->
-                        </div>
-                        <span class="prd-badge" data-prd="XK-05" title="查看 PRD XK-05：维度切换与摘要卡">XK-05</span>
-                    </div>
-                    <span class="prd-badge" data-prd="XK-03" title="查看 PRD XK-03：主页签">XK-03</span>
-                </div>
+<!-- ============ 01 计算地图 ============ -->
+<section id="map" class="sec">
+  <div class="sec-head">
+    <h2><span class="sec-no">01</span>计算地图</h2>
+    <p class="sec-desc">四条数据流，每条从左到右走完全程。审查方法：任选一条链，从最左格问到最右格；每格只允许使用自己那个色的口径。跨色引用即为缺陷。</p>
+  </div>
 
-                <!-- 页签面板：学情汇总（周期学情概览，默认激活） -->
-                <div class="subject-tab-panel" id="summaryTabPanel">
-                <!-- Period Overview Section（整合自班级周期分析报告） -->
-                <section class="section-container" id="periodOverviewSection">
-                    <div class="section-header">
-                        <div class="section-title">
-                            周期学情概览<span class="prd-badge" data-prd="XK-04" title="查看 PRD XK-04：周期学情概览">XK-04</span>
-                        </div>
-                        <div class="header-actions">
-                            <span class="section-hint" id="periodStatHint">统计区间：2026-W38（09-14 ~ 09-20） · 纳入 6 次任务</span>
-                        </div>
-                    </div>
-                    <!-- 周期指标（迁移自校级学情报告平台 · 周期指标卡） -->
-                    <div class="period-kpi-grid" id="periodKpiGrid">
-                        <!-- Injected by JS -->
-                    </div>
-
-                    <div class="period-layout">
-                        <div class="period-chart-panel">
-                            <div id="periodTrendChart" style="height: 320px;"></div>
-                            <div class="chart-legend">
-                                <span class="legend-item"><i class="legend-dot"
-                                        style="background:#3b82f6"></i>本班得分率</span>
-                                <span class="legend-item"><i class="legend-dot"
-                                        style="background:#94a3b8"></i>年级得分率</span>
-                                <span class="legend-item"><i class="legend-shape">▲</i>考试<i
-                                        class="legend-shape" style="margin-left:6px">●</i>作业</span>
-                            </div>
-                        </div>
-                        <div class="period-insight-panel">
-                            <h4 class="panel-title">周期结论</h4>
-                            <div class="insight-list" id="periodInsightList"></div>
-                        </div>
-                    </div>
-
-                    <!-- 期间任务清单（迁移自校级学情报告平台 · 班级周期分析报告第 3 节） -->
-                    <div class="task-list-block" id="periodTaskBlock">
-                        <h4 class="panel-title">任务列表</h4>
-                        <div id="periodTaskTableWrap">
-                            <!-- Injected by JS -->
-                        </div>
-                    </div>
-                </section>
-                </div><!-- /#summaryTabPanel -->
-
-                <!-- 页签面板：知识点分析（维度子导航已内嵌主页签栏，此面板不再有独立维度行） -->
-                <div class="subject-tab-panel" id="analysisTabPanel" hidden>
-                <!-- 分析内容区：章节目录仅位于分析明细模块内（无知识点 E1 时整块让位给空态卡） -->
-                <div class="content-inner-layout" id="analysisContent">
-                    <!-- Main Dynamic Pane -->
-                    <div class="right-content-pane">
-                        <!-- Summary Cards -->
-                        <section class="summary-grid">
-                            <div class="glass-card" id="cardSummary1">
-                                <div class="card-content">
-                                    <h3 id="summaryTitle1">考核项数量</h3>
-                                    <div class="value"><span id="valSummary1">10</span><span
-                                            class="value-unit">个</span></div>
-                                </div>
-                            </div>
-                            <div class="glass-card" id="cardSummary2">
-                                <div class="card-content">
-                                    <h3 id="summaryTitle2">未掌握数量</h3>
-                                    <div class="value"><span id="valSummary2">4</span><span
-                                            class="value-unit">个</span><span class="badge badge-danger"
-                                            id="badgeMasteryThreshold">得分率 &lt; 60%</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <!-- 一期隐藏：共性错题摘要卡（二期随错题模块一并恢复，去掉 hidden 即可） -->
-                            <div class="glass-card" id="cardSummary3" hidden>
-                                <div class="card-content">
-                                    <h3 id="summaryTitle3">共性错题数</h3>
-                                    <div class="value"><span id="valSummary3">104</span><span
-                                            class="value-unit">道</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <!-- 一期隐藏：班级平均得分率 / 年级平均得分率摘要卡（结构与写值逻辑保留，恢复时去掉这两处 hidden 即可） -->
-                            <div class="glass-card" id="cardSummary4" hidden>
-                                <div class="card-content">
-                                    <h3>班级平均得分率</h3>
-                                    <div class="value"><span id="valSummary4">71.1</span><span
-                                            class="value-unit">%</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <!-- 年级平均得分率（原设计随班级筛选联动：选中具体班级 → 与班级卡并列；全部班级 → 仅本卡；一期一并隐藏） -->
-                            <div class="glass-card" id="cardSummary6" hidden>
-                                <div class="card-content">
-                                    <h3 id="summaryTitle6">年级平均得分率</h3>
-                                    <div class="value"><span id="valSummary6">70</span><span
-                                            class="value-unit">%</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="glass-card" id="cardSummary5">
-                                <div class="card-content">
-                                    <h3 id="summaryTitle5">顽固薄弱项</h3>
-                                    <div class="value"><span id="valSummary5">2</span><span
-                                            class="value-unit">个</span><span class="badge badge-danger"
-                                            id="badgeStubbornRule">≥3次失分率≥40%</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- 一期隐藏：共性错题历史数据模块；本分享版不提供题目生成或组卷操作。 -->
-                        <section class="section-container" id="mistakeSection" hidden>
-                            <div class="section-header">
-                                <div class="section-title">
-                                    班级共性错题
-                                </div>
-                                <div class="header-actions">
-                                    <span class="mistake-sel-info" id="mistakeSelInfo">已选 0 道</span>
-                                    <span class="section-hint" style="font-weight: 400;">口径：班级得分率 ≤60% · 来自周期内已选任务</span>
-                                </div>
-                            </div>
-                            <div class="table-scroll-wrap">
-                                <table class="analysis-table mistake-table">
-                                    <thead>
-                                        <tr>
-                                            <th class="ck-cell"><input type="checkbox" id="mistakeCheckAll" title="全选">
-                                            </th>
-                                            <th>题目</th>
-                                            <th>来源</th>
-                                            <th>班级得分率 (%)</th>
-                                            <th>年级得分率 (%)</th>
-                                            <th id="mistakeKpTh">关联知识点</th>
-                                            <th>操作</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="mistakeListBody"></tbody>
-                                </table>
-                            </div>
-                        </section>
-
-                        <!-- Analysis Section -->
-                        <section class="section-container analysis-section" id="analysisSection">
-                            <div class="section-header">
-                                <div class="analysis-heading">
-                                    <div class="section-title">
-                                        <span id="sectionTitleText">知识点分析明细</span><span class="prd-badge" data-prd="XK-06" title="查看 PRD XK-06：知识点分析明细">XK-06</span><span class="prd-badge" data-prd="XK-06A" title="查看 PRD XK-06A：周期得分率与时间衰减模型">算法</span>
-                                    </div>
-                                    <button type="button" class="chapter-toggle" id="btnToggleChapters"
-                                        aria-controls="chapterSidebar" aria-expanded="true" aria-label="收起目录">
-                                        <i class="fas fa-outdent" aria-hidden="true"></i>
-                                        <span>收起目录</span>
-                                    </button>
-                                </div>
-                                <div class="header-actions">
-                                    <div class="segmented-control" style="margin-bottom: 0;">
-                                        <button class="segment-btn active" id="btnTree">树状图</button>
-                                        <button class="segment-btn" id="btnHeat">热力演进<span class="kpi-tip" tabindex="0" data-tip="单元格数值 = 班级失分率%，越红越严重（得分率 = 100 − 失分率）；「·」= 该场未考查；顽固 = ≥3 次失分率 ≥40%；累计 = 有效场次均值；「判定」列 = 本行走势自动结论；行悬停可读整行解读">?</span></button>
-                                        <button class="segment-btn" id="btnTable">表格</button>
-                                        <button class="segment-btn" id="btnGraph">关联图谱</button>
-                                    </div>
-                                    <div class="segmented-control kg-only" style="margin-bottom: 0;">
-                                        <button class="segment-btn active" id="kgBtnForce">力导向</button>
-                                        <button class="segment-btn" id="kgBtnRadial">放射</button>
-                                    </div>
-                                    <span class="action-link kg-only" id="kgBtnFit"><i class="fas fa-expand"></i>
-                                        适应画布</span>
-                                    <div class="action-links">
-                                        <span class="action-link" id="btnExport"><i class="fas fa-download"></i>
-                                            导出</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="analysis-layout" id="analysisLayout">
-                                <!-- 左：统一目录（数据驱动，按当前维度渲染一级节点过滤器，四视图共用） -->
-                                <aside class="kg-side" id="chapterSidebar">
-                                    <div class="kg-side-header">
-                                        <span id="dirTitle">知识模块</span>
-                                        <span class="kg-side-count" id="kgModuleCount">11/11</span>
-                                    </div>
-                                    <!-- 范围开关：默认仅显示周期学情包含的知识点模块（零覆盖模块整棵隐藏）；勾选后显示维度下全部知识点 -->
-                                    <label class="kg-check kg-showall" id="kgShowAllWrap" title="默认仅显示周期学情包含的知识点模块（零覆盖模块整棵隐藏）；勾选后显示维度下全部知识点（未检测/未学灰色标识）。统计口径不随开关变化">
-                                        <input type="checkbox" id="kgShowAll"> 查看全部知识点
-                                    </label>
-                                    <div class="kg-module-list" id="kgModuleList">
-                                        <!-- Injected by JS -->
-                                    </div>
-                                </aside>
-
-                                <div class="analysis-main">
-                                    <!-- Tree View -->
-                                    <div id="treeView">
-                                        <div id="kpTreeChart" class="chart-container"></div>
-                                        <!-- 掌握程度图例：随「设置掌握程度」3/4 档实时生成（色块与节点着色同源）；灰色 = 无本期作答证据 -->
-                                        <div class="tree-legend" id="treeLegend"></div>
-                                    </div>
-
-                                    <!-- Heat Evolution View（整合自周期报告：考核项 × 任务失分率矩阵） -->
-                                    <div id="heatView" style="display: none;">
-                                        <!-- Injected by JS -->
-                                    </div>
-
-                                    <!-- Table View (Hidden by default) -->
-                                    <div id="tableView" style="display: none;">
-                                        <div class="table-tabs" id="kpTableTabs">
-                                            <span class="active" data-mode="0">全部</span>
-                                            <span data-mode="1">一级知识点</span>
-                                            <span data-mode="2">二级知识点</span>
-                                            <span data-mode="3">三级知识点</span>
-                                        </div>
-                                        <table class="analysis-table">
-                                            <thead id="kpTableHead">
-                                                <!-- Injected by JS -->
-                                            </thead>
-                                            <tbody id="kpTableBody">
-                                                <!-- Data will be injected here -->
-                                            </tbody>
-                                        </table>
-                                    </div>
-
-                                    <!-- 图谱工具栏：深度 / 标签策略 / 仅看关联（仅关联图谱视图显示；
-                                         置于目录右侧主区顶部，不横跨目录上方；关系类型筛选已下线，画布关系固定按默认口径渲染） -->
-                                    <div class="kg-toolbar kg-only" id="kgToolbar">
-                                        <div class="kg-toolbar-group">
-                                            <span class="kg-toolbar-label">深度</span>
-                                            <div class="kg-chip-group" id="kgDepthGroup">
-                                                <span class="kg-chip" data-depth="1">一级</span>
-                                                <span class="kg-chip" data-depth="2">二级</span>
-                                                <span class="kg-chip active" data-depth="3">三级</span>
-                                            </div>
-                                        </div>
-                                        <div class="kg-toolbar-group">
-                                            <span class="kg-toolbar-label">标签</span>
-                                            <!-- 文字说明显示策略：简洁=仅一、二级；自动=全部显示并自动隐藏重叠标签；全显=强制全显示不隐藏 -->
-                                            <div class="kg-chip-group" id="kgLabelGroup">
-                                                <span class="kg-chip active" data-label="compact" title="仅显示一、二级知识点文字，三级不显示">简洁</span>
-                                                <span class="kg-chip" data-label="auto" title="全部知识点显示文字，标签互相重叠时自动隐藏">自动</span>
-                                                <span class="kg-chip" data-label="all" title="强制显示全部知识点文字，重叠也不隐藏">全显</span>
-                                            </div>
-                                        </div>
-                                        <label class="kg-check"><input type="checkbox" id="kgOnlyRelated"> 仅看有关联的知识点</label>
-                                        <div class="kg-stat" id="kgStat"></div>
-                                    </div>
-
-                                    <!-- KG View（关联图谱：多关系 + 力导向/放射布局） -->
-                                    <div id="kgView" style="display: none;">
-                                        <div class="kg-canvas-wrap">
-                                            <div id="kgChart"></div>
-                                        </div>
-                                        <div class="chart-legend" id="kgLegend">
-                                            <!-- Injected by JS -->
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- 右：选中节点详情（仅关联图谱视图显示） -->
-                                <aside class="kg-detail kg-only" id="kgDetailPanel">
-                                    <!-- Injected by JS -->
-                                </aside>
-                            </div>
-                        </section>
-                        
-                        
-                        <!-- KG Diagnosis Section（迁移自校级学情报告平台 · 班级周期分析报告）
-                             含 5 个子模块：顽固薄弱 / 前序断层 / 易混淆 / 易错点 / 已达标 -->
-                        <section class="section-container" id="kgDiagnosisSection">
-                            <div class="section-header">
-                                <div class="section-title">
-                                    知识图谱诊断<span class="prd-badge" data-prd="XK-07" title="查看 PRD XK-07：知识图谱诊断">XK-07</span>
-                                </div>
-                                <div class="header-actions">
-                                    <span class="section-hint" style="font-weight: 400;">基于知识图谱关系的聚合诊断</span>
-                                </div>
-                            </div>
-
-                            <!-- 诊断标签条：计数徽章保留一屏总览能力；计数为 0 的标签灰显但仍可查看空态 -->
-                            <div class="kg-diag-tabs" id="kgDiagTabs" role="tablist">
-                                <button type="button" class="kg-diag-tab active" data-diag="stub" role="tab"
-                                    aria-selected="true">
-                                    顽固薄弱
-                                    <span class="kg-diag-count" id="kgStubCount">0</span>
-                                </button>
-                                <button type="button" class="kg-diag-tab" data-diag="fault" role="tab"
-                                    aria-selected="false">
-                                    前序断层
-                                    <span class="kg-diag-count" id="kgFaultCount">0</span>
-                                </button>
-                                <button type="button" class="kg-diag-tab" data-diag="conf" role="tab"
-                                    aria-selected="false">
-                                    易混淆
-                                    <span class="kg-diag-count" id="kgConfCount">0</span>
-                                </button>
-                                <button type="button" class="kg-diag-tab" data-diag="pit" role="tab"
-                                    aria-selected="false">
-                                    易错点
-                                    <span class="kg-diag-count" id="kgPitCount">0</span>
-                                </button>
-                                <button type="button" class="kg-diag-tab" data-diag="ach" role="tab"
-                                    aria-selected="false">
-                                    已达标
-                                    <span class="kg-diag-count" id="kgAchCount">0</span>
-                                </button>
-                                <span class="kg-diag-overview" id="kgDiagOverview"></span>
-                            </div>
-
-                            <div class="kg-diag-panels">
-                                <!-- 1. 顽固薄弱知识点 -->
-                                <div class="kg-diag-panel active" data-diag="stub" role="tabpanel">
-                                    <div class="kg-diag-bd" id="kgStubList"></div>
-                                </div>
-
-                                <!-- 2. 前序断层归因 TOP -->
-                                <div class="kg-diag-panel" data-diag="fault" role="tabpanel">
-                                    <div class="kg-diag-bd" id="kgFaultList"></div>
-                                </div>
-
-                                <!-- 3. 易混淆知识点 -->
-                                <div class="kg-diag-panel" data-diag="conf" role="tabpanel">
-                                    <div class="kg-diag-bd" id="kgConfList"></div>
-                                </div>
-
-                                <!-- 4. 易错点 -->
-                                <div class="kg-diag-panel" data-diag="pit" role="tabpanel">
-                                    <div class="kg-diag-bd" id="kgPitList"></div>
-                                </div>
-
-                                <!-- 5. 已达标与进步（正向展示：存量认可 + 增量可见，增强成就感） -->
-                                <div class="kg-diag-panel" data-diag="ach" role="tabpanel">
-                                    <div class="kg-diag-bd">
-                                        <div class="kg-ach-summary" id="kgAchSummary"></div>
-                                        <div class="kg-ach-group">
-                                            <div class="kg-ach-group-hd"><i class="fas fa-arrow-trend-up"></i>本周期正向变化<span class="kg-ach-group-cnt" id="kgAchTrendCnt"></span></div>
-                                            <div class="kg-ach-trend" id="kgAchTrend"></div>
-                                        </div>
-                                        <div class="kg-ach-group">
-                                            <div class="kg-ach-group-hd"><i class="fas fa-crown"></i><span id="kgAchSkilledTitle">熟练掌握</span><span class="kg-ach-group-cnt" id="kgAchSkilledCnt"></span></div>
-                                            <div class="kg-ach-chips" id="kgAchSkilledChips"></div>
-                                            <span class="kg-ach-more" id="kgAchSkilledMore" hidden></span>
-                                        </div>
-                                        <div class="kg-ach-group">
-                                            <div class="kg-ach-group-hd"><i class="fas fa-circle-check"></i><span id="kgAchPassedTitle">达标</span><span class="kg-ach-group-cnt" id="kgAchPassedCnt"></span></div>
-                                            <div class="kg-ach-chips" id="kgAchPassedChips"></div>
-                                            <span class="kg-ach-more" id="kgAchPassedMore" hidden></span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- Cause Structure Section（整合自班级周期分析报告） -->
-                        <section class="section-container" id="causeSection">
-                            <div class="section-header">
-                                <div class="section-title">
-                                    错因结构分析<span class="prd-badge" data-prd="XK-08" title="查看 PRD XK-08：错因结构分析">XK-08</span>
-                                </div>
-                                <div class="header-actions">
-                                    <span class="section-hint">各次任务失分归因占比 · 首尾对比识别错因迁移 · <em style="font-style:normal; color:var(--warning);">仅主观题智批支持错因分析</em></span>
-                                </div>
-                            </div>
-                            <div class="cause-layout" id="causeLayout">
-                                <div class="cause-chart-panel">
-                                    <div id="causeStackChart" style="height: 340px;"></div>
-                                    <div class="chart-legend" id="causeLegend"></div>
-                                </div>
-                                <div class="cause-insight-panel">
-                                    <h4 class="panel-title"> 关键发现</h4>
-                                    <div class="insight-list" id="causeFindingList"></div>
-                                    <p class="cause-insight-note"><i class="fas fa-circle-info"></i>升降与幅度由<b>首末占比差</b>判定；「逐场持续 / 波动」由<b>逐场占比序列的相邻差分</b>判定（与堆叠图同源），并非仅凭首末两点推断。</p>
-                                </div>
-                            </div>
-                            <!-- 错因空态 E2（PRD XK-13）：错因只来自智批标注，没有就整块换占位卡，不画空坐标轴 -->
-                            <div class="empty-state empty-state--inline" id="causeEmptyState" hidden>
-                                <img class="empty-state-img" src="assets/empty-no-data.png" alt="暂无错因数据" draggable="false">
-                                <p class="empty-state-title">暂无数据，仅主观题智批支持</p>
-                                <p class="empty-state-desc">所选任务的成绩来自登分或尚未标注错因，无法生成错因构成与迁移分析。</p>
-                            </div>
-                        </section>
-
-                        <!-- 教学建议（规则表驱动：汇总本页诊断结论为可执行动作，数据依据随维度联动） -->
-                        <section class="section-container" id="teachAdviceSection">
-                            <div class="section-header">
-                                <div class="section-title">
-                                    教学建议<span class="prd-badge" data-prd="XK-09" title="查看 PRD XK-09：教学建议">XK-09</span>
-                                </div>
-                                <div class="header-actions">
-                                    <span class="section-hint" style="font-weight: 400;">基于周期概览 / 图谱诊断 / 错因分析汇总 · 每条附数据依据与直达入口</span>
-                                </div>
-                            </div>
-                            <div class="advice-list" id="teachAdviceList"></div>
-                            <!-- 综合教学建议：汇总上方建议为一周期教学路径、关注范围与使用场景。 -->
-                            <div class="advice-summary" id="teachAdviceSummary"></div>
-                        </section>
-
-                    </div>
-                </div>
-
-                <!-- 无知识点 · E1（口径见 PRD XK-13）：只让「知识点分析」页签让位，「学情汇总」照常有数据。
-                     有任务有批改但无知识点（体系未接入 / 题目未关联），因此整块不出知识点图表，也不给 0。
-                     只有图 + 一句主文案：不带模块标题与 XK-13 徽章（本页签已是「知识点分析」，再标一遍即重复），
-                     也不带补充说明（两种原因对教师都指向同一动作「先把知识点设置好」，多写一行只是噪音）。
-                     E0 现在同样是「图 + 一句话」两层，两者只在作用范围（整页 / 单个页签）与触发条件上不同 -->
-                <div class="empty-state" id="analysisEmptySection" hidden>
-                    <img class="empty-state-img" src="assets/empty-no-data.png" alt="暂无知识点数据" draggable="false">
-                    <p class="empty-state-title" id="analysisEmptyTitle">暂无知识点，请先设置</p>
-                </div>
-                </div><!-- /#analysisTabPanel -->
-
-                <!-- 页面级空态 · E0 无数据（口径见 PRD XK-13）：学情汇总与知识点分析两个页签都无内容时使用。
-                     只有这一级会遮掉学科主页签；无知识点（E1）已改为只让位知识点分析页签，见 #analysisEmptySection。
-                     与 E1 同构：不带模块标题与 XK-13 徽章（此时上下文由筛选栏里的学科 / 时间 / 班级提供，
-                     再标一遍「学情分析」只是复述），也不带补充说明——「本周期没有任务」教师无从处置，
-                     写出来只是复述主文案。唯一例外是「已取消全部勾选」：那是教师自己造成的、且能自行改回，
-                     故由 renderPageEmpty 给一句说明 + 「重新选择任务」按钮 -->
-                <div class="empty-state" id="pageEmptySection" hidden>
-                    <img class="empty-state-img" src="assets/empty-no-data.png" alt="暂无数据" draggable="false">
-                    <p class="empty-state-title" id="pageEmptyTitle">当前统计范围暂无数据</p>
-                    <p class="empty-state-desc" id="pageEmptyDesc" hidden></p>
-                    <button type="button" class="empty-state-btn" id="btnReselectTasks" hidden>重新选择任务</button>
-                </div>
-                </div><!-- /#subjectView -->
-
-                <!-- ===== 学生追踪视图（sub-nav: 学生追踪，依据原型截图还原） ===== -->
-                <div id="studentTrackView" hidden>
-                    <div class="st-layout">
-                        <!-- 左侧：学生列表 -->
-                        <aside class="st-sidebar">
-                            <div class="st-side-tools">
-                                <label class="st-side-filter">
-                                    <i class="fas fa-filter"></i>
-                                    <select id="stGroupFilter" title="学生分组">
-                                        <option value="all">全部</option>
-                                        <option value="starred">星标学生</option>
-                                    </select>
-                                </label>
-                                <div class="st-side-search">
-                                    <i class="fas fa-search"></i>
-                                    <input type="text" id="stSearchInput" placeholder="输入学生姓名/学号">
-                                </div>
-                                <span class="prd-badge" data-prd="ST-01" title="查看 PRD ST-01：学生列表">ST-01</span>
-                            </div>
-                            <ul class="st-student-list" id="stStudentList">
-                                <!-- Injected by JS -->
-                            </ul>
-                        </aside>
-
-                        <!-- 右侧：学生详情主区 -->
-                        <section class="st-main">
-                            <header class="st-header">
-                                <!-- 标题行：星标 + 姓名 + 学号 | 数据页签（作业/考试/错题本）同行，竖线间隔，节省纵向空间 -->
-                                <div class="st-title-row">
-                                    <button class="st-star starred" id="stStarBtn" title="收藏学生"><i class="fas fa-star"></i></button>
-                                    <span class="st-name" id="stStudentName">刘鸿锦</span>
-                                    <span class="st-no" id="stStudentNo">(40313)</span>
-                                    <span class="st-title-divider" aria-hidden="true"></span>
-                                    <nav class="st-data-tabs" id="stDataTabs">
-                                        <span class="st-data-tab active" data-tab="homework">作业</span>
-                                        <span class="st-data-tab" data-tab="exam">考试</span>
-                                        <span class="st-data-tab" data-tab="mistake">错题本</span>
-                                        <span class="prd-badge" data-prd="ST-02" title="查看 PRD ST-02：学生头部与数据页签">ST-02</span>
-                                    </nav>
-                                </div>
-                            </header>
-
-                            <!-- ===== 作业视图（截图主还原目标） ===== -->
-                            <div class="st-view" id="stViewHomework">
-                                <div class="st-card">
-                                    <!-- 筛选工具行 -->
-                                    <div class="st-toolbar">
-                                        <select class="st-select" id="stGradeSelect">
-                                            <option>高一</option>
-                                            <option>高二</option>
-                                            <option>高三</option>
-                                        </select>
-                                        <div class="st-subject-switch" id="stSubjectSwitch">
-                                            <span class="st-sub-chip active" data-subject="英语">英语</span>
-                                            <span class="st-sub-chip" data-subject="物理">物理</span>
-                                        </div>
-                                        <div class="st-date-wrap">
-                                            <div class="st-date-display" id="stDateDisplay" title="统计时间范围">
-                                                <i class="far fa-calendar-alt"></i>
-                                                <span id="stDateText">2026-03-29 ~ 2026-09-29</span>
-                                                <i class="fas fa-chevron-down"></i>
-                                            </div>
-                                            <div class="st-date-pop" id="stDatePop">
-                                                <div class="st-date-row">
-                                                    <input type="date" id="stDateStart" value="2026-03-29">
-                                                    <span>~</span>
-                                                    <input type="date" id="stDateEnd" value="2026-09-29">
-                                                </div>
-                                                <div class="st-date-actions">
-                                                    <button class="st-mini-btn ghost" id="stDateReset">重置</button>
-                                                    <button class="st-mini-btn primary" id="stDateApply">确定</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <label class="st-rank-check" title="显示/隐藏班名列">
-                                            <input type="checkbox" id="stRankToggle" checked>
-                                            <span>显示排名</span>
-                                        </label>
-                                        <span class="st-toolbar-spacer"></span>
-                                        <span class="st-export" id="stExportBtn"><i class="fas fa-download"></i> 导出</span>
-                                        <button class="st-ebook" id="stEbookBtn">电子作业本</button>
-                                    </div>
-
-                                    <!-- 作业表格 -->
-                                    <div class="st-table-wrap">
-                                        <table class="st-table" id="stHwTable">
-                                            <thead>
-                                                <tr>
-                                                    <th>学科</th>
-                                                    <th class="st-th-name">作业名称</th>
-                                                    <th>提交日期</th>
-                                                    <th class="st-col-rank">班名</th>
-                                                    <th>满分</th>
-                                                    <th>得分</th>
-                                                    <th>均分差</th>
-                                                    <th>得分率</th>
-                                                    <th>操作</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody id="stHwBody">
-                                                <!-- Injected by JS -->
-                                            </tbody>
-                                        </table>
-                                    </div>
-
-                                    <div class="st-note">说明：师生作业列表展示可能存在差异，教师可实时查看所有已扫描作业；学生端仅展示本人已扫作业，未扫作业需班级扫描率达50%才可见。</div>
-
-                                    <div class="st-pagination" id="stHwPagination">
-                                        <!-- Injected by JS -->
-                                    </div>
-                                </div>
-
-                                <!-- 得分变化曲线 -->
-                                <div class="st-card st-chart-card">
-                                    <div class="st-chart-head">
-                                        <div class="st-chart-title-group">
-                                            <h3 class="st-chart-title">得分变化曲线</h3>
-                                            <div class="st-chart-subject" id="stChartSubject">
-                                                <span class="st-chart-sub-label">学科：</span>
-                                                <span class="st-chart-sub active" data-subject="英语">英语</span>
-                                                <span class="st-chart-sub" data-subject="物理">物理</span>
-                                            </div>
-                                        </div>
-                                        <select class="st-select st-metric" id="stMetricSelect" title="图表指标">
-                                            <option value="score">得分</option>
-                                            <option value="rate">得分率</option>
-                                        </select>
-                                    </div>
-                                    <div id="stTrendChart" style="height: 320px;"></div>
-                                </div>
-                            </div>
-
-                            <!-- ===== 考试视图（依据原型截图还原：最近考试汇总 / 学科成绩柱状图 / 历次学情统计） ===== -->
-                            <div class="st-view" id="stViewExam" hidden>
-                                <!-- 1. 最近考试成绩汇总 -->
-                                <div class="st-card st-exam-card">
-                                    <div class="st-exam-sec-title">1. 最近考试成绩汇总</div>
-                                    <div class="st-exam-latest">
-                                        <div class="st-exam-latest-info">
-                                            <span class="st-exam-name" id="stExamLatestName">0924测试1</span>
-                                            <span class="st-exam-trend up" id="stExamLatestTrend"><i class="fas fa-arrow-trend-up"></i> 连续上升</span>
-                                        </div>
-                                        <div class="st-exam-kpis" id="stExamKpis">
-                                            <!-- Injected by JS：总分/等级、平均分、最高分、排名、T分数 -->
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- 1.1 学科成绩汇总 -->
-                                <div class="st-card st-exam-card">
-                                    <div class="st-exam-sec-title">1.1 学科成绩汇总</div>
-                                    <div id="stExamBarChart" style="height: 300px;"></div>
-                                    <div class="st-exam-legend">
-                                        <span class="st-ex-lg"><i style="background:#3b82f6"></i>得分</span>
-                                        <span class="st-ex-lg"><i style="background:#06b6d4"></i>班级平均</span>
-                                        <span class="st-ex-lg"><i style="background:#10b981"></i>班级最高</span>
-                                        <span class="st-ex-lg"><i style="background:#ef4444"></i>班级最低</span>
-                                        <span class="st-ex-lg"><i style="background:#8b5cf6"></i>班级中位数</span>
-                                    </div>
-                                </div>
-
-                                <!-- 2. 历次学情统计 -->
-                                <div class="st-card st-exam-card">
-                                    <div class="st-exam-sec-title">2. 历次学情统计 <span class="st-exam-sub">（仅对比原始分）</span></div>
-                                    <div class="st-exam-history-tabs" id="stExamSubjectTabs">
-                                        <!-- Injected by JS：总分 / 语文 / 数学 / 英语 / 物理 / 化学 / 生物 / 政治 / 历史 / 物化生 / 文科综合-1 -->
-                                    </div>
-                                    <div class="st-exam-history-head">
-                                        <div class="st-exam-view-switch">
-                                            <span class="st-exam-view-btn active" id="stExamBtnTable">表格</span>
-                                            <span class="st-exam-view-btn" id="stExamBtnLine">折线图</span>
-                                            <span class="st-export" id="stExamHistoryExport"><i class="fas fa-download"></i> 导出</span>
-                                        </div>
-                                        <select class="st-select st-exam-rank-select" id="stExamRankSelect" title="图表指标">
-                                            <option value="classRank">班级排名</option>
-                                            <option value="score">个人得分</option>
-                                            <option value="gradeRank">年级排名</option>
-                                        </select>
-                                    </div>
-                                    <div class="st-exam-history-body">
-                                        <div class="st-exam-table-wrap" id="stExamHistoryTableWrap">
-                                            <table class="st-table st-exam-table" id="stExamHistoryTable">
-                                                <thead>
-                                                    <tr>
-                                                        <th>考试日期</th>
-                                                        <th>考试名称</th>
-                                                        <th class="st-exam-val-col">个人得分</th>
-                                                        <th class="st-exam-val-col">班级排名</th>
-                                                        <th class="st-exam-val-col">年级排名</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody id="stExamHistoryBody">
-                                                    <!-- Injected by JS -->
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                        <div class="st-exam-chart-wrap" id="stExamChartWrap" hidden>
-                                            <div class="st-exam-chart-title" id="stExamChartTitle">个人得分</div>
-                                            <div id="stExamTrendChart" style="height: 320px;"></div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- ===== 错题本视图 ===== -->
-                            <div class="st-view" id="stViewMistake" hidden>
-                                <div class="st-card">
-                                    <div class="st-toolbar">
-                                        <div class="st-subject-switch" id="stMistakeSubject">
-                                            <span class="st-sub-chip active" data-msub="all">全部</span>
-                                            <span class="st-sub-chip" data-msub="英语">英语</span>
-                                            <span class="st-sub-chip" data-msub="物理">物理</span>
-                                        </div>
-                                        <span class="st-toolbar-spacer"></span>
-                                        <span class="st-export" id="stMistakeExport"><i class="fas fa-download"></i> 导出</span>
-                                    </div>
-                                    <div class="st-mistake-list" id="stMistakeList">
-                                        <!-- Injected by JS -->
-                                    </div>
-                                    <div class="st-pagination">
-                                        <span class="st-page-arrow disabled"><i class="fas fa-angle-left"></i></span>
-                                        <span class="st-page-num active">1</span>
-                                        <span class="st-page-arrow disabled"><i class="fas fa-angle-right"></i></span>
-                                    </div>
-                                </div>
-                            </div>
-
-                </div><!-- /#studentTrackView -->
-            </main>
-        </div>
+  <div class="flow-wrap">
+    <div class="flow" data-chain="A">
+      <div class="flow-head"><b>链 A · 知识点掌握度</b><span>产出：树 / 表格 / 图谱着色 · 达标率 KPI</span></div>
+      <div class="flow-row">
+        <div class="cell q-raw"><b>题目得分 ÷ 满分</b><em>单场原子</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-raw"><b>题 → 末级知识点</b><em>一题多标签，不限额</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-raw"><b>qRate 单场知识点得分率</b><em>同场同点题目合并后按分值加权</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-w"><b>w = 0.5<sup>Δ/30</sup></b><em>Δ = 周期结束日 − 任务日</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-w"><b>mastery = Σw·qRate ÷ Σw</b><em>唯一掌握度输入</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-rule"><b>档位映射</b><em>3 档 80/60 · 4 档 90/80/60</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-rule"><b>进 mSet？</b><em>挂接即证据</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-rule"><b>达标率</b><em>达标数 ÷ |mSet|</em></div>
+      </div>
+      <p class="flow-note"><b>不可越界：</b>mastery 不得进平均得分率，平均得分率不得参与档位映射。分母恒为 mSet，不是全树末级节点。</p>
     </div>
 
-    <!-- Details View Overlay (Hidden by default) -->
-    <div class="details-view" id="detailsView">
-        <header class="details-header">
-            <div class="back-link" id="closeDetails"><i class="fas fa-chevron-left"></i> 返回</div>
-        </header>
-
-        <div class="details-layout">
-            <!-- Sidebar with items -->
-            <aside class="details-sidebar">
-                <div class="details-sidebar-header">
-                    <span id="detailsSidebarLabel">考核项</span>
-                    <span>班级得分率 (%)</span>
-                </div>
-                <div id="detailsSidebarList">
-                    <!-- Items injected by JS -->
-                </div>
-            </aside>
-
-            <!-- Main analysis area -->
-            <main class="details-main-content">
-                <div class="details-top-bar">
-                    <div class="type-filter" id="detailsTypeFilter">
-                        类型：<span class="active" data-type="all">全部</span><span
-                            data-type="assignment">作业</span><span data-type="exam">考试</span>
-                    </div>
-                </div>
-
-                <div class="section-container" style="margin-top: 0; padding: 24px;">
-                    <div class="section-header">
-                        <div class="section-title">
-                            <span id="detailsTitleText">作业考试明细</span><span class="prd-badge" data-prd="XK-11" title="查看 PRD XK-11：作业考试明细详情页">XK-11</span>
-                        </div>
-                        <div class="header-actions">
-                            <div class="segmented-control" style="margin-bottom: 0;">
-                                <button class="segment-btn" id="btnDetailsChart">趋势图</button>
-                                <button class="segment-btn active" id="btnDetailsTable">表格</button>
-                            </div>
-                            <div class="action-links">
-                                <span class="action-link" id="btnExportDetails"><i class="fas fa-download"></i>
-                                    导出</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div id="detailsChartContainer" style="height: 350px; display: none; margin-bottom: 24px;"></div>
-                    <div id="detailsTableWrapper">
-                        <table class="analysis-table">
-                            <thead>
-                                <tr>
-                                    <th>作业考试名称</th>
-                                    <th>对应题号</th>
-                                    <th>班级得分率 (%)</th>
-                                    <th>年级得分率 (%)</th>
-                                    <th>操作</th>
-                                </tr>
-                            </thead>
-                            <tbody id="detailsTableBody">
-                                <!-- Injected by JS -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-            </main>
-        </div>
+    <div class="flow" data-chain="B">
+      <div class="flow-head"><b>链 B · 任务级均价</b><span>产出：周期概览 5 卡 · 周期结论 · 得分趋势图</span></div>
+      <div class="flow-row">
+        <div class="cell q-raw"><b>classRate · 6 场</b><em>班级该项总得分 ÷ 总满分</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-mean"><b>mean = Σv ÷ n</b><em>按任务次数，不按分值</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-mean"><b>σ = √(Σ(v−mean)² ÷ n)</b><em>除以 n，不是 n−1</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-mean"><b>稳定度 = 100 − σ</b><em>须同源相减，不得各自取整</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-rule"><b>徽章与文案</b><em>σ≥5 红 / 3~5 琥珀 / &lt;3 绿</em></div>
+      </div>
+      <p class="flow-note"><b>并行分支（同源不互推）：</b>极差 = max−min · 胜率 = 胜场 ÷ 任务数（相等不计胜）· 首末变化 = 末次 − 首次 → 趋势档 +3/+1/−1/−3（只用周期内首末两场，不引入上一周期）。</p>
     </div>
 
-    <!-- 学生追踪：作答详情/图像弹窗（置于 body 顶层，避开 .content-body slide-up 动画 transform 对 fixed 遮罩的包含块劫持） -->
-    <div class="modal-overlay" id="stModalOverlay">
-        <div class="st-modal">
-            <div class="st-modal-head">
-                <span id="stModalTitle"></span>
-                <i class="fas fa-times st-modal-close" id="stModalClose"></i>
-            </div>
-            <div class="st-modal-body" id="stModalBody"></div>
-        </div>
+    <div class="flow" data-chain="C">
+      <div class="flow-head"><b>链 C · 顽固薄弱</b><span>产出：KPI 卡4 · 摘要卡6 · 热力行尾 · 诊断标签 1 · 教学建议</span></div>
+      <div class="flow-row">
+        <div class="cell q-raw"><b>loss = 100 − rate</b><em>判定用失分率，不用得分率</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-mean"><b>逐场 loss ≥ 40 计数</b><em>算术计数，不加权</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-rule"><b>≥3 次不同任务 → 顽固</b><em>同任务多次改分只算一次</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-rule"><b>强度三档</b><em>≥5 结构性 / 3~4 疑似 / 1~2 观察</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-rule"><b>病型五类</b><em>概念→基础→方法→习惯→孤立，命中即止</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-rule"><b>教学动作</b><em>病型定动作</em></div>
+      </div>
+      <p class="flow-note"><b>不可越界：</b>不能用加权 mastery 反推顽固次数，也不能用「累计失分率」替代逐场 loss 计数。</p>
     </div>
 
-    <!-- Mastery Setup Modal：全校共用档位，故带权限态（组长可改 / 其余只读）与最后保存留痕 -->
-    <div class="modal-overlay" id="masteryModalOverlay">
-        <div class="mastery-setup-panel" id="masterySetupPanel">
-            <div class="mastery-setup-body">
-                <div class="mastery-setup-title">
-                    <span>设置掌握程度</span>
-                    <i class="fas fa-times close-modal" id="closeMasteryIcon"></i>
-                </div>
-
-                <!-- 并发冲突提示：打开弹窗后配置被他人保存 → 以最后一次保存为准，由用户决定覆盖或采用最新 -->
-                <div class="mastery-conflict-bar" id="masteryConflictBar">
-                    <i class="fas fa-triangle-exclamation"></i>
-                    <div class="mastery-conflict-main">
-                        <b>保存冲突 · 配置已被他人更新</b>
-                        <span id="masteryConflictText">—</span>
-                    </div>
-                    <div class="mastery-conflict-actions">
-                        <button type="button" class="btn btn-ghost btn-xs" id="btnConflictDiscard">使用最新设置</button>
-                        <button type="button" class="btn btn-xs btn-conflict" id="btnConflictOverwrite">以我的修改为准</button>
-                    </div>
-                </div>
-
-                <div class="mastery-setup-row">
-                    <span class="mastery-setup-label">设置档位：</span>
-                    <div class="mastery-radio-group">
-                        <label class="radio-item"><input type="radio" name="masteryLevel" value="3" checked> 3档</label>
-                        <label class="radio-item"><input type="radio" name="masteryLevel" value="4"> 4档</label>
-                    </div>
-                </div>
-
-                <div id="masteryLevelContainer" style="margin-top: 32px;">
-                    <!-- 动态渲染档位配置行 -->
-                </div>
-
-                <!-- 最后保存留痕：时间 + 操作人（脱敏：姓 + 名末字 + 账号后四位） -->
-                <div class="mastery-audit-bar" id="masteryAuditBar">
-                    <i class="fas fa-clock-rotate-left"></i>
-                    <span class="mastery-audit-main">最后一次保存：<b id="masteryAuditTime">—</b> · <b id="masteryAuditUser">—</b></span>
-                    <span class="mastery-audit-tip" id="masteryAuditTip">修改将同步全体教师</span>
-                </div>
-            </div>
-
-            <div class="mastery-setup-footer">
-                <!-- 原型演示岛：真实系统由登录态下发角色、由后端推送并发更新，上线时删除此组即可 -->
-                <div class="mastery-demo-tools">
-                    <span class="mastery-demo-label">原型演示</span>
-                    <select id="masteryRoleSelect" title="切换当前登录角色以查看权限差异">
-                        <option value="leader">学科组长</option>
-                        <option value="director">教研主任</option>
-                        <option value="teacher">学科教师</option>
-                        <option value="head">班主任</option>
-                    </select>
-                    <button type="button" class="mastery-demo-btn" id="btnSimulatePeerSave" title="模拟另一位组长在你打开弹窗后保存了档位，用于验证冲突提示">模拟他人保存</button>
-                </div>
-                <button class="btn btn-ghost" id="btnCancelMastery">取消</button>
-                <button class="btn btn-primary" id="btnConfirmMastery">确认</button>
-            </div>
-        </div>
+    <div class="flow" data-chain="E">
+      <div class="flow-head"><b>链 E · 热力演进</b><span>产出：单元格五档 · 累计列 · 行尾判定章 · 底部结论</span></div>
+      <div class="flow-row">
+        <div class="cell q-raw"><b>loss（单场原值）</b><em>不做任何聚合</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-raw"><b>五档着色</b><em>&lt;20 / 20~40 / 40~60 / 60~75 / ≥75</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-mean"><b>累计列 = mean(loss)</b><em>有效场次算术平均，不衰减</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-mean"><b>前后两半均值差 ±5</b><em>前半 = 前 ⌊n/2⌋ 场</em></div>
+        <div class="arrow">→</div>
+        <div class="cell q-rule"><b>行尾六态</b><em>顽固 / 反复 / 偶发 / 恶化 / 回升 / 稳定</em></div>
+      </div>
+      <p class="flow-note"><b>不可越界：</b>累计列与 mastery 只有恰好 1 场考查时才互补为 100；两者并列展示，永不互引。</p>
     </div>
+  </div>
+</section>
 
-    <!-- 学情来源 Modal -->
-    <div class="modal-overlay" id="filterModalOverlay">
-        <div class="filter-modal source-modal">
-            <header class="modal-header">
-                <div class="modal-title-wrap">
-                    <h2>学情来源与统计范围</h2>
-                    <span class="modal-title-note" id="sourceCapNote"><i class="fas fa-circle-info"></i>最多支持分析 20 份作业或考试</span>
-                </div>
-                <i class="fas fa-times close-modal" id="closeModalIcon"></i>
-            </header>
-            <!-- 统计时间范围：原筛选栏的档位与日期控件整体迁入，与下方勾选同屏一次设定 -->
-            <div class="source-timebar">
-                <div class="source-timebar-hd">
-                    <span class="source-timebar-title"><i class="fas fa-clock"></i>统计时间范围</span>
-                    <span class="source-timebar-note"><i class="fas fa-circle-info"></i>作业数据<b>截止到前一天（不含今天）</b>；考试<b>以完整学情发布为准</b>，未发布不计入</span>
-                </div>
-                <div class="source-timebar-row">
-                    <div class="segmented-control" id="timeSegment">
-                        <button class="segment-btn">学年</button>
-                        <button class="segment-btn">月</button>
-                        <button class="segment-btn active">周</button>
-                        <button class="segment-btn">自定义</button>
-                    </div>
-                    <!-- 日期控件：随所选档位切换（学年→学年 / 月→月 / 周→自然周 / 自定义→区间） -->
-                    <div class="date-range" id="yearRangePicker" style="display: none;">
-                        <select id="yearPickSelect">
-                            <option>2025-2026学年</option>
-                            <option>2024-2025学年</option>
-                            <option>2023-2024学年</option>
-                        </select>
-                    </div>
-                    <!-- 月/周/自定义支持跨学年选择：min/max = 教权数据范围并集（2023-09-01 ~ 2026-10-12） -->
-                    <div class="date-range" id="monthPicker" style="display: none;">
-                        <input type="month" id="monthPickInput" value="2026-09" min="2023-09" max="2026-10" title="支持跨学年选择教权数据范围内任意月份（2023-09 ~ 2026-10）">
-                    </div>
-                    <div class="date-range" id="weekPicker">
-                        <input type="week" id="weekPickInput" value="2026-W38" min="2023-W35" max="2026-W41" title="支持跨学年选择教权数据范围内任意自然周（2023-W35 ~ 2026-W41）">
-                        <span class="week-hint" id="weekPickHint">09-14 ~ 09-20</span>
-                    </div>
-                    <div class="date-range" id="customDateRange" style="display: none;" title="支持跨学年选择">
-                        <input type="date" id="customDateStart" value="2026-09-01" min="2023-09-01" max="2026-10-12">
-                        <span class="date-range-sep">-</span>
-                        <input type="date" id="customDateEnd" value="2026-09-15" min="2023-09-01" max="2026-10-12">
-                    </div>
-                </div>
-            </div>
-            <div class="modal-content source-columns">
-                <!-- 左栏：作业列表 -->
-                <section class="source-column">
-                    <label class="source-column-header">
-                        <input type="checkbox" id="checkAllAssignments">
-                        <span>作业<span class="source-count" id="labelAssignCount">(0/0)</span></span>
-                    </label>
-                    <p class="source-note">不包含学案及无分值的通用题卡</p>
-                    <div class="check-list" id="modalAssignList">
-                        <!-- 动态生成列表项 -->
-                    </div>
-                    <div class="source-empty" id="assignEmpty" style="display: none;">
-                        <i class="fas fa-inbox"></i>
-                        <p>暂无作业</p>
-                    </div>
-                </section>
-                <!-- 右栏：考试列表 -->
-                <section class="source-column">
-                    <label class="source-column-header">
-                        <input type="checkbox" id="checkAllExams">
-                        <span>考试<span class="source-count" id="labelExamCount">(0/0)</span></span>
-                    </label>
-                    <div class="check-list" id="modalExamList">
-                        <!-- 动态生成列表项 -->
-                    </div>
-                    <div class="source-empty" id="examEmpty" style="display: none;">
-                        <i class="fas fa-inbox"></i>
-                        <p>暂无考试</p>
-                    </div>
-                </section>
-            </div>
-            <footer class="modal-footer">
-                <div class="modal-footer-left">
-                    <div class="modal-scope-echo" id="sourceScopeEcho" title="与筛选栏胶囊同源：已选份数 + 配额状态（时间范围看筛选栏胶囊）">
-                        <i class="fas fa-circle-check"></i>
-                        <span id="modalCountEcho">已选 20 / 20 份</span>
-                        <span class="modal-scope-state" id="sourceQuotaState" aria-live="polite">已达上限</span>
-                    </div>
-                    <button type="button" class="source-quota-reset" id="btnSourceRecent"
-                        title="按日期从新到旧重新选中最近 20 份，覆盖当前勾选">
-                        <i class="fas fa-rotate-left"></i>恢复最近 20 份
-                    </button>
-                </div>
-                <button class="btn btn-ghost" id="btnCancelModal">取消</button>
-                <button class="btn btn-primary" id="btnConfirmModal">确定</button>
-            </footer>
-        </div>
+<!-- ============ 02 复算卡 ============ -->
+<section id="traces" class="sec">
+  <div class="sec-head">
+    <h2><span class="sec-no">02</span>复算卡</h2>
+    <p class="sec-desc">每个指标一张卡：输入 → 中间值 → 结果，全部由 <code>app.js</code> 里的函数实时计算，不是手写数字。评审时逐张翻，开发对照实现，测试抄期望值。</p>
+  </div>
+
+  <article class="trace" id="t1">
+    <div class="trace-head">
+      <span class="trace-no">T-01</span>
+      <h3>单场原子量：一题多标签的合并口径</h3>
+      <span class="chip q-raw">原值</span>
+      <span class="trace-src">CALC-01 §7 派生链 1~2</span>
     </div>
+    <div class="formula">qRate(考核项, 场次) = 100 − Σ(题分值 × 题失分率) ÷ Σ题分值　　（同一场、同一考核项内合并，不是逐题平均）</div>
+    <div class="trace-body" data-render="t1"></div>
+  </article>
 
-    <!-- 前序 / 后序关联诊断抽屉（同步自讲评试卷 3.0 方案 · 周期汇总版） -->
-    <div class="rel-diag-overlay" id="relDiagOverlay">
-        <aside class="rel-diag-drawer" id="relDiagDrawer" role="dialog" aria-label="关联诊断抽屉">
-            <div class="rd-scroll" id="relDiagBody">
-                <!-- Injected by JS -->
-            </div>
-            <div class="rd-foot">
-                <button type="button" class="btn btn-ghost" id="relDiagClose">关闭</button>
-                <button type="button" class="btn btn-primary" id="relDiagGenDrill" hidden><i class="fas fa-list-check"></i>
-                    查看分组教学建议</button>
-            </div>
-        </aside>
+  <article class="trace" id="t2">
+    <div class="trace-head">
+      <span class="trace-no">T-02</span>
+      <h3>时间衰减加权：节点掌握度</h3>
+      <span class="chip q-w">时间衰减加权</span>
+      <span class="trace-src">XK-06A · 代码 PERIOD_HALF_LIFE</span>
     </div>
+    <div class="formula">mastery = Σ(w × qRate) ÷ Σw　　w = 0.5<sup>(周期结束日 − 任务日) ÷ 30</sup>　　有效场次 = 该场实际考查过本点的场次（null 不进分母）</div>
+    <div class="trace-body" data-render="t2"></div>
+  </article>
 
-    <!-- 分组教学建议抽屉 -->
-    <div class="rel-diag-overlay" id="drillOverlay">
-        <aside class="rel-diag-drawer" id="drillDrawer" role="dialog" aria-label="分组教学建议抽屉">
-            <!-- 顶部面包屑：返回上一层弹窗（前后序关联诊断）；层级关系常驻头栏，不随内容滚动 -->
-            <nav class="rd-crumb" aria-label="返回上一层">
-                <button type="button" class="rd-crumb-back" id="drillBackRelDiag" title="返回上一层弹窗：前后序关联诊断">
-                    <i class="fas fa-chevron-left"></i>
-                    <span>前后序关联诊断</span>
-                </button>
-                <i class="fas fa-angle-right rd-crumb-sep" aria-hidden="true"></i>
-                <span class="rd-crumb-cur">分组教学建议</span>
-            </nav>
-            <div class="rd-scroll" id="drillBody">
-                <!-- Injected by JS -->
-            </div>
-            <div class="rd-foot">
-                <button type="button" class="btn btn-ghost" id="drillClose">关闭</button>
-                <button type="button" class="btn btn-ghost" id="drillCopy"><i class="fas fa-copy"></i> 复制建议</button>
-                <button type="button" class="btn btn-ghost" id="drillExport"><i class="fas fa-download"></i>
-                    导出 CSV</button>
-            </div>
-        </aside>
+  <article class="trace" id="t3">
+    <div class="trace-head">
+      <span class="trace-no">T-03</span>
+      <h3>任务级均价：7 个数字一网打尽</h3>
+      <span class="chip q-mean">算术平均</span>
+      <span class="trace-src">CALC-01 §4.1</span>
     </div>
+    <div class="formula">全部按任务次数平均，不按分值、不加权；σ 除以 n 而非 n−1；胜率相等不计胜</div>
+    <div class="trace-body" data-render="t3"></div>
+  </article>
 
-    <!-- 学生追踪 Toast 提示 -->
-    <div class="st-toast" id="stToast"></div>
+  <article class="trace" id="t4">
+    <div class="trace-head">
+      <span class="trace-no">T-04</span>
+      <h3>达标率分母：mSet 与全树末级的差别</h3>
+      <span class="chip q-rule">判定</span>
+      <span class="trace-src">CALC-01 §1 mSet · XK-04 卡3</span>
+    </div>
+    <div class="formula">mSet = 本期题目挂接的末级知识点 ∪（关联知识点至少 1 个被挂接的能力末级节点）　　达标率 = 集合内 mastery ≥ 达标线的节点数 ÷ |mSet|</div>
+    <div class="trace-body" data-render="t4"></div>
+  </article>
 
-    <!-- PRD 查看器：浮动入口 + 右侧抽屉（无遮罩，原型与 PRD 可同时查看） -->
-    <button type="button" class="prd-fab" id="prdFab" title="查看产品需求文档（PRD）｜可按住拖动"><i class="fas fa-book-open"></i><span>PRD</span></button>
-    <aside class="prd-drawer" id="prdDrawer" aria-label="PRD 查看器">
-        <div class="prd-resize-handle" id="prdResizeHandle" title="拖动调节抽屉宽度（双击恢复默认）" aria-hidden="true"></div>
-        <div class="prd-drawer-head">
-            <div class="prd-drawer-title"><i class="fas fa-book-open"></i> 产品需求文档（PRD）<span class="prd-drawer-sub">学科学情一期 · 班级层分析 · Markdown 版</span></div>
-            <i class="fas fa-download prd-head-btn" id="prdExport" title="导出 PRD（Markdown 文档，含全部本地修改）"></i>
-            <i class="fas fa-upload prd-head-btn" id="prdImport" title="导入 PRD 修改（Markdown 文档，按「## 编号 标题」回填正文）"></i>
-            <i class="fas fa-times prd-drawer-close" id="prdClose" title="关闭"></i>
-        </div>
-        <div class="prd-searchbar">
-            <i class="fas fa-search"></i>
-            <input type="text" id="prdSearchInput" placeholder="搜索章节标题 / 正文关键词，如「顽固」「错因」" autocomplete="off">
-            <i class="fas fa-times prd-search-clear" id="prdSearchClear" title="清空"></i>
-            <div class="prd-search-results" id="prdSearchResults"></div>
-        </div>
-        <div class="prd-drawer-body">
-            <nav class="prd-toc" id="prdToc"></nav>
-            <div class="prd-content" id="prdContent"></div>
-        </div>
-    </aside>
+  <article class="trace" id="t5">
+    <div class="trace-head">
+      <span class="trace-no">T-05</span>
+      <h3>顽固判定：用 loss 计数，不用加权值</h3>
+      <span class="chip q-rule">判定 / 计数</span>
+      <span class="trace-src">XK-07 规则 2 · XK-06 热力</span>
+    </div>
+    <div class="formula">命中 = 有效场次中 loss ≥ 40 的「不同任务」数 ≥ 3　　强度：≥5 结构性 / 3~4 疑似 / 1~2 观察</div>
+    <div class="trace-body" data-render="t5"></div>
+  </article>
 
-    <script src="js/app.js"></script>
+  <article class="trace" id="t6">
+    <div class="trace-head">
+      <span class="trace-no">T-06</span>
+      <h3>热力演进：五档着色与累计列</h3>
+      <span class="chip q-raw">原值</span>
+      <span class="chip q-mean">算术平均</span>
+      <span class="trace-src">XK-06 热力演进</span>
+    </div>
+    <div class="formula">单元格 = 单场 loss 原值按五档着色；累计列 = 有效场次 loss 的算术平均（不衰减）；行尾六态优先看顽固，再看趋势</div>
+    <div class="trace-body" data-render="t6"></div>
+  </article>
+
+  <article class="trace" id="t7">
+    <div class="trace-head">
+      <span class="trace-no">T-07</span>
+      <h3>错因结构迁移：首末占比差</h3>
+      <span class="chip q-mean">算术平均</span>
+      <span class="trace-src">XK-08 关键发现</span>
+    </div>
+    <div class="formula">变化幅度 = 末次占比 − 首次占比（1 位小数）；|幅度| ≥ 3 判显著迁移，按幅度降序；&lt;3 归入「基本稳定」一条汇总</div>
+    <div class="trace-body" data-render="t7"></div>
+  </article>
+</section>
+
+<!-- ============ 03 参数沙盘 ============ -->
+<section id="sandbox" class="sec">
+  <div class="sec-head">
+    <h2><span class="sec-no">03</span>参数沙盘</h2>
+    <p class="sec-desc">拖动任意参数，右侧显示哪些数字会变、变成多少。评审现场用来确认「这个阈值到底影响谁」——尤其是那些改了阈值却不会报错、只会静默偏离的显示位。</p>
+  </div>
+  <div class="sandbox">
+    <div class="sandbox-controls" id="sandboxControls"></div>
+    <div class="sandbox-result">
+      <div class="sb-panel">
+        <h4>受影响的计算结果</h4>
+        <div id="sbResults"></div>
+      </div>
+      <div class="sb-panel">
+        <h4>受影响的页面显示位</h4>
+        <div id="sbImpacts"></div>
+      </div>
+      <div class="sb-actions">
+        <button id="sbReset" type="button">恢复默认</button>
+        <span id="sbChanged" class="sb-changed"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 坑清单 ============ -->
+<section id="pitfalls" class="sec">
+  <div class="sec-head">
+    <h2><span class="sec-no">04</span>坑清单</h2>
+    <p class="sec-desc">只列本期会写错、且写错之后界面不会报错只会静默偏离的条目。「必须这样做」给开发，「必须断这个」给测试。</p>
+  </div>
+  <div class="pit-table-wrap"><table class="pit-table" id="pitTable"></table></div>
+</section>
+
+<!-- ============ 05 断言清单 ============ -->
+<section id="asserts" class="sec">
+  <div class="sec-head">
+    <h2><span class="sec-no">05</span>断言清单</h2>
+    <p class="sec-desc">这些不是「看一眼觉得对」，而是可在代码里运行的不变量。原型接入真实数据后，同一组断言应原样保留在回归里。</p>
+  </div>
+  <div class="assert-bar">
+    <button id="assertRun" type="button">运行断言</button>
+    <span id="assertSummary" class="assert-summary">未运行</span>
+  </div>
+  <div class="assert-wrap"><table class="assert-table" id="assertTable"></table></div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <span>数据来源：学科学情一期 <code>js/app.js</code> 的 periodTasks（6 场真实演示任务）+ 可手算样例集。</span>
+  <span>口径来源：PRD.md CALC-01 / XK-06A / XK-07B（学生层口径已随学生学情与状态引擎一同下线）。</span>
+</footer>
+
+<script src="app.js"></script>
 <!-- proto-review-bundle -->
 <script data-proto-review="appearance">
 /* PRD 内容色板与序号外观；编辑、导出和发布共用。 */
@@ -1405,6 +594,7 @@
         ['#fbfbfb', '白色'], ['#ec4954', '红色'], ['#ff9f29', '橙色']
     ];
     const DEFAULT_PIN = '#2563eb', INK = '#191919', STROKE = '#4e5560', ON_BLUE = '#ffffff';
+    const DEFAULT_PIN_SIZE = 26, MIN_PIN_SIZE = 14, MAX_PIN_SIZE = 56;
     const PIN_COLORS = [
         [DEFAULT_PIN, '默认蓝色'],
         ['#acbcd1', '灰蓝'], ['#ff9e93', '珊瑚'], ['#ff9e47', '橙色'], ['#fdd143', '黄色'], ['#9dc4ff', '浅蓝'],
@@ -1417,7 +607,7 @@
     }
     function pinStyle(value) {
         const style = value && typeof value === 'object' ? value : {};
-        return { size: Number.isInteger(style.size) && style.size >= 24 && style.size <= 56 ? style.size : 36,
+        return { size: Number.isInteger(style.size) && style.size >= MIN_PIN_SIZE && style.size <= MAX_PIN_SIZE ? style.size : DEFAULT_PIN_SIZE,
             ...(/^#[0-9a-f]{6}$/i.test(style.color || '') ? { color: style.color.toLowerCase() } : {}) };
     }
     function applyPin(element, note, value) {
@@ -1435,17 +625,18 @@
     function applyPinSize(element, value) {
         const {size} = pinStyle(value);
         element.style.setProperty('--pin-size', size + 'px');
-        element.style.setProperty('--pin-font', Math.round(size*13/36) + 'px');
-        element.style.setProperty('--pin-padding', Math.round(size*8/36) + 'px');
+        element.style.setProperty('--pin-font', Math.max(10, Math.round(7 + size * 6 / 36)) + 'px');
+        element.style.setProperty('--pin-padding', Math.max(4, Math.round(size * 8 / 36)) + 'px');
+        element.style.setProperty('--pin-border', Math.max(1.5, Math.min(3, Math.round(size / 6) / 2)) + 'px');
     }
-    window.ProtoAppearance = { TEXT_COLORS, PIN_COLORS, DEFAULT_PIN, pinColor, pinStyle, applyPin, applyPinSize };
+    window.ProtoAppearance = { TEXT_COLORS, PIN_COLORS, DEFAULT_PIN, DEFAULT_PIN_SIZE, MIN_PIN_SIZE, MAX_PIN_SIZE, pinColor, pinStyle, applyPin, applyPinSize };
 })();
 
 </script>
 <script data-proto-review="anchors">
 /* 稳定锚点与可见元素选择；不向业务 DOM 注入高亮 class。
    基线复用自「原型生成全流程」extension/content/anchors.js；标注工作台增补折叠引导、条件显现路径与响应式落点。
-   全流程已于 2026-09-26 归档至 独立项目\_归档\原型生成全流程\。 */
+   全流程已于 2026-09-26 归档至 Projects/Work/Prototypes/_归档/原型生成全流程/。 */
 (() => {
     'use strict';
     if (globalThis.ProtoAnchors) return;
@@ -1756,6 +947,101 @@
         occupied.push({ left: placed.x, right: placed.x + width, top: placed.y - height, bottom: placed.y });
         return placed;
     }
+    const GUIDE_CONTENT_TAGS = new Set(['IMG', 'SVG', 'CANVAS', 'VIDEO', 'INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A', 'I']);
+    const GUIDE_CONTENT_ROLES = new Set(['button', 'tab', 'checkbox', 'radio', 'switch', 'menuitem', 'link', 'option']);
+    function rectsOverlap(a, b, pad = 0) {
+        return a.left < b.right + pad && a.right + pad > b.left && a.top < b.bottom + pad && a.bottom + pad > b.top;
+    }
+    function textOverlapsRect(el, target) {
+        if (!el || !el.childNodes?.length || typeof document.createRange !== 'function') return false;
+        let range = null;
+        for (const child of el.childNodes) {
+            if (child.nodeType !== 3 || !child.nodeValue || !child.nodeValue.trim()) continue;
+            try {
+                if (!range) range = document.createRange();
+                range.selectNodeContents(child);
+                for (const r of range.getClientRects()) {
+                    if (r.width > 0.5 && r.height > 0.5 && rectsOverlap(r, target, 1)) return true;
+                }
+            } catch (_) { /* ignore */ }
+        }
+        return false;
+    }
+    function guideTagPosition(box, tagWidth, tagHeight, occupied = [], viewportWidth = innerWidth, viewportHeight = innerHeight, triggerEl = null) {
+        const gap = 4, margin = 2;
+        const w = Math.max(tagWidth || 30, 16), h = Math.max(tagHeight || 18, 14);
+        const clamp = (value, min, max) => Math.max(min, Math.min(value, Math.max(min, max)));
+        const cx = box.left + (box.width - w) / 2;
+        const cy = box.top + (box.height - h) / 2;
+        const candidates = [
+            { placement: 'bottom', x: cx, y: box.bottom + gap, bias: 0 },
+            { placement: 'bottom-start', x: box.left, y: box.bottom + gap, bias: 1 },
+            { placement: 'bottom-end', x: box.right - w, y: box.bottom + gap, bias: 2 },
+            { placement: 'bottom-far', x: cx, y: box.bottom + gap + 8, bias: 3 },
+            { placement: 'top', x: cx, y: box.top - h - gap, bias: 5 },
+            { placement: 'top-start', x: box.left, y: box.top - h - gap, bias: 6 },
+            { placement: 'top-end', x: box.right - w, y: box.top - h - gap, bias: 7 },
+            { placement: 'right', x: box.right + gap, y: cy, bias: 9 },
+            { placement: 'left', x: box.left - w - gap, y: cy, bias: 10 },
+        ];
+        const samples = [[0.5, 0.5], [0.12, 0.2], [0.88, 0.2], [0.12, 0.8], [0.88, 0.8]];
+        const maxContainerArea = Math.max(1, viewportWidth * viewportHeight * 0.35);
+
+        function contentPenalty(cand) {
+            let penalty = 0;
+            if (cand.left < margin || cand.top < margin || cand.right > viewportWidth - margin || cand.bottom > viewportHeight - margin) {
+                penalty += 1000;
+            }
+            if (rectsOverlap(cand, box, 0)) penalty += 120;
+            for (const occ of occupied) {
+                if (rectsOverlap(cand, occ, 3)) penalty += 90;
+            }
+            if (typeof document.elementsFromPoint !== 'function') return penalty;
+            const seen = new Set();
+            let hitText = false, hitControl = false;
+            for (const [u, v] of samples) {
+                const px = cand.left + w * u, py = cand.top + h * v;
+                if (px < 0 || py < 0 || px > viewportWidth || py > viewportHeight) continue;
+                let stack;
+                try { stack = document.elementsFromPoint(px, py); } catch (_) { continue; }
+                for (const el of stack) {
+                    if (!el || seen.has(el) || el === document.documentElement || el === document.body || owned(el)) continue;
+                    seen.add(el);
+                    if (!hitText && textOverlapsRect(el, cand)) hitText = true;
+                    if (!hitControl) {
+                        const isTriggerAncestor = triggerEl && (el === triggerEl || (typeof el.contains === 'function' && el.contains(triggerEl)));
+                        const tag = el.tagName;
+                        const role = (el.getAttribute?.('role') || '').toLowerCase();
+                        if (!isTriggerAncestor && (GUIDE_CONTENT_TAGS.has(tag) || GUIDE_CONTENT_ROLES.has(role))) {
+                            const er = el.getBoundingClientRect?.();
+                            const ew = er ? (Number.isFinite(er.width) ? er.width : (er.right - er.left)) : 0;
+                            const eh = er ? (Number.isFinite(er.height) ? er.height : (er.bottom - er.top)) : 0;
+                            if (!er || ew * eh <= maxContainerArea) hitControl = true;
+                        }
+                    }
+                    if (hitText && hitControl) break;
+                }
+                if (hitText && hitControl) break;
+            }
+            if (hitText) penalty += 100;
+            if (hitControl) penalty += 80;
+            return penalty;
+        }
+
+        let best = null;
+        for (const item of candidates) {
+            const cand = { left: item.x, top: item.y, right: item.x + w, bottom: item.y + h };
+            const collision = contentPenalty(cand);
+            const score = collision + item.bias;
+            if (!best || score < best.score) best = { ...item, cand, score, collision };
+            if (collision === 0 && item.bias === 0) break;
+        }
+        const finalLeft = clamp(best.cand.left, margin, viewportWidth - w - margin);
+        const finalTop = clamp(best.cand.top, margin, viewportHeight - h - margin);
+        const rect = { left: finalLeft, top: finalTop, right: finalLeft + w, bottom: finalTop + h };
+        occupied.push(rect);
+        return { left: finalLeft, top: finalTop, dx: finalLeft - box.left, dy: finalTop - box.top, placement: best.placement, rect };
+    }
     function inBox(box) {
         const nodes = [
             ...document.querySelectorAll(
@@ -1837,12 +1123,14 @@
         }
         return fallback;
     }
-    function manualCondition(anchor, attempted = new Set()) {
+    function manualCondition(anchor, attempted = new Set(), allowConcealed = false) {
         const steps = anchor?.revealSteps || [];
+        const target = allowConcealed ? resolveHidden(anchor) : null;
+        const concealed = target && declaredCondition(target, true)?.element;
         const controls = steps.map(step => {
             let matches = [];
             try { matches = [...document.querySelectorAll(step.protoId ? `[data-proto-id="${CSS.escape(step.protoId)}"]` : step.selector || ':not(*)')]; } catch (_) { /* invalid locator */ }
-            return matches.length === 1 && !owned(matches[0]) && visible(matches[0]) && !matches[0].disabled && matches[0].getAttribute('aria-disabled') !== 'true' ? matches[0] : null;
+            return matches.length === 1 && !owned(matches[0]) && (visible(matches[0]) || matches[0] === concealed) && !matches[0].disabled && matches[0].getAttribute('aria-disabled') !== 'true' ? matches[0] : null;
         });
         for (let i = 0; i < steps.length; i++) {
             const condition = steps[i], element = controls[i];
@@ -1856,7 +1144,7 @@
                 return false;
             })) continue;
             if (condition.kind !== 'click' && conditionValue(element, condition) === condition.value) continue;
-            return { element, condition, label: condition.label || conditionGuideLabel(condition) };
+            return { element, condition, label: condition.label || conditionGuideLabel(condition), indirect: i < steps.length - 1 };
         }
         return null;
     }
@@ -1919,25 +1207,45 @@
         }
         return null;
     }
-    function declaredCondition(el) {
-        // 从外向内找当前可用的入口；导入标注没有 conditions 时也读取页面上的显现声明。
+    function ancestors(el) {
         const chain = [];
         for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) chain.unshift(n);
-        for (const node of chain) {
+        return chain;
+    }
+    function declaredCondition(el, allowConcealed = false, visited = new Set()) {
+        // 从外向内找当前可用的入口；导入标注没有 conditions 时也读取页面上的显现声明。
+        if (visited.has(el)) return null;
+        visited.add(el);
+        for (const node of ancestors(el)) {
             const by = node.getAttribute?.('data-proto-reveal-by');
             if (!by || !hidden(node)) continue;
             let controls = [];
             try { controls = [...document.querySelectorAll(by)]; } catch (_) { continue; }
             if (controls.length !== 1) continue;
             const control = controls[0];
-            if (owned(control) || !visible(control) || control.disabled || control.getAttribute('aria-disabled') === 'true' || revealFailed(el, control)) continue;
+            if (owned(control) || control.disabled || control.getAttribute('aria-disabled') === 'true' || revealFailed(el, control)) continue;
             const raw = node.getAttribute('data-proto-reveal-value') ?? 'true';
             const kind = control.tagName === 'SELECT' ? 'select' : /^(checkbox|radio)$/.test(control.type) ? control.type : 'click';
-            const condition = { selector: by, kind, value: kind === 'select' ? raw : kind === 'click' ? raw : raw === 'true', explicit: true,
-                label: node.getAttribute('data-proto-reveal-label') || controlLabel(control), option: raw };
-            return { element: control, condition, label: node.getAttribute('data-proto-reveal-label') || conditionGuideLabel(condition) };
+            if (!visible(control)) {
+                if (!(allowConcealed && kind === 'click' && isTransparentControl(control))) {
+                    // 浮层可能挂在 body 下。沿隐藏入口自身的声明查找外层路径，与浮层原来的 DOM 位置无关。
+                    const upstream = declaredCondition(control, allowConcealed, visited);
+                    if (upstream && !revealFailed(el, upstream.element)) return { ...upstream, indirect: true };
+                    continue;
+                }
+            }
+            const label = node.getAttribute('data-proto-reveal-label');
+            const condition = { selector: by, kind, value: kind === 'select' || kind === 'click' ? raw : raw === 'true', explicit: true,
+                label: label || controlLabel(control), option: raw };
+            const clickLabel = control.getAttribute('aria-label') || text(control) || condition.label || '展开';
+            return { element: control, condition, label: label || (kind === 'click' ? clickLabel : conditionGuideLabel(condition)) };
         }
         return null;
+    }
+    function isTransparentControl(control) {
+        if (control.hidden || control.inert || control.getAttribute('aria-hidden')?.toLowerCase() === 'true' || !control.getClientRects().length) return false;
+        const style = getComputedStyle(control);
+        return style.opacity === '0' && style.visibility === 'visible' && style.contentVisibility !== 'hidden' && !hiddenRoot(control.parentElement);
     }
     let revealNotes = [];
     function setRevealNotes(notes) { revealNotes = Array.isArray(notes) ? notes : []; }
@@ -1985,29 +1293,34 @@
             return result(broken ? 'needed' : 'manual', broken ? '手动路径当前不可用，请检查入口或补充上层步骤' : !el ? '目标当前未渲染，可测试手动路径后检查定位' : '按手动配置的顺序展开', rows, { source: '手动配置' });
         }
         if (!el) return result('missing', '标注目标未找到，请先检查页面状态或重新绑定序号');
-        const chain = [];
-        for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) chain.unshift(n);
+        const chain = ancestors(el), visited = new Set();
         const steps = [], seen = new Set(); let problem = '';
         const add = step => { const key = JSON.stringify([step.selector, step.kind, step.value]); if (!seen.has(key)) { seen.add(key); steps.push(inspectStep(step)); } };
         const ariaControls = [...document.querySelectorAll('[aria-controls]')].filter(c => !owned(c));
-        for (const node of chain) {
-            const by = node.getAttribute('data-proto-reveal-by');
-            if (by) {
-                const matches = find(by), control = matches.length === 1 ? matches[0] : null;
-                const raw = node.getAttribute('data-proto-reveal-value') ?? 'true';
-                const kind = control?.tagName === 'SELECT' ? 'select' : /^(checkbox|radio)$/.test(control?.type) ? control.type : 'click';
-                add({ selector: by, kind, value: kind === 'select' || kind === 'click' ? raw : raw === 'true',
-                    label: node.getAttribute('data-proto-reveal-label') || text(control) || controlLabel(control) || '展开' });
-            } else if (node.tagName === 'DETAILS') {
-                const summary = node.querySelector('summary');
-                if (summary) add({ selector: selector(summary), kind: 'click', value: 'true', label: text(summary) || '展开折叠区' });
-                else problem = '折叠区缺少展开入口，请手动补充';
-            } else if (node.id) {
-                const controls = ariaControls.filter(c => (c.getAttribute('aria-controls') || '').split(/\s+/).includes(node.id));
-                if (controls.length === 1) add({ selector: selector(controls[0]), kind: 'click', value: 'true', label: text(controls[0]) || controlLabel(controls[0]) || '展开' });
-                else if (controls.length > 1) problem = '发现多个不同入口，请选择实际使用的展开路径';
+        function collect(nodes) {
+            for (const node of nodes) {
+                if (visited.has(node)) continue;
+                visited.add(node);
+                const by = node.getAttribute('data-proto-reveal-by');
+                if (by) {
+                    const matches = find(by), control = matches.length === 1 ? matches[0] : null;
+                    if (control) collect(ancestors(control));
+                    const raw = node.getAttribute('data-proto-reveal-value') ?? 'true';
+                    const kind = control?.tagName === 'SELECT' ? 'select' : /^(checkbox|radio)$/.test(control?.type) ? control.type : 'click';
+                    add({ selector: by, kind, value: kind === 'select' || kind === 'click' ? raw : raw === 'true',
+                        label: node.getAttribute('data-proto-reveal-label') || text(control) || controlLabel(control) || '展开' });
+                } else if (node.tagName === 'DETAILS') {
+                    const summary = node.querySelector('summary');
+                    if (summary) add({ selector: selector(summary), kind: 'click', value: 'true', label: text(summary) || '展开折叠区' });
+                    else problem = '折叠区缺少展开入口，请手动补充';
+                } else if (node.id) {
+                    const controls = ariaControls.filter(c => (c.getAttribute('aria-controls') || '').split(/\s+/).includes(node.id));
+                    if (controls.length === 1) add({ selector: selector(controls[0]), kind: 'click', value: 'true', label: text(controls[0]) || controlLabel(controls[0]) || '展开' });
+                    else if (controls.length > 1) problem = '发现多个不同入口，请选择实际使用的展开路径';
+                }
             }
         }
+        collect(chain);
         const report = (rows, reason, extra = {}) => {
             const broken = rows.find(s => ['missing', 'duplicate', 'disabled'].includes(s.status));
             const message = broken ? `入口“${broken.label}”${{ missing: '未找到', duplicate: '定位不唯一', disabled: '当前禁用' }[broken.status]}，请检查或手动调整` : problem || (!shown && rows.every(s => s.status === 'hidden') ? '所有入口当前均隐藏，请先展开其所在区域或补充上层入口' : '');
@@ -2043,34 +1356,32 @@
         }
         return shown && !semantic ? result('visible', '目标当前直接可见，无需添加展开入口') : result('needed', shown ? '目标位于可收起区域，尚未识别打开入口' : '目标已隐藏，尚未识别展开入口');
     }
-    function revealHint(anchor, el = resolveHidden(anchor)) {
+    function revealHint(anchor, el = resolveHidden(anchor), allowConcealed = false) {
         if (el && !hidden(el)) return null; // 目标已显现；若落点异常应走失锚/响应式回退，不能继续显示条件引导
-        if (anchor?.revealSteps?.length) {
-            const manual = manualCondition(anchor);
-            return manual ? { trigger: manual.element, target: anchor, label: manual.label, kind: 'condition' } : null;
-        }
-        const declared = el ? declaredCondition(el) : null;
-        if (declared) return { trigger: declared.element, target: anchor || el, label: declared.label, kind: 'condition' };
+        const conditionHint = (hit, target) => hit && { trigger: hit.element, target, label: hit.label, kind: 'condition', action: hit.condition.kind, indirect: hit.indirect };
+        if (anchor?.revealSteps?.length) return conditionHint(manualCondition(anchor, new Set(), allowConcealed), anchor);
+        const declared = el ? declaredCondition(el, allowConcealed) : null;
+        if (declared) return conditionHint(declared, anchor || el);
         // 优先语义明确的 details / aria-controls；其次用创建标注时记录的、当前值确实不同的状态条件；
         // 再用邻近按钮弱推断；条件值已满足却仍隐藏的同值重放排最后（否则弹层折叠时会误显「选择 智能体」）。
         const direct = el ? revealTrigger(el, true) : null;
         if (direct) return { trigger: direct, target: el, label: '展开', kind: 'disclosure' };
         const condition = conditionTrigger(anchor);
-        const conditionHint = condition ? { trigger: condition.element, target: anchor, label: condition.label, kind: 'condition' } : null;
-        if (conditionHint && !condition.satisfied) return conditionHint;
+        const recorded = conditionHint(condition, anchor);
+        if (recorded && !condition.satisfied) return recorded;
         const fallback = el ? revealTrigger(el) : null;
         if (fallback) return { trigger: fallback, target: el, label: '展开', kind: 'disclosure' };
-        if (conditionHint) return conditionHint;
+        if (recorded) return recorded;
         const shared = sharedReveal(anchor, el), manual = shared && manualCondition({ revealSteps: shared.steps });
-        return manual ? { trigger: manual.element, target: { ...anchor, revealSteps: shared.steps }, label: manual.label, kind: 'condition', sourceNoteIds: shared.sourceNoteIds } : null;
+        return manual ? { ...conditionHint(manual, { ...anchor, revealSteps: shared.steps }), sourceNoteIds: shared.sourceNoteIds } : null;
     }
     function reveal(target, attempted = new Set(), notify = true) {
         const anchor = target && target.nodeType === 1 ? null : target;
         let el = target && target.nodeType === 1 ? target : resolveHidden(target);
+        if (el && !hidden(el)) return el;
         if (anchor?.revealSteps?.length) {
-            if (el && !hidden(el)) return el;
             for (let i = 0; i < anchor.revealSteps.length; i++) {
-                const hit = manualCondition(anchor, attempted);
+                const hit = manualCondition(anchor, attempted, true);
                 if (!hit) break;
                 attempted.add(hit.element);
                 applyCondition(hit);
@@ -2082,7 +1393,7 @@
         const shared = anchor && sharedReveal(anchor, el);
         if (shared && !revealTrigger(el)) return reveal({ ...anchor, revealSteps: shared.steps }, attempted, notify);
         // 条件控件先恢复到创建标注时的值；change/click 处理器可同步显现，也可由 MutationObserver 在异步渲染后接力。
-        const condition = (el ? declaredCondition(el) : null) || (anchor ? conditionTrigger(anchor) : null);
+        const condition = (el ? declaredCondition(el, true) : null) || (anchor ? conditionTrigger(anchor) : null);
         if (condition && !condition.satisfied && !attempted.has(condition.element)) {
             attempted.add(condition.element);
             if (applyCondition(condition)) el = resolveHidden(anchor) || el;
@@ -2092,7 +1403,7 @@
         const clicked = attempted;
         let lastAttempt = null;
         for (let g = 0; el && g < 10 && hidden(el); g++) {
-            const declared = declaredCondition(el);
+            const declared = declaredCondition(el, true);
             const trig = declared?.element || revealTrigger(el);
             if (!trig || clicked.has(trig)) break;
             clicked.add(trig);
@@ -2178,6 +1489,7 @@
         placement,
         point,
         pinPosition,
+        guideTagPosition,
         at,
         inBox,
         currentIds,
@@ -2190,7 +1502,7 @@
 /* 展示编号投影：不改元数据 number，所有定位与编辑始终使用稳定 id。
    排序键是页面逻辑坐标（视口坐标加回各级滚动偏移），从上到下、从左到右。
    目标当前不可见、但能在主页面流里靠「展开 / 选中 / 点击」显现的标注（折叠区、条件行、页签），
-   用它的显现触发器位置代位参与主序，编号在展开前后保持一致，而不是被甩到末尾；
+   用直接显现入口的位置参与排序。跨视图路径的前置入口只用于定位，不作为目标的坐标；
    落在弹窗 / 抽屉 / 提示等分支容器里的目标整体排在主页序号之后再自然排序；彻底失锚的排最后。 */
 (() => {
     'use strict';
@@ -2229,11 +1541,10 @@
         if (el && el.getClientRects().length) return logicalPoint({ element: el, point: el.getBoundingClientRect(), legacy: true }, win);
         let hint = null;
         try {
-            hint = PA.revealHint?.(note.anchor, el) ||
-                (el && PA.revealTrigger?.(el) ? { trigger: PA.revealTrigger(el) } : null);
+            hint = PA.revealHint?.(note.anchor, el, true);
         } catch (_) { /* 条件选择器失效等同无触发器 */ }
         const trigger = hint?.trigger;
-        if (!trigger || !trigger.getClientRects?.().length) return null;
+        if (hint?.indirect || !trigger || !trigger.getClientRects?.().length) return null;
         const p = logicalPoint({ element: trigger, point: {}, legacy: true }, win);
         return p && { x: p.x, y: p.y + trigger.getBoundingClientRect().height };
     }
@@ -2248,13 +1559,19 @@
         }
         return result;
     }
-    /* records: { note, point, group }。group 0 = 主页面流，1 = 分支容器；同组内按行序，组间主页面流在前；无 point 的失锚置底。 */
+    /* 同组先按位置排序，仍存在但没有可用坐标的隐藏目标沿用存储顺序。失锚置底。 */
     function arrange(records) {
-        const placed = records.filter(r => r.point);
+        const group = (branch) => {
+            const items = records.filter(r => !!r.group === branch);
+            return [
+                ...rows(items.filter(r => r.point)),
+                ...items.filter(r => r.deferred).sort((a, b) => (a.note.number ?? Infinity) - (b.note.number ?? Infinity) || stable(a.note, b.note)),
+            ];
+        };
         const result = [
-            ...rows(placed.filter(r => !r.group)),
-            ...rows(placed.filter(r => r.group)),
-            ...records.filter(r => !r.point).sort((a, b) => stable(a.note, b.note)),
+            ...group(false),
+            ...group(true),
+            ...records.filter(r => !r.point && !r.deferred).sort((a, b) => stable(a.note, b.note)),
         ];
         return result.map((r, i) => ({ ...r.note, displayNumber: i + 1 }));
     }
@@ -2266,7 +1583,7 @@
         if (!el && note.anchor) { try { el = PA.resolveHidden?.(note.anchor) || null; } catch (_) { /* 旧选择器失效 */ } }
         if (!point && note.anchor) { try { point = proxyPoint(note, el, win); } catch (_) { /* 代位失败按失锚处理 */ } }
         const group = el && inBranch(el, win) ? 1 : 0;
-        return { note, point, group };
+        return { note, point, group, deferred: !point && !!el && PA.hidden?.(el) };
     }
     function project(notes, win, pending = null) {
         const records = notes.map(note => classify(note, win));
@@ -2448,12 +1765,12 @@
     const style = document.createElement('style');
     style.setAttribute('data-prototype-owned', '');
     style.textContent = `
-.__review_pin{position:absolute;box-sizing:border-box;display:grid;place-items:center;min-width:var(--pin-size,36px);height:var(--pin-size,36px);padding:0 var(--pin-padding,8px);border:3px solid #fff;border-radius:50% 50% 50% 2px;background:#2563eb;color:#fff;font:600 var(--pin-font,13px)/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 8px 24px rgba(16,24,40,.24);transform:translateY(-100%);cursor:pointer;pointer-events:auto;}
+.__review_pin{position:absolute;box-sizing:border-box;display:grid;place-items:center;min-width:var(--pin-size,26px);height:var(--pin-size,26px);padding:0 var(--pin-padding,6px);border:var(--pin-border,2px) solid #fff;border-radius:50% 50% 50% 2px;background:#2563eb;color:#fff;font:600 var(--pin-font,11px)/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 3px 10px rgba(16,24,40,.22);transform:translateY(-100%);cursor:pointer;pointer-events:auto;}
 .__review_pin:hover{background:#1d4ed8;}
 .__review_pin:not(.__stale){background:var(--pin-fill);color:var(--pin-ink);border-color:var(--pin-stroke);}
 .__review_pin:not(.__stale):hover{background:var(--pin-fill);filter:brightness(.96);}
 .__review_pin.__stale{background:#626b78;cursor:default;}
-.__review_pin.__review_selected{outline:3px solid #2563eb;outline-offset:3px;z-index:2;}
+.__review_pin.__review_selected{outline:2px solid #2563eb;outline-offset:2px;z-index:2;}
 @media(prefers-color-scheme:dark){.__review_pin{border-color:#121519;}}
 .__review_pop{position:fixed;box-sizing:border-box;z-index:2147482001;width:min(360px,calc(100vw - 16px));max-width:calc(100vw - 16px);overflow:visible;border:1px solid #d8dee3;border-radius:10px;background:#fff;color:#1a1d23;font:14px/1.7 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:.02em;box-shadow:0 8px 24px rgba(16,24,40,.24);display:none;}
 .__review_pop_body{box-sizing:border-box;max-height:calc(100vh - 36px);overflow:auto;overscroll-behavior:contain;padding:4px 14px 12px;border-radius:inherit;}
@@ -2480,26 +1797,23 @@
 .__review_pop table{border-collapse:collapse;width:100%;}.__review_pop th,.__review_pop td{border:1px solid #d8dee3;padding:6px;text-align:left;}
 @media(prefers-color-scheme:dark){.__review_pop th,.__review_pop td{border-color:#363c44;}}
 .__review_pop blockquote{border-left:3px solid #d8dee3;margin:8px 0;padding:2px 12px;color:#4e5560;}.__review_pop a{color:#2563eb;}.__review_pop hr{border:0;border-top:1px solid #d8dee3;}
-/* 点击引导：与操作界面 .pa-guide 同式——亮黄色系，与蓝色水滴序号在 色相 / 形状 / 动效 三方面区分。
-   框 = 透明可点区：虚线、静态不呼吸；悬停转实线 + 加深底色 + 外环。标签 = 与框左上角拼成一体的选区式标签，只有标签呼吸。
-   偏离 DESIGN_MASTER --accent-amber #b45309（实看发褐）：框线 #d97706（白底 3.19:1），标签 #fbbf24 配深棕字 #5c3300（6.52:1）。
-   固定浅色、不随 prefers-color-scheme 切换：引导叠在原型页面上，颜色跟随页面而非系统。 */
-.__review_guide{--g-line:#d97706;--g-fill:#fbbf24;--g-ink:#5c3300;position:absolute;box-sizing:border-box;margin:0;padding:0;border:2px dashed var(--g-line);border-radius:0 8px 8px 8px;background:rgba(251,191,36,.10);cursor:pointer;pointer-events:auto;transition:background-color 150ms ease-out,box-shadow 150ms ease-out;}
-.__review_guide:hover{border-style:solid;background:rgba(251,191,36,.30);box-shadow:0 0 0 3px rgba(251,191,36,.38);}
-.__review_guide:active{background:rgba(251,191,36,.45);}
+/* 点击引导：与操作界面 .pa-guide 同式——醒目暖橙色系，与蓝色水滴序号在 色相 / 形状 / 动效 三方面区分。
+   描边让原型继续接收真实 hover 和 click；外置于右上外侧的紧凑暖橙胶囊（白边实底 + 动态点击小图标 + 隐藏标注数），与目标元素错开不遮挡。
+   完整说明保留在 title / aria-label；固定浅色、不随 prefers-color-scheme 切换。 */
+.__review_guide{--g-line:#ea580c;--g-fill:#ea580c;--g-ink:#ffffff;position:absolute;box-sizing:border-box;margin:0;padding:0;border:1.5px dashed rgba(234,88,12,.78);border-radius:8px;background:rgba(249,115,22,.07);pointer-events:none;transition:background-color 150ms ease-out,border-color 150ms ease-out,box-shadow 150ms ease-out;}
+.__review_guide:hover{border-style:solid;border-color:var(--g-line);background:rgba(249,115,22,.18);box-shadow:0 0 0 2px rgba(234,88,12,.26);}
+.__review_guide:active{background:rgba(249,115,22,.28);}
 .__review_guide:focus-visible{outline:2px solid var(--g-line);outline-offset:2px;}
-.__review_guide_tag{position:absolute;box-sizing:border-box;left:-2px;top:-2px;transform:translateY(-100%);display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 7px 0 5px;border:1px solid var(--g-line);border-radius:6px 6px 6px 0;background:var(--g-fill);color:var(--g-ink);font:600 11px/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;white-space:nowrap;pointer-events:none;animation:__rvGuideTag 1.8s ease-in-out infinite;animation-delay:var(--g-delay,0s);}
-.__review_guide_tag svg{width:10px;height:10px;animation:__rvGuideBob 1.8s ease-in-out infinite;animation-delay:var(--g-delay,0s);}
-.__review_guide:hover .__review_guide_tag{animation:none;box-shadow:0 0 0 3px rgba(251,191,36,.38);}
-.__review_guide.__review_guide_below{border-radius:8px 8px 8px 0;}
-.__review_guide.__review_guide_below .__review_guide_tag{top:auto;bottom:-2px;transform:translateY(100%);border-radius:0 6px 6px 6px;}
-.__review_guide.__review_guide_end{border-radius:8px 0 8px 8px;}
-.__review_guide.__review_guide_end .__review_guide_tag{left:auto;right:-2px;border-radius:6px 6px 0 6px;}
-.__review_guide.__review_guide_below.__review_guide_end{border-radius:8px 8px 0 8px;}
-.__review_guide.__review_guide_below.__review_guide_end .__review_guide_tag{border-radius:6px 0 6px 6px;}
-@keyframes __rvGuideTag{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,0),0 1px 2px rgba(92,51,0,.18);}50%{box-shadow:0 0 0 4px rgba(251,191,36,.42),0 1px 2px rgba(92,51,0,.18);}}
-@keyframes __rvGuideBob{0%,100%{transform:translateY(-1px);}50%{transform:translateY(1px);}}
-@media(prefers-reduced-motion:reduce){.__review_guide_tag,.__review_guide_tag svg{animation:none;}}
+.__review_guide_tag{position:absolute;box-sizing:border-box;left:0;top:calc(100% + 4px);display:inline-flex;align-items:center;gap:2px;height:18px;min-width:30px;padding:0 5px 0 4px;border:1.5px solid #fff;border-radius:999px;background:var(--g-fill);color:var(--g-ink);font:600 11px/1 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 2px 6px rgba(234,88,12,.34);pointer-events:none;transition:background-color 150ms ease-out,box-shadow 150ms ease-out;}
+.__review_guide_tag svg{width:11px;height:11px;flex:none;overflow:visible;}
+.__review_guide_ptr{transform-origin:4.5px 4.5px;animation:__rvGuideTap 2s ease-in-out infinite;animation-delay:var(--g-delay,0s);}
+.__review_guide_ring{transform-origin:4.5px 4.5px;opacity:0;animation:__rvGuideRipple 2s ease-out infinite;animation-delay:var(--g-delay,0s);}
+.__review_guide_count{line-height:1;}
+.__review_guide[data-action] .__review_guide_tag{pointer-events:auto;cursor:pointer;}
+.__review_guide:hover .__review_guide_tag{background:#c2410c;box-shadow:0 0 0 2px rgba(234,88,12,.30),0 2px 6px rgba(234,88,12,.38);}
+@keyframes __rvGuideTap{0%,55%,100%{transform:translate(0,0) scale(1);}18%{transform:translate(-.4px,-.4px) scale(.86);}32%{transform:translate(0,0) scale(1);}}
+@keyframes __rvGuideRipple{0%,14%{opacity:0;transform:scale(.45);}22%{opacity:.85;transform:scale(.75);}56%,100%{opacity:0;transform:scale(1.75);}}
+@media(prefers-reduced-motion:reduce){.__review_guide_ptr,.__review_guide_ring{animation:none;}.__review_guide_ring{opacity:.45;transform:scale(1);}}
 `;
     (document.head || document.documentElement).appendChild(style);
 
@@ -2687,28 +2001,34 @@
     window.addEventListener('scroll', e => {
         if (pop && pop.style.display === 'block' && pop.contains(e.target)) return;
         hidePop();
-        scheduleLayout();
+        scheduleLayout(true);
     }, { passive: true, capture: true });
     window.addEventListener('resize', () => { hidePop(); scheduleLayout(); }, { passive: true });
 
-    let layoutFrame = 0;
-    function scheduleLayout() {
+    let layoutFrame = 0, orderDirty = false;
+    function scheduleLayout(geometryOnly = false) {
+        if (!geometryOnly) orderDirty = true;
         if (layoutFrame) return;
-        layoutFrame = requestAnimationFrame(() => { layoutFrame = 0; layout(); });
+        layoutFrame = requestAnimationFrame(() => {
+            layoutFrame = 0;
+            const refreshOrder = orderDirty;
+            orderDirty = false;
+            layout(!refreshOrder);
+        });
     }
 
     const stateOf = () => document.documentElement.dataset.protoState || 'default';
-    let lastState = '', lastX = -1, lastY = -1, lastW = 0, lastH = 0;
-    let lastOrder = '', lastStale = '';
+    let lastState = '', lastX = scrollX, lastY = scrollY, lastW = innerWidth, lastH = innerHeight;
+    let lastOrder = '', lastStale = '', arranged = [];
     const pinsById = new Map();
 
-    function layout() {
+    function layout(geometryOnly = false) {
         const state = stateOf();
         if (state !== lastState) hidePop(); // 只在原型状态切换时关气泡；纯几何重排不关（避免侧栏收起引发的 reflow 误关刚弹出的气泡）
         const notes = (R.notes || []).filter(n => n.stateId === state);
         window.ProtoAnchors.setRevealNotes?.(notes);
         if (selectedNoteId && !notes.some(n => n.id === selectedNoteId)) selectNote(null);
-        const arranged = window.ProtoOrder.project(notes, window);
+        if (geometryOnly !== true || state !== lastState) arranged = window.ProtoOrder.project(notes, window);
         const stale = [], noPoint = [];
         const visibleIds = new Set(), occupied = [];
         for (const n of arranged) {
@@ -2735,7 +2055,7 @@
             pin.setAttribute('aria-controls', '__review_popover');
             pin.setAttribute('aria-expanded', String(popNoteId === n.id && pop?.style.display === 'block'));
             const placed = window.ProtoAnchors.pinPosition
-                ? window.ProtoAnchors.pinPosition(found.point.x, found.point.y, pin.offsetWidth || 36, pin.offsetHeight || 36, occupied)
+                ? window.ProtoAnchors.pinPosition(found.point.x, found.point.y, pin.offsetWidth || 22, pin.offsetHeight || 22, occupied)
                 : found.point;
             pin.style.left = placed.x + 'px';
             pin.style.top = placed.y + 'px';
@@ -2769,18 +2089,18 @@
                 continue;
             }
             let g = groups.get(hint.trigger);
-            const actionKey = `${hint.kind}\n${hint.label}`;
-            if (!g) groups.set(hint.trigger, (g = { target: hint.target, label: hint.label, actionKey, notes: [] }));
+            const actionKey = `${hint.kind}\n${hint.action || ''}\n${hint.label}`;
+            if (!g) groups.set(hint.trigger, (g = { target: hint.target, label: hint.label, action: hint.action, actionKey, notes: [] }));
             if (g.actionKey === actionKey) g.notes.push(n);
         }
-        const GICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        const GICON = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle class="__review_guide_ring" cx="4.5" cy="4.5" r="3" stroke="currentColor" stroke-width="1.35"/><path class="__review_guide_ptr" d="M4.5 4.5L7.4 13.4L9.2 10.1L12.6 8.3L4.5 4.5Z" fill="currentColor" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round"/></svg>';
         const existing = [...glayer.querySelectorAll('.__review_guide')];
         const alive = new Set();
         let gi = existing.length;   // 新建引导错峰呼吸（与 proto-annotate.js 一致）：负 delay 立处不同相位
         groups.forEach((g, trig) => {
             const r = trig.getBoundingClientRect();
             if (r.width === 0 && r.height === 0) return;
-            // 描边框套在触发器外 4px，小图标至少 22px 保证可点；裁到视口内，完全出视口就不画（与 proto-annotate.js layoutGuides 同算法）
+            // 描边外扩 4px，小图标至少使用 22px 的提示框，并裁到视口内。
             const pad = 4, w = Math.max(r.width + pad * 2, 22), h = Math.max(r.height + pad * 2, 22);
             let left = r.left + r.width / 2 - w / 2, top = r.top + r.height / 2 - h / 2;
             const right = Math.min(innerWidth - 2, left + w), bottom = Math.min(innerHeight - 2, top + h);
@@ -2796,15 +2116,23 @@
                 glayer.appendChild(guide);
             }
             guide.__rvTarget = g.target;
-            const safeLabel = String(g.label).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
-            const html = '<span class="__review_guide_tag">' + GICON + '<span>' + safeLabel + ' · ' + g.notes.length + '</span></span>';
+            const html = '<span class="__review_guide_tag">' + GICON + '<span class="__review_guide_count">' + g.notes.length + '</span></span>';
             if (guide.__rvHtml !== html) { guide.innerHTML = html; guide.__rvHtml = html; }
-            guide.title = '点击“' + g.label + '”以显示 ' + g.notes.length + ' 处标注（' + g.notes.map(n => n.displayNumber).join(' ') + '）';
+            const actionable = ['select', 'checkbox', 'radio'].includes(g.action);
+            guide.toggleAttribute('data-action', actionable);
+            guide.toggleAttribute('inert', !actionable);
+            guide.title = g.label + ' · ' + g.notes.length + ' 处标注（' + g.notes.map(n => n.displayNumber).join(' ') + '）';
             guide.setAttribute('aria-label', guide.title);
-            guide.style.left = left + 'px'; guide.style.top = top + 'px';
-            guide.style.width = (right - left) + 'px'; guide.style.height = (bottom - top) + 'px';
-            guide.classList.toggle('__review_guide_below', top < 24);            // 贴顶时标签改挂底边，不被视口切掉
-            guide.classList.toggle('__review_guide_end', left + 84 > innerWidth); // 贴右时标签改挂右角
+            const box = { left, top, right, bottom, width: right - left, height: bottom - top };
+            guide.style.left = box.left + 'px'; guide.style.top = box.top + 'px';
+            guide.style.width = box.width + 'px'; guide.style.height = box.height + 'px';
+            const tagEl = guide.querySelector('.__review_guide_tag');
+            if (tagEl && window.ProtoAnchors?.guideTagPosition) {
+                const placedTag = window.ProtoAnchors.guideTagPosition(box, tagEl.offsetWidth || 32, tagEl.offsetHeight || 18, occupied, innerWidth, innerHeight, trig);
+                tagEl.style.left = placedTag.dx + 'px';
+                tagEl.style.top = placedTag.dy + 'px';
+                tagEl.dataset.placement = placedTag.placement;
+            }
             alive.add(guide);
         });
         existing.forEach(x => { if (!alive.has(x)) x.remove(); });
@@ -2825,15 +2153,15 @@
             .observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true,
                 attributeFilter: ['class', 'style', 'hidden', 'open', 'aria-expanded', 'aria-hidden', 'inert', 'data-proto-state'] });
     }
-    for (const event of ['transitionend', 'animationend', 'load'])
+    for (const event of ['transitionend', 'animationend', 'load', 'pointerover', 'pointerout'])
         document.addEventListener(event, e => { if (!owned(e.target)) scheduleLayout(); }, true);
     document.fonts?.ready.then(scheduleLayout);
 
     setInterval(() => {
-        if (stateOf() !== lastState || scrollX !== lastX || scrollY !== lastY ||
-            innerWidth !== lastW || innerHeight !== lastH) {
+        const refreshOrder = stateOf() !== lastState || innerWidth !== lastW || innerHeight !== lastH;
+        if (refreshOrder || scrollX !== lastX || scrollY !== lastY) {
             lastX = scrollX; lastY = scrollY; lastW = innerWidth; lastH = innerHeight;
-            layout();
+            layout(!refreshOrder);
         }
     }, 350);
 
@@ -2842,5 +2170,4 @@
 
 </script>
 </body>
-
 </html>
