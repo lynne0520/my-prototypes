@@ -61,6 +61,9 @@ function rpSetParams(patch) {
         else if (k === 'embed') RP_PARAMS.embed = !!patch[k];
         else RP_PARAMS[k] = patch[k] == null ? '' : patch[k];
     });
+    /* 作业切换 → 学科数据包切换：化学作业（HW-0920-CHE）用化学学科包（题目 / 知识点 / 错因 / 作答样张），
+       其余演示作业沿用英语 Unit1 包；报告页每次 rpSetParams 后再 mount，故在此统一换包 */
+    if (typeof rpApplyHw === 'function') rpApplyHw(RP_PARAMS.hw);
 }
 function rpGo(patch) {
     rpSetParams(patch);
@@ -95,6 +98,62 @@ var RP_QUESTIONS = [
     { no: '11', type: 'sub', score: 20, kps: ['sy5', 'kp6', 'kp4'], groupBase: 64, cause: 'c6', cw: { c6: 60, c5: 40 }, stem: '语法填空：词形转换与句法结构' },
     { no: '12', type: 'sub', score: 25, kps: ['sy7', 'kp8'], groupBase: 60, cause: 'c6', cw: { c6: 80, c2: 20 }, stem: '应用文写作：建议信（格式 / 内容 / 语言）' }
 ];
+
+/* ── AI 汇总分析（演示 mock，讲评清单整合表「典型错误 / 优秀作答」两列的数据源）──
+   键 = 题号 no；
+   - err：本题典型错误，pct = 占该题错答人次的比例（降序），表格只展示前两条，超出以「另有 N 类」提示；
+   - sol：本题优秀作答的不同解法（k 解法标签，t 作答要点 / 原文摘录）；学生姓名不写死，
+          渲染时从本班高分段学生（与「学生名单」同一份花名册）里取，不出现名单外的名字 */
+var RP_QAI = {
+    '1': {
+        err: [{ pct: 46, t: '按拼写选 a / an（如 a hour），忽略首音素读音' }, { pct: 27, t: '泛指与特指混用：前文已出现的名词仍用 a / an' }],
+        sol: [{ k: '解法一', t: '先读首音素：an hour / a useful book，元音音素用 an' }, { k: '解法二', t: '看语境回指：第二次出现的名词用 the，先排除 a / an' }]
+    },
+    '2': {
+        err: [{ pct: 51, t: 'depend 后误接 in / at，depend on 搭配记错' }, { pct: 24, t: 'result in 与 result from 因果方向混淆' }],
+        sol: [{ k: '解法一', t: '按「动词 + 介词」原形复述：depend on / result in' }, { k: '解法二', t: '按因果语义判断：in 指向结果，from 指向原因' }]
+    },
+    '3': {
+        err: [{ pct: 48, t: '见先行词是物就选 which，忽略从句缺状语' }, { pct: 26, t: '先行词与关系词指代关系判断错误' }],
+        sol: [{ k: '解法一', t: '还原从句看缺什么：缺状语用 where，缺主宾语用 which' }, { k: '解法二', t: '把先行词代进从句试读：the place in which / where 通顺' }]
+    },
+    '4': {
+        err: [{ pct: 43, t: '介词不看从句动词搭配，凭语感硬选 that' }, { pct: 30, t: '关系代词作宾语时介词漏写或多余' }],
+        sol: [{ k: '解法一', t: '先定从句动词搭配，再把介词提前 + which' }, { k: '解法二', t: '把从句还原成完整陈述句，确认介词后再前置' }]
+    },
+    '5': {
+        err: [{ pct: 50, t: '不判逻辑主语，主动 doing 与被动 done 混用' }, { pct: 25, t: '未看主句谓语时态，分词先后关系不匹配' }],
+        sol: [{ k: '解法一', t: '先找动作发出者：主动 doing、被动 done' }, { k: '解法二', t: '看先后：先于谓语用 having done，同时用 doing' }]
+    },
+    '6': {
+        err: [{ pct: 47, t: '独立主格里的逻辑主语与主句主语混为一谈' }, { pct: 30, t: 'with 复合结构中宾语与补足语关系判断错' }],
+        sol: [{ k: '解法一', t: '主语不同时用「名词 + 分词」独立主格，不加谓语' }, { k: '解法二', t: 'with + 宾语 + doing / done，按宾语主动被动选' }]
+    },
+    '7': {
+        err: [{ pct: 48, t: '与过去事实相反，从句误用一般过去时' }, { pct: 27, t: '主从句时态呼应按现在事实排' }],
+        sol: [{ k: '解法一', t: '划时间轴：与过去相反，从句 had done、主句 would have done' }, { k: '解法二', t: '先圈时间状语（yesterday / last year），再定时态' }]
+    },
+    '8': {
+        err: [{ pct: 45, t: '没识别 without / but for 的含蓄虚拟含义' }, { pct: 29, t: 'but for 后误接完整从句，实际只接名词短语' }],
+        sol: [{ k: '解法一', t: '把 without 还原为 If there were no...，再定时态' }, { k: '解法二', t: '按现 / 过去相反分两支：would do / would have done' }]
+    },
+    '9': {
+        err: [{ pct: 41, t: '只看空格所在单句，未回看前后文复现线索' }, { pct: 27, t: '近义词辨析脱离上下文，按常见搭配硬填' }],
+        sol: [{ k: '解法一', t: '通读首句定主题，再找原词 / 同义复现锁定线索' }, { k: '解法二', t: '按转折、因果、让步逐空校验，代入整段回读' }]
+    },
+    '10': {
+        err: [{ pct: 43, t: '用细节代替主旨，把某段分论点当全文主旨' }, { pct: 30, t: '作者态度按常识立场猜，忽略文中情感词' }],
+        sol: [{ k: '解法一', t: '合并首尾段主题句与各段首句，用一句话概括主旨' }, { k: '解法二', t: '圈出评价性形容词、副词，再对应态度选项' }]
+    },
+    '11': {
+        err: [{ pct: 39, t: '词形转换漏变词性（形容词 / 副词 / 名词）' }, { pct: 28, t: '句法结构缺一步：从句引导词与并列连词判断错' }],
+        sol: [{ k: '解法一', t: '先定空格在句中的成分，再定词性、词形' }, { k: '解法二', t: '先断句找谓语，再补引导词与并列连词' }]
+    },
+    '12': {
+        err: [{ pct: 37, t: '要点覆盖不全：漏活动安排或未给具体建议' }, { pct: 33, t: '格式失范：称呼 / 结尾 / 分段不合建议信' }, { pct: 18, t: '句式单一，缺衔接词与高级表达' }],
+        sol: [{ k: '解法一', t: '三段式：寒暄 + 目的 → 三条建议 First / Besides / Finally → 祝愿' }, { k: '解法二', t: '建议 + 理由：每条后接 because / which 说明依据' }]
+    }
+};
 
 /* ── L2 知识点层：一个学科的知识点分多个维度（同步 / 复习…），每个知识点只归属一个维度 ──
    - 维度是并列关系，没有「能力 / 核心素养」维度，也不由知识点反推任何能力项；
@@ -159,9 +218,11 @@ function rpRand(seed) {
 }
 function rpClamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
-/* ── 生成班级题级得分率 → 回算班级均分 / 学科组均分（人数加权，方案 8.1） ── */
-var RP_GROUP, RP_BEST;   /* 学科组聚合 / 学科组最优班：下方 IIFE 内回算，声明置顶避免 strict 模式未声明赋值 */
-(function () {
+/* ── 生成班级题级得分率 → 回算班级均分 / 学科组均分（人数加权，方案 8.1） ──
+   切学科包（rpApplyPack）后 RP_QUESTIONS / RP_KPS / RP_CLASSES 整包替换，需重跑本函数回算派生态 */
+var RP_GROUP, RP_BEST, RP_GRADE;   /* 学科组聚合 / 学科组最优班 / 年级兼容别名：由 rpRebuildDerived 回算，声明置顶避免 strict 模式未声明赋值 */
+function rpRebuildDerived() {
+    RP_CLASSES.forEach(function (c) { c.valid = c.status === 'reviewed' ? c.submitted - c.abnormal : 0; });
     var totalScore = RP_QUESTIONS.reduce(function (s, q) { return s + q.score; }, 0);
     RP_CLASSES.forEach(function (c) {
         if (c.status !== 'reviewed') return;
@@ -197,7 +258,9 @@ var RP_GROUP, RP_BEST;   /* 学科组聚合 / 学科组最优班：下方 IIFE �
     };
     /* 学科组最优班（匿名聚合标签，R2 模块 2 用，不暴露班名） */
     RP_BEST = reviewed.slice().sort(function (a, b) { return b.mean - a.mean; })[0];
-})();
+    RP_GRADE = RP_GROUP;
+}
+rpRebuildDerived();
 
 /* ── 正态 CDF（Abramowitz-Stegun）→ 档位率 / 显著性 ── */
 function rpPhi(z) {
@@ -664,6 +727,158 @@ var RP_MOCK_SUB = {
     '11': ['1. to solve   2. which   3. was built', '4. carefully   5. that   6. Although'],
     '12': ['Dear Tom,', 'I am sorry to hear that you have trouble in ...', 'First, you should make a plan ...', 'Second, it is a good idea to ...', 'Yours,', 'Li Hua']
 };
+
+/* ══════════════════════ 学科数据包（演示） ══════════════════════
+   一套学科 = 一份完整包（作业元信息 / 题目 / AI 汇总 / 知识点 / 错因 / 讲评落点 / 错因模板 / 模拟作答 / 班级池）；
+   RP_HW_PACK 把作业 id 映射到学科包：化学作业 HW-0920-CHE → 'che'，其余演示作业 → 'en'（英语 Unit1 原包快照）。
+   切包 = 整包替换上面这些全局 RP_* 并重算派生态（rpRebuildDerived）+ 清空全部派生缓存，
+   保证化学作业里的题目、知识点、错因、AI 典型错误 / 优秀作答、模拟作答图片（含批注）全部为化学内容；
+   接入真实数据后由后端按学科下发同一结构的包，本演示快照即可移除 */
+var RP_HW_PACK = { 'HW-0920-CHE': 'che' };
+var RP_PACK_CHE = {
+    hw: { id: 'HW-0920-CHE', name: '2026年09月20日化学作业', subject: '化学', type: '校本作业', fullScore: 105, reviewedAt: '2026-09-20 16:12' },
+    /* 12 题 Σ=105：8 道单选 ×5 + 第 9 题 10 + 第 10 题 15 + 第 11 题 15 + 第 12 题 25 */
+    questions: [
+        { no: '1',  type: 'obj', score: 5,  kps: ['che_sy1', 'che_kp1'], groupBase: 90, cause: 'c1', cw: { c1: 72, c2: 28 }, correct: 'B', stem: '物质的量概念辨析：n = N / N_A 与微粒数的换算' },
+        { no: '2',  type: 'obj', score: 5,  kps: ['che_sy1', 'che_sy2', 'che_kp1'], groupBase: 76, cause: 'c2', cw: { c2: 70, c1: 30 }, correct: 'D', marked: 'stu', stem: '阿伏加德罗常数应用（标准状况下气体体积与微粒数）' },
+        { no: '3',  type: 'obj', score: 5,  kps: ['che_sy2', 'che_kp2'], groupBase: 80, cause: 'c2', cw: { c2: 64, c6: 36 }, correct: 'C', stem: '物质的量浓度概念与溶液稀释计算' },
+        { no: '4',  type: 'obj', score: 5,  kps: ['che_sy3', 'che_kp3'], groupBase: 70, cause: 'c3', cw: { c3: 68, c4: 32 }, correct: 'A', stem: '离子方程式书写正误判断（拆写规则与电荷守恒）' },
+        { no: '5',  type: 'obj', score: 5,  kps: ['che_sy3', 'che_kp4'], groupBase: 72, cause: 'c4', cw: { c4: 72, c3: 28 }, correct: 'B', stem: '离子共存判断（无色溶液与隐含条件）' },
+        { no: '6',  type: 'obj', score: 5,  kps: ['che_sy4', 'che_kp5'], groupBase: 64, cause: 'c5', cw: { c5: 70, c1: 30 }, correct: 'C', stem: '氧化还原反应判断与转移电子数目计算' },
+        { no: '7',  type: 'obj', score: 5,  kps: ['che_sy4', 'che_kp5'], groupBase: 70, cause: 'c5', cw: { c5: 66, c3: 34 }, correct: 'D', stem: '氧化剂 / 还原剂判断与氧化性、还原性强弱比较' },
+        { no: '8',  type: 'obj', score: 5,  kps: ['che_sy5', 'che_kp6'], groupBase: 78, cause: 'c1', cw: { c1: 58, c2: 42 }, correct: 'A', stem: '元素周期律：原子半径与金属性、非金属性递变' },
+        { no: '9',  type: 'sub', score: 10, kps: ['che_sy1', 'che_sy3', 'che_kp2', 'che_kp3'], groupBase: 75, cause: 'c3', cw: { c3: 56, c2: 44 }, stem: '化学用语与物质的量计算：离子方程式书写与溶液浓度求算' },
+        { no: '10', type: 'sub', score: 15, kps: ['che_sy2', 'che_sy6', 'che_kp7'], groupBase: 70, cause: 'c6', cw: { c6: 58, c2: 42 }, marked: 'tea', stem: '实验探究：配制一定物质的量浓度的 NaCl 溶液及误差分析' },
+        { no: '11', type: 'sub', score: 15, kps: ['che_sy3', 'che_sy4', 'che_kp4', 'che_kp3'], groupBase: 66, cause: 'c4', cw: { c4: 52, c3: 48 }, stem: '离子推断：结合实验现象确定溶液中离子成分' },
+        { no: '12', type: 'sub', score: 25, kps: ['che_sy7', 'che_sy4', 'che_kp8'], groupBase: 60, cause: 'c6', cw: { c6: 60, c5: 40 }, stem: '化工流程与综合计算：碳酸钠、碳酸氢钠混合物测定与产率计算' }
+    ],
+    qai: {
+        '9': {
+            err: [{ pct: 44, t: '离子方程式未配平：电荷或原子不守恒' }, { pct: 28, t: '物质的量换算关系混用，公式套错' }],
+            sol: [{ k: '解法一', t: '先写离子方程式并查守恒，再由 c = n / V 求浓度' }, { k: '解法二', t: '按题意画物质的量关系图，分步换算并标注单位' }]
+        },
+        '10': {
+            err: [{ pct: 42, t: '配制步骤漏写「洗涤烧杯和玻璃棒并转入容量瓶」' }, { pct: 30, t: '误差分析未按 n 与 V 的变化判断偏高偏低' }],
+            sol: [{ k: '解法一', t: '按「计算 → 称量 → 溶解 → 转移 → 洗涤 → 定容 → 摇匀」逐条作答' }, { k: '解法二', t: '误差分析统一用 c = n / V，先判 n、V 变化再下结论' }]
+        },
+        '11': {
+            err: [{ pct: 40, t: '未逐条利用实验现象，漏判隐含的离子排除' }, { pct: 31, t: '把「可能存在的离子」误判为一定存在' }],
+            sol: [{ k: '解法一', t: '一现象一结论：先定一定存在 / 一定不存在，最后列可能存在的离子' }, { k: '解法二', t: '按电荷守恒检验组合是否成立，再补焰色试验确认 K⁺' }]
+        },
+        '12': {
+            err: [{ pct: 38, t: '混合物计算未设未知量，化学方程式对应关系错位' }, { pct: 32, t: '产率计算分母代入错误，未区分理论产量与实际产量' }],
+            sol: [{ k: '解法一', t: '设 Na₂CO₃、NaHCO₃ 分别为 x、y mol，按固体质量与受热分解差量列二元方程组' }, { k: '解法二', t: '先用差量法求 NaHCO₃ 分解量，再由剩余固体求 Na₂CO₃，最后算产率' }]
+        }
+    },
+    kpDims: [
+        { id: 'sync',   n: '同步知识点', short: '同步', desc: '随教材单元进度（物质的量）' },
+        { id: 'review', n: '复习知识点', short: '复习', desc: '化学实验与计算专题' }
+    ],
+    kpDefault: 'sync',
+    kps: [
+        { id: 'che_sy1', dim: 'sync', n: '物质的量与摩尔质量' },
+        { id: 'che_sy2', dim: 'sync', n: '气体摩尔体积与物质的量浓度' },
+        { id: 'che_sy3', dim: 'sync', n: '离子反应与离子方程式' },
+        { id: 'che_sy4', dim: 'sync', n: '氧化还原反应' },
+        { id: 'che_sy5', dim: 'sync', n: '元素周期律与化学键' },
+        { id: 'che_sy6', dim: 'sync', n: '化学实验基本操作与溶液配制' },
+        { id: 'che_sy7', dim: 'sync', n: '化学计算与工艺流程' },
+        { id: 'che_kp1', dim: 'review', n: '阿伏加德罗常数应用' },
+        { id: 'che_kp2', dim: 'review', n: '物质的量浓度计算' },
+        { id: 'che_kp3', dim: 'review', n: '离子方程式书写与正误判断' },
+        { id: 'che_kp4', dim: 'review', n: '离子共存与离子推断' },
+        { id: 'che_kp5', dim: 'review', n: '氧化还原反应配平与电子转移' },
+        { id: 'che_kp6', dim: 'review', n: '元素周期律推断' },
+        { id: 'che_kp7', dim: 'review', n: '化学实验误差分析' },
+        { id: 'che_kp8', dim: 'review', n: '化学综合计算' }
+    ],
+    causes: [
+        { id: 'c1', n: '物质的量概念混淆', color: '#2468f2' },
+        { id: 'c2', n: '公式套用与单位换算错误', color: '#06b6d4' },
+        { id: 'c3', n: '离子方程式书写不规范', color: '#f59e0b' },
+        { id: 'c4', n: '离子共存条件漏判', color: '#8b5cf6' },
+        { id: 'c5', n: '电子转移数目算错', color: '#64748b' },
+        { id: 'c6', n: '实验步骤与计算漏项', color: '#dc2626' }
+    ],
+    bestFocus: {
+        c1: '回归定义：先写清 n = N / N_A = m / M = V / V_m 各量对应关系，再代入数据',
+        c2: '先统一单位，按「公式原形 → 代入条件 → 检查单位」三步走，标准状况与常温常压分开记',
+        c3: '按「写、拆、删、查」四步核对：强电解质拆写，弱电解质与沉淀保留化学式，查电荷与原子守恒',
+        c4: '先列题干限制条件（无色、酸性、碱性、生成沉淀或气体），逐项排除再组合判断',
+        c5: '标化合价 → 列升降价数 → 电子得失守恒配平；转移电子数 = n(氧化剂) × 化学计量数 × 单价差',
+        c6: '对步骤清单：仪器选择、转移洗涤、定容读数、误差分析逐条核对，计算题分步列式不跳步'
+    },
+    causeTpl: {
+        c1: { basis: '物质的量相关概念混淆，未区分微粒数、质量、体积与物质的量的换算关系。', points: ['未先明确「已知谁、求谁」，n = N / N_A = m / M = V / V_m 套错关系', '摩尔质量与相对分子质量混用，或把气体体积条件当作通用条件', '需按「列公式 → 代数据 → 标单位」重做并说明依据'] },
+        c2: { basis: '公式套用与单位换算错误，未统一单位或选错公式适用条件。', points: ['未检查单位是否为 mol/L、L、g/mol 等标准单位', '未识别标准状况（0 ℃、101 kPa），22.4 L/mol 误用到其他条件', '需把公式与适用范围对照记忆，再做同类变式'] },
+        c3: { basis: '离子方程式书写不规范，拆写规则或守恒关系出错。', points: ['强电解质与弱电解质、难溶物的拆写规则混淆', '电荷或原子不守恒，未按「写、拆、删、查」逐项核对', '需重写并标明每一步删去与保留的依据'] },
+        c4: { basis: '离子共存条件漏判，未考虑题干隐含限制或反应产物。', points: ['忽略无色（Cu²⁺、Fe³⁺ 有色）、酸碱性等隐含条件', '未判断离子间能否生成沉淀、气体或弱电解质', '需先列限制条件，再逐对判断能否共存'] },
+        c5: { basis: '氧化还原电子转移数目算错，化合价升降未对应到化学计量数。', points: ['未标出变价元素的化合价升降数', '电子得失守恒未落实到化学计量数，转移电子数算错', '需先找变价元素，再按电子守恒配平并复核'] },
+        c6: { basis: '实验步骤或计算过程漏项，操作细节与误差分析不到位。', points: ['配制溶液缺洗涤、转移、定容等步骤，仪器选择不当', '误差分析只看一处，未从 n 或 V 的变化推导偏高偏低', '需按操作流程图逐条核对并按 c = n / V 分析误差'] },
+        _: { basis: '作答与题干要求存在偏差，未命中该题核心得分点。', points: ['未准确理解题干要求，作答偏离核心任务', '关键步骤缺失，计算或推断过程不完整', '需对照评分要点逐项订正并重做同类题'] }
+    },
+    mockSub: {
+        '9': ['(1) Na₂CO₃ = 2Na⁺ + CO₃²⁻', '(2) n(Na⁺) = 0.4 mol，c(Na⁺) = 0.8 mol/L', '(3) 混合溶液中 Na₂CO₃ 的物质的量为 0.1 mol'],
+        '10': ['(1) 500 mL 容量瓶、胶头滴管、烧杯、玻璃棒', '(2) 洗涤烧杯和玻璃棒 2~3 次，洗涤液转入容量瓶', '(3) 定容时仰视刻度线，所配溶液浓度偏低', '(4) 误差分析：n 偏小，则 c 偏低'],
+        '11': ['由实验①可知：一定有 Ba²⁺、Cl⁻，一定没有 SO₄²⁻', '由实验②可知：一定有 Mg²⁺，一定没有 Cu²⁺', '可能存在的离子：Na⁺、NO₃⁻', '结论：K⁺ 是否存在不能确定，需焰色试验确认'],
+        '12': ['(1) 混合溶液中 Na₂CO₃ 0.2 mol、NaHCO₃ 0.1 mol', '(2) 加热至恒重后固体质量减少 3.1 g', '(3) 依据质量守恒列式：2NaHCO₃ = Na₂CO₃ + H₂O + CO₂↑', '(4) 产率 = 实际产量 / 理论产量 × 100% = 86.5%']
+    },
+    /* 化学学科组班级池：与 list.js 化学作业的班级口径一致（72 已批阅 / 75 未批阅；74、76 各有异常卷） */
+    classes: [
+        { cls: '71', teacher: '周敏', group: '化学', total: 35, submitted: 35, abnormal: 1, bias: 1.6,  sd: 11, seed: 71, status: 'reviewed', timeMed: 33 },
+        { cls: '72', teacher: '孙涛', group: '化学', total: 35, submitted: 34, abnormal: 0, bias: 0.4,  sd: 12, seed: 72, status: 'reviewed', timeMed: 34 },
+        { cls: '73', teacher: '吴颖', group: '化学', total: 35, submitted: 35, abnormal: 1, bias: 3.2,  sd: 10, seed: 73, status: 'reviewed', timeMed: 31 },
+        { cls: '74', teacher: '郑楠', group: '化学', total: 35, submitted: 33, abnormal: 2, bias: 0.2,  sd: 13, seed: 74, status: 'reviewed', timeMed: 35 },
+        { cls: '75', teacher: '冯洁', group: '化学', total: 35, submitted: 35, abnormal: 0, bias: -3.4, sd: 14, seed: 75, status: 'pending',  timeMed: 37 },
+        { cls: '76', teacher: '韩梅', group: '化学', total: 35, submitted: 31, abnormal: 2, bias: -5.0, sd: 16, seed: 76, status: 'reviewed', timeMed: 40 }
+    ]
+};
+/* 英语原包快照：取上面已定义的英语 Unit1 全局数据（班级只留基础字段，派生字段由 rpRebuildDerived 重算） */
+function rpPackSnapshot() {
+    var cl = function (o) { return JSON.parse(JSON.stringify(o)); };
+    return {
+        hw: cl(RP_HW), questions: cl(RP_QUESTIONS), qai: cl(RP_QAI),
+        kpDims: cl(RP_KP_DIMS), kpDefault: RP_KP_DIM_DEFAULT, kps: cl(RP_KPS),
+        causes: cl(RP_CAUSES), bestFocus: cl(RP_BEST_FOCUS),
+        causeTpl: cl(RP_CAUSE_TPL), mockSub: cl(RP_MOCK_SUB),
+        classes: RP_CLASSES.map(function (c) {
+            return { cls: c.cls, teacher: c.teacher, group: c.group, total: c.total, submitted: c.submitted,
+                abnormal: c.abnormal, bias: c.bias, sd: c.sd, seed: c.seed, status: c.status, timeMed: c.timeMed };
+        })
+    };
+}
+var RP_PACKS = { en: rpPackSnapshot(), che: RP_PACK_CHE };
+var RP_CUR_PACK = 'en';
+function rpPackOfHw(hwId) { return RP_HW_PACK[hwId] || 'en'; }
+/* 整包切换：替换全部学科数据全局 → 重算派生态 → 清空全部派生缓存（学生 / 需讲评 / 错因归属 / 错误名单 / 单题作答） */
+function rpApplyPack(key) {
+    if (key !== 'che') key = 'en';
+    if (key === RP_CUR_PACK) return;
+    var pk = RP_PACKS[key] || RP_PACKS.en;
+    var cl = function (o) { return JSON.parse(JSON.stringify(o)); };
+    RP_HW = cl(pk.hw);
+    RP_QUESTIONS = cl(pk.questions);
+    RP_QAI = cl(pk.qai);
+    RP_KP_DIMS = cl(pk.kpDims);
+    RP_KP_DIM_DEFAULT = pk.kpDefault || RP_KP_DIMS[0].id;
+    RP_KPS = cl(pk.kps);
+    RP_CAUSES = cl(pk.causes);
+    RP_BEST_FOCUS = cl(pk.bestFocus);
+    RP_CAUSE_TPL = cl(pk.causeTpl);
+    RP_MOCK_SUB = cl(pk.mockSub);
+    RP_CLASSES = cl(pk.classes);
+    rpRebuildDerived();
+    RP_STU_CACHE = {};
+    RP_STU_NEED_CACHE = {};
+    RP_QCAUSE_CACHE = {};
+    RP_GCAUSE_CACHE = null;
+    RP_GWRONG_CACHE = {};
+    RP_STU_Q_CACHE = {};
+    RP_CUR_PACK = key;
+}
+function rpApplyHw(hwId) { rpApplyPack(rpPackOfHw(hwId)); }
+/* 独立报告页 / 导出壳页（?hw=HW-0920-CHE 直开）载入即套用对应学科包；内联态每次 rpSetParams 已同步 */
+rpApplyHw(RP_PARAMS.hw);
 /* 某题全年级做错学生（各班逐生归属叠加）；含错因与是否本题主错因 */
 var RP_GWRONG_CACHE = {};
 function rpGroupWrongStudents(qIdx) {
@@ -685,6 +900,37 @@ function rpGroupWrongStudents(qIdx) {
     RP_GWRONG_CACHE[qIdx] = out;
     return out;
 }
+/* 讲评清单 AI 两列的名单（仅主观题）：
+   ① 典型错误：按 err 占错答人次比例，把本题做错学生切成与错误类别一一对应的组（每人只归一类；
+      做错名单与 rpQCauseMap 同一份，点弹窗不会查无此人）；
+   ② 优秀作答：取做对且非异常卷的高分段学生（按得分率降序），每个解法分配不同学生 */
+function rpQaiWrongGroups(cls, qIdx, errs) {
+    var map = rpQCauseMap(cls), rows = (map && map.byQ[qIdx]) ? map.byQ[qIdx].rows : [];
+    errs = errs || [];
+    var total = rows.length, acc = 0, out = [];
+    errs.forEach(function (e, k) {
+        var end = (k === errs.length - 1) ? total : Math.min(total, acc + Math.round(total * (e.pct || 0) / 100));
+        out.push(rows.slice(acc, Math.max(acc, end)).map(function (r) { return r.stu; }));
+        acc = Math.max(acc, end);
+    });
+    /* 某条占比过低切出空名单时，从后面有富余的组借 1 人，保证每条错误都有可点姓名 */
+    out.forEach(function (g, k) {
+        if (g.length) return;
+        for (var m = k + 1; m < out.length; m++) {
+            if (out[m].length > 1) { g.push(out[m].shift()); break; }
+        }
+    });
+    return out;
+}
+function rpQaiGoodStudents(cls, qIdx) {
+    var map = rpQCauseMap(cls);
+    if (!map || !map.byQ[qIdx]) return [];
+    var wrong = {};
+    map.byQ[qIdx].rows.forEach(function (r) { wrong[r.stu.examNum] = 1; });
+    return rpStudents(cls).filter(function (s) {
+        return s.status === 'normal' && !wrong[s.examNum];
+    }).slice(0, 6);
+}
 /* 单生单题作答与错因统一结构 */
 var RP_STU_Q_CACHE = {};
 function rpStuQDetail(cls, qIdx, examNum) {
@@ -695,7 +941,33 @@ function rpStuQDetail(cls, qIdx, examNum) {
     var stu = rpStudents(cls).find(function (s) { return s.examNum === examNum; });
     if (!stu) { RP_STU_Q_CACHE[ck] = null; return null; }
     var row = map.byQ[qIdx].rows.filter(function (x) { return x.stu.examNum === examNum; })[0];
-    if (!row) { RP_STU_Q_CACHE[ck] = null; return null; }
+    if (!row) {
+        /* 做对的学生：客观题没有作答弹窗；主观题输出「优秀作答」详情（满分 + 评分理由），
+           讲评清单「优秀作答」名单里的姓名点开即走这条（good=true） */
+        if (q.type === 'obj') { RP_STU_Q_CACHE[ck] = null; return null; }
+        var gov = RP_STU_RECORDS[cls + '|' + examNum + '|' + qIdx] || {};
+        var glines = (gov.lines || RP_MOCK_SUB[q.no] || ['（作答内容略）']).slice();
+        var gAnswer = { kind: 'sub', score: q.score, full: q.score, lines: glines, text: glines.join('\n') };
+        var gWrong = map.byQ[qIdx].wrong;
+        var gTotal = rpStudents(cls).length;
+        var gCC = { id: 'excellent', n: '优秀作答', color: '#16a34a' };
+        var gAn = {
+            verdict: gov.verdict || ('本题判定正确，得 ' + q.score + ' / ' + q.score + ' 分（满分）'),
+            basis: gov.basis || '作答覆盖本题全部评分要点，过程与结论均符合题目要求。',
+            points: gov.points || ['要点完整：覆盖题干要求的全部采分点，无遗漏', '过程规范：步骤清晰、依据与结论对应，书写规范', '可作为本班优秀作答样例，讲评时投影展示'],
+            tag: '满分',
+            sameTxt: '本题做对 ' + Math.max(0, gTotal - gWrong) + ' 人 · 做错 ' + gWrong + ' 人',
+            source: gov.source || '大模型智批'
+        };
+        var gDetail = {
+            cls: cls, qIdx: qIdx, q: q, stu: stu, cause: gCC, isMain: false, sameCnt: 0,
+            wrong: gWrong, good: true, answer: gAnswer, analysis: gAn,
+            imageUrl: gov.imageUrl || '', imageSvg: ''
+        };
+        if (!gDetail.imageUrl) gDetail.imageSvg = rpAnswerSheetSvg(gDetail);
+        RP_STU_Q_CACHE[ck] = gDetail;
+        return gDetail;
+    }
     var causeId = row.cause;
     var cc = RP_CAUSES.find(function (x) { return x.id === causeId; }) || { id: causeId, n: causeId, color: '#94a3b8' };
     var tpl = RP_CAUSE_TPL[causeId] || RP_CAUSE_TPL._;
@@ -747,7 +1019,8 @@ function rpAnswerSheetSvg(d) {
     var s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">';
     s += '<rect width="' + w + '" height="' + h + '" fill="#fffdf8"/>';
     s += '<rect x="8" y="8" width="' + (w - 16) + '" height="' + (h - 16) + '" fill="none" stroke="#d9d2c3" stroke-width="1.5"/>';
-    s += '<text x="24" y="36" font-size="14" font-weight="700" fill="#334155" font-family="Microsoft YaHei, sans-serif">进步中学 单元检测答题卡</text>';
+    var subj = (typeof RP_HW !== 'undefined' && RP_HW && RP_HW.subject) ? rpEsc(RP_HW.subject) + ' ' : '';
+    s += '<text x="24" y="36" font-size="14" font-weight="700" fill="#334155" font-family="Microsoft YaHei, sans-serif">进步中学 ' + subj + '单元检测答题卡</text>';
     s += '<text x="24" y="56" font-size="11.5" fill="#64748b" font-family="Microsoft YaHei, sans-serif">' + d.cls + ' 班　姓名：' + rpEsc(d.stu.name) + '　学号：' + rpEsc(d.stu.examNum) + '</text>';
     s += '<line x1="20" y1="66" x2="' + (w - 20) + '" y2="66" stroke="#e2dccf" stroke-width="1"/>';
     s += '<text x="' + (w - 24) + '" y="34" font-size="10" fill="#c4b8a5" text-anchor="end" font-family="Microsoft YaHei, sans-serif">演示样张</text>';
@@ -769,6 +1042,7 @@ function rpAnswerSheetSvg(d) {
         s += '<text x="' + (w - 40) + '" y="248" font-size="22" font-weight="700" fill="#dc2626" text-anchor="end" font-family="Arial, sans-serif">0 / ' + q.score + '</text>';
     } else {
         var lines = a.lines || String(a.text || '').split('\n');
+        var ink = d.good ? '#16a34a' : '#dc2626';   /* 优秀作答绿笔，未达标红笔 */
         var y0 = 128;
         for (var i = 0; i < 7; i++) {
             var ly = y0 + i * 30;
@@ -780,14 +1054,45 @@ function rpAnswerSheetSvg(d) {
         var under = Math.min(lines.length, 3);
         for (var k = 0; k < under; k++) {
             var uy = y0 + k * 30 - 4;
-            s += '<line x1="44" y1="' + uy + '" x2="' + (230 + (k % 2) * 70) + '" y2="' + uy + '" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="5 3"/>';
+            s += '<line x1="44" y1="' + uy + '" x2="' + (230 + (k % 2) * 70) + '" y2="' + uy + '" stroke="' + ink + '" stroke-width="1.6" stroke-dasharray="5 3"/>';
         }
-        s += '<text x="' + (w - 34) + '" y="' + (y0 + 244) + '" font-size="20" font-weight="700" fill="#dc2626" text-anchor="end" font-family="Arial, sans-serif">' + a.score + ' / ' + q.score + '</text>';
-        s += '<text x="34" y="' + (h - 34) + '" font-size="11" fill="#dc2626" font-family="Microsoft YaHei, sans-serif">批改：' + rpEsc(d.cause.n) + '（' + rpEsc(d.analysis.basis.slice(0, 20)) + '…）</text>';
+        s += '<text x="' + (w - 34) + '" y="' + (y0 + 244) + '" font-size="20" font-weight="700" fill="' + ink + '" text-anchor="end" font-family="Arial, sans-serif">' + a.score + ' / ' + q.score + '</text>';
+        s += '<text x="34" y="' + (h - 34) + '" font-size="11" fill="' + ink + '" font-family="Microsoft YaHei, sans-serif">批改：' + rpEsc(d.cause.n) + '（' + rpEsc(d.analysis.basis.slice(0, 20)) + '…）</text>';
     }
     s += '<text x="24" y="' + (h - 14) + '" font-size="9.5" fill="#cbd5e1" font-family="Microsoft YaHei, sans-serif">智能批改演示样张 · 非真实扫描件</text>';
     return s + '</svg>';
 }
+/* 教师「典型错误」标记（与讲评课件的「优秀作答 / 典型错误」共用同一份本机标记）：
+   localStorage jc4_qsa_marks_v1 = { 第N题: { excellent: [姓名], typical: [姓名] } }，按「题号 + 学生姓名」记；
+   班级报告 m4 逐题错因卡的做错学生标签据此在其姓名旁显示红色小图标 */
+var RP_TYP_KEY = 'jc4_qsa_marks_v1';
+var RP_TYP_ICO = '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">'
+    + '<circle cx="8" cy="8" r="6.2"/><path d="M8 4.7v4.1"/><path d="M8 11.2h.01"/></svg>';
+function rpTypicalAll() {
+    try {
+        var raw = localStorage.getItem(RP_TYP_KEY);
+        var o = raw ? JSON.parse(raw) : {};
+        return o && typeof o === 'object' ? o : {};
+    } catch (e) { return {}; }
+}
+function rpTypicalQKey(q) { return '第' + (q && q.no != null ? q.no : '') + '题'; }
+function rpTypicalList(q) {
+    var rec = rpTypicalAll()[rpTypicalQKey(q)] || {};
+    return rec.typical || [];
+}
+function rpTypicalHas(q, name) { return !!name && rpTypicalList(q).indexOf(name) > -1; }
+function rpTypicalToggle(q, name) {
+    var all = rpTypicalAll(), k = rpTypicalQKey(q), rec = all[k] || {};
+    var arr = (rec.typical || []).slice(), at = arr.indexOf(name);
+    if (at > -1) arr.splice(at, 1); else arr.push(name);
+    rec.excellent = rec.excellent || [];
+    rec.typical = arr;
+    all[k] = rec;
+    if (!rec.excellent.length && !rec.typical.length) delete all[k];
+    try { localStorage.setItem(RP_TYP_KEY, JSON.stringify(all)); } catch (e) { }
+    return at < 0;
+}
+
 /* 学生作答与错因弹窗（居中；可 prev / next 在本组错题学生间切换） */
 var RP_QA = null;
 function rpStuQaClose() {
@@ -804,44 +1109,52 @@ function rpStuQaRender() {
     var old = document.getElementById('rp-qa');
     if (old && old.parentNode) old.parentNode.removeChild(old);
     var d = RP_QA.details[RP_QA.idx], a = d.answer, an = d.analysis, cc = d.cause;
+    /* 做对的主观题（优秀作答）与做错的题共用一个弹窗：前者看「作答图片 + 评分理由」，后者看「作答图片 + 错因分析」 */
+    var isGood = !!d.good;
     var imgSrc = d.imageUrl || ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.imageSvg || rpAnswerSheetSvg(d)));
     var pts = (an.points || []).map(function (p) { return '<li>' + rpEsc(p) + '</li>'; }).join('');
+    var isTyp = !!RP_QA.markable && !isGood && rpTypicalHas(d.q, d.stu.name);
+    /* 典型错误标记仅在班级报告（m4 做错学生标签带红标）的上下文显示，年级错误名单与优秀作答不加这项 */
     var nav = '<span class="qa-nav">'
+        + (RP_QA.markable && !isGood
+            ? '<button type="button" class="qa-typ-btn' + (isTyp ? ' on' : '') + '" data-qa="mark-typical" aria-pressed="' + isTyp
+                + '" title="标记 / 取消该生本题为「典型错误」，做错学生名单将显示红色小图标">典型错误</button>'
+            : '')
         + '<button type="button" class="rp-btn sm" data-qa="prev"' + (RP_QA.idx <= 0 ? ' disabled' : '') + '>‹ 上一人</button>'
         + '<span class="qa-nav-i">' + (RP_QA.idx + 1) + ' / ' + RP_QA.details.length + '</span>'
         + '<button type="button" class="rp-btn sm" data-qa="next"' + (RP_QA.idx >= RP_QA.details.length - 1 ? ' disabled' : '') + '>下一人 ›</button></span>';
     var box = document.createElement('div');
     box.id = 'rp-qa';
     box.className = 'qa-mask rp-scope';
-    box.innerHTML = '<div class="qa-panel rp-scope" role="dialog" aria-modal="true" aria-label="学生作答与错因分析">'
-        + '<div class="qa-h"><b>学生作答与错因</b>'
+    box.innerHTML = '<div class="qa-panel rp-scope" role="dialog" aria-modal="true" aria-label="' + (isGood ? '学生作答与评分理由' : '学生作答与错因分析') + '">'
+        + '<div class="qa-h"><b>' + (isGood ? '学生作答与评分理由' : '学生作答与错因') + '</b>'
         + '<span class="qa-sub">' + d.cls + ' 班 · ' + rpEsc(d.stu.name) + ' · ' + rpEsc(d.stu.examNum) + ' · 第 ' + d.q.no + ' 题</span>'
         + nav + '<button type="button" class="qa-x" data-qa="close" aria-label="关闭">✕</button></div>'
         + '<div class="qa-b">'
         + '<div class="qa-col qa-img-col"><div class="qa-col-h">作答图片<span class="tag-flag gray">演示样张</span></div>'
         + '<div class="qa-img"><img alt="' + rpEsc(d.stu.name + ' 第' + d.q.no + '题作答样张') + '" src="' + imgSrc + '"></div>'
         + '<div class="qa-img-meta">学号 ' + rpEsc(d.stu.examNum) + ' · 得分率 ' + d.stu.scoreRate + '% · 本题满分 ' + d.q.score + ' 分</div></div>'
-        + '<div class="qa-col qa-an-col"><div class="qa-col-h">智批错因分析<span class="tag-flag gray">' + rpEsc(an.source) + '</span></div>'
+        + '<div class="qa-col qa-an-col"><div class="qa-col-h">' + (isGood ? '智批评分理由' : '智批错因分析') + '<span class="tag-flag gray">' + rpEsc(an.source) + '</span></div>'
         + '<div class="qa-verdict"><b>' + rpEsc(an.verdict) + '</b></div>'
         + '<div class="qa-cause"><span class="m5-dot" style="background:' + cc.color + '"></span><b>' + rpEsc(cc.n) + '</b>'
-        + '<span class="tag-lv ' + (d.isMain ? 'weak' : 'none') + '">' + an.tag + '</span>'
+        + '<span class="tag-lv ' + (isGood ? 'master' : (d.isMain ? 'weak' : 'none')) + '">' + an.tag + '</span>'
         + '<span class="qa-same">' + rpEsc(an.sameTxt) + '</span></div>'
-        + '<div class="qa-k">错因判据</div><div class="qa-v">' + rpEsc(an.basis) + '</div>'
-        + '<div class="qa-k">分析要点</div><ul class="qa-points">' + pts + '</ul>'
+        + '<div class="qa-k">' + (isGood ? '评分依据' : '错因判据') + '</div><div class="qa-v">' + rpEsc(an.basis) + '</div>'
+        + '<div class="qa-k">' + (isGood ? '得分要点' : '分析要点') + '</div><ul class="qa-points">' + pts + '</ul>'
         + '</div></div>'
         + '</div>';
     document.body.appendChild(box);
     document.documentElement.classList.add('rp-noscroll');
     rpMaskSync();
 }
-function rpStuQaOpen(list, idx) {
+function rpStuQaOpen(list, idx, markable) {
     var details = [];
     (list || []).forEach(function (x) {
         var d = rpStuQDetail(x.cls, x.qIdx, x.examNum);
         if (d) details.push(d);
     });
     if (!details.length) return;
-    RP_QA = { details: details, idx: Math.max(0, Math.min(idx || 0, details.length - 1)) };
+    RP_QA = { details: details, idx: Math.max(0, Math.min(idx || 0, details.length - 1)), markable: !!markable };
     rpStuQaRender();
 }
 
@@ -924,8 +1237,8 @@ function rpGroupMetrics() {
     m.reviewedCount = rpGroupClasses().length;
     return m;
 }
-/* ── 兼容别名：年级报告页（grade-report.html）仍用旧名「年级」，与学科组聚合同一份数据 ── */
-var RP_GRADE = RP_GROUP;
+/* ── 兼容别名：年级报告页（grade-report.html）仍用旧名「年级」，与学科组聚合同一份数据；
+   RP_GRADE 由 rpRebuildDerived() 维护（每次切学科包同步为当前的 RP_GROUP） ── */
 function rpGradeMetrics() { return rpGroupMetrics(); }
 /* 成绩分段分布直方图：按成绩（得分率 × 满分，满分取题目分值合计）10 分一档分段计数，
    0–10 分 … 90–100 分、末档 100–满分（105 分时共 11 档）；
@@ -1875,6 +2188,16 @@ document.addEventListener('click', function (e) {
     if (qaAct) {
         var qact = qaAct.getAttribute('data-qa');
         if (qact === 'close') { rpStuQaClose(); return; }
+        if (qact === 'mark-typical') {
+            if (RP_QA && RP_QA.markable) {
+                var cur = RP_QA.details[RP_QA.idx];
+                var added = rpTypicalToggle(cur.q, cur.stu.name);
+                rpStuQaRender();
+                rpToast(added ? '已标记「典型错误」：做错学生名单同步显示红色小图标' : '已取消「典型错误」标记');
+                try { document.dispatchEvent(new CustomEvent('rp-typical-change')); } catch (e3) { }
+            }
+            return;
+        }
         if (RP_QA) {
             if (qact === 'prev' && RP_QA.idx > 0) { RP_QA.idx--; rpStuQaRender(); }
             else if (qact === 'next' && RP_QA.idx < RP_QA.details.length - 1) { RP_QA.idx++; rpStuQaRender(); }
@@ -1897,7 +2220,7 @@ document.addEventListener('click', function (e) {
                 examNum: n.getAttribute('data-qa-exam')
             });
         });
-        rpStuQaOpen(list, idx);
+        rpStuQaOpen(list, idx, qaBtn.classList.contains('m5-chip'));
         return;
     }
     if (e.target.id === 'rp-drawer' || (e.target.closest && e.target.closest('[data-dr="close"]'))) { rpDrawerClose(); return; }

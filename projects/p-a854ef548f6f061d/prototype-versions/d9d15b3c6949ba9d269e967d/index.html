@@ -447,7 +447,7 @@
             <button type="button" role="tab" aria-selected="false" class="wb-tab" data-wb="class">
                 班级报告
             </button>
-            <!-- 年级报告页签：仅组长显示；教师的学科组对标与共性已拆解进班级报告（m2 对标图 / m3 共性归因 / m5 向最优班学），
+            <!-- 年级报告页签：仅组长显示；教师的学科组对标与共性已拆解进班级报告（m2 对标图 / m3、m4 共性归因 / m6 向最优班学），
                  不设与班级报告同级的页签（R2 已退役），教师旧入口仍重定向 m3 -->
             <button type="button" role="tab" aria-selected="false" class="wb-tab" data-wb="grade" style="display:none">
                 年级报告
@@ -529,6 +529,8 @@
                     <span class="qm-hint">小提示：点击题号可以全屏显示该题详情</span>
                     <label class="qm-check"><input type="checkbox" id="qm-rate-asc"> 得分率从低到高排列</label>
                 </div>
+                <!-- 重点讲评：设置后显示（题号 + 小问标签，点 × 整题移除；表格/柱状图视图常显） -->
+                <div class="qm-key-row" style="display: none;"></div>
                 <div class="qm-table-wrap" id="qm-question-wrap">
                     <table class="qm-table" id="qm-question-table">
                         <colgroup id="qm-question-colgroup"></colgroup>
@@ -544,6 +546,11 @@
                         <h3 class="courseware-title">讲评课件</h3>
                         <span class="tip">小提示：点击题目区域可以查看答案和解析</span>
                         <label class="cw-check"><input type="checkbox" checked> 按知识点筛选</label>
+                        <label class="cw-auto-expand" title="开启后，题目卡片的「数据分析」面板将自动展开">
+                            <input type="checkbox" class="cw-auto-expand-input" checked>
+                            <span class="cw-auto-expand-track"><i></i></span>
+                            <span>自动展开数据分析</span>
+                        </label>
                         <span class="cw-sep">排序筛选：</span>
                         <select class="cw-sort-select"><option>按题号排序</option></select>
                         <button type="button" class="primary-btn cw-export-btn">导出讲评课件</button>
@@ -564,7 +571,7 @@
                     </div>
                     <div class="question-card">
                         <div class="question-header">
-                            <span class="q-number">第一.1题</span>
+                            <span class="q-tag"><span class="q-number">第一.1题</span><button type="button" class="cw-key" data-cw-key="第一.1题" title="设置重点讲评" aria-pressed="false" aria-label="设置重点讲评"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path transform="translate(2 2)" fill="currentColor" d="M1,0 L11,0 C11.5522847,0 12,0.44771525 12,1 L12,12 L7.34534559,10.3376234 C6.47535813,10.0269136 5.52464187,10.0269136 4.65465441,10.3376234 L0,12 L0,1 C0,0.44771525 0.44771525,0 1,0 Z"/></svg></button></span>
                         </div>
                         <div class="question-body">
                             <p>本小题没有题干，您可以点击此处来查看本小题的答案和解析</p>
@@ -591,6 +598,8 @@
             <!-- TAB 1: 题型明细（行式统计表：行=题型，列=指标） -->
             <!-- ======================== -->
             <div id="type-content" class="tab-content">
+                <!-- 重点讲评：与题目明细共用同一份标记，切到题型明细同样可见 -->
+                <div class="qm-key-row" style="display: none;"></div>
                 <div class="qm-table-wrap">
                     <table class="qm-table qm-type-table" id="qm-type-table">
                         <colgroup id="qm-type-colgroup"></colgroup>
@@ -605,6 +614,11 @@
                         <h3 class="courseware-title">讲评课件</h3>
                         <span class="tip">小提示：点击题目区域可以查看答案和解析</span>
                         <label class="cw-check"><input type="checkbox" checked> 按知识点筛选</label>
+                        <label class="cw-auto-expand" title="开启后，题目卡片的「数据分析」面板将自动展开">
+                            <input type="checkbox" class="cw-auto-expand-input" checked>
+                            <span class="cw-auto-expand-track"><i></i></span>
+                            <span>自动展开数据分析</span>
+                        </label>
                         <span class="cw-sep">排序筛选：</span>
                         <select class="cw-sort-select"><option>按题号排序</option></select>
                         <button type="button" class="primary-btn cw-export-btn">导出讲评课件</button>
@@ -625,7 +639,7 @@
                     </div>
                     <div class="question-card">
                         <div class="question-header">
-                            <span class="q-number">第一.1题</span>
+                            <span class="q-tag"><span class="q-number">第一.1题</span><button type="button" class="cw-key" data-cw-key="第一.1题" title="设置重点讲评" aria-pressed="false" aria-label="设置重点讲评"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path transform="translate(2 2)" fill="currentColor" d="M1,0 L11,0 C11.5522847,0 12,0.44771525 12,1 L12,12 L7.34534559,10.3376234 C6.47535813,10.0269136 5.52464187,10.0269136 4.65465441,10.3376234 L0,12 L0,1 C0,0.44771525 0.44771525,0 1,0 Z"/></svg></button></span>
                         </div>
                         <div class="question-body">
                             <p>本小题没有题干，您可以点击此处来查看本小题的答案和解析</p>
@@ -681,6 +695,11 @@
                         <h3 class="courseware-title">讲评课件</h3>
                         <span class="tip">小提示：点击题目区域可以查看答案和解析</span>
                         <label class="cw-check"><input type="checkbox" checked> 按知识点筛选</label>
+                        <label class="cw-auto-expand" title="开启后，题目卡片的「数据分析」面板将自动展开">
+                            <input type="checkbox" class="cw-auto-expand-input" checked>
+                            <span class="cw-auto-expand-track"><i></i></span>
+                            <span>自动展开数据分析</span>
+                        </label>
                         <span class="cw-sep">排序筛选：</span>
                         <select class="cw-sort-select" id="cw-sort-knowledge"><option value="number">按题号排序</option><option value="dependency">按知识依赖顺序（推荐）</option></select>
                         <button type="button" class="primary-btn cw-export-btn">导出讲评课件</button>
@@ -795,6 +814,11 @@
                         <h3 class="courseware-title">讲评课件</h3>
                         <span class="tip">小提示：点击题目区域可以查看答案和解析</span>
                         <label class="cw-check"><input type="checkbox" checked> 按知识点筛选</label>
+                        <label class="cw-auto-expand" title="开启后，题目卡片的「数据分析」面板将自动展开">
+                            <input type="checkbox" class="cw-auto-expand-input" checked>
+                            <span class="cw-auto-expand-track"><i></i></span>
+                            <span>自动展开数据分析</span>
+                        </label>
                         <span class="cw-sep">排序筛选：</span>
                         <select class="cw-sort-select"><option>按题号排序</option></select>
                         <button type="button" class="primary-btn cw-export-btn">导出讲评课件</button>
@@ -815,7 +839,7 @@
                     </div>
                     <div class="question-card">
                         <div class="question-header">
-                            <span class="q-number">第一.1题</span>
+                            <span class="q-tag"><span class="q-number">第一.1题</span><button type="button" class="cw-key" data-cw-key="第一.1题" title="设置重点讲评" aria-pressed="false" aria-label="设置重点讲评"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path transform="translate(2 2)" fill="currentColor" d="M1,0 L11,0 C11.5522847,0 12,0.44771525 12,1 L12,12 L7.34534559,10.3376234 C6.47535813,10.0269136 5.52464187,10.0269136 4.65465441,10.3376234 L0,12 L0,1 C0,0.44771525 0.44771525,0 1,0 Z"/></svg></button></span>
                         </div>
                         <div class="question-body">
                             <p>本小题没有题干，您可以点击此处来查看本小题的答案和解析</p>
@@ -1851,6 +1875,17 @@
                 q: kind === 'essay' ? (WB.q || '') : '',
                 embed: false, page: WB_FILE[kind]
             });
+            /* 作业切换后学科数据包已换（RP_CLASSES 随作业变）：当前班若不在新包里或已变成未批阅，
+               组长视角回落到第一个已批阅班，避免停在空态；班级下拉同步重建 */
+            if ((kind === 'class' || kind === 'grade') && WB.role === 'leader' && typeof RP_CLASSES !== 'undefined') {
+                var curC = RP_CLASSES.filter(function (x) { return x.cls === RP_PARAMS.cls; })[0];
+                var okC = RP_CLASSES.filter(function (x) { return x.status === 'reviewed'; })[0];
+                if (okC && (!curC || curC.status !== 'reviewed')) {
+                    WB.cls = okC.cls;
+                    rpSetParams({ cls: WB.cls });
+                }
+            }
+            syncClsSelect();
             var root = inlineRoot(kind);
             if (!root) return;
             root.innerHTML = '<div class="rp-wrap" id="rp-wrap">'
@@ -1948,7 +1983,7 @@
                 /* 无 wb 但带 hw 的直链（如 list.html 独立态「查看详情」→ index.html?hw=xxx）= 讲评工作台入口 */
                 WB.active = 'workbench';
             }
-            /* R2 直链退役：教师进入班级报告 m3（薄弱诊断与共性归因）；组长 ?wb=grade 仍保持完整 R4 */
+            /* R2 直链退役：教师进入班级报告 m3（知识点分析与共性归因）；组长 ?wb=grade 仍保持完整 R4 */
             if (WB.active === 'grade' && WB.role !== 'leader') {
                 WB.active = 'class';
                 WB.cls = WB.cls || '71';
@@ -1998,7 +2033,7 @@
         var WB_FILE = { 'class': 'class-report.html', grade: 'grade-report.html', essay: 'essay-report.html' };
 
         function switchWb(name) {
-            /* 教师年级页签 / 旧消息统一重定向到整合班级报告 m3（薄弱诊断与共性归因） */
+            /* 教师年级页签 / 旧消息统一重定向到整合班级报告 m3（知识点分析与共性归因） */
             if (name === 'grade' && WB.role !== 'leader') {
                 name = 'class';
                 WB.cls = WB.cls || '71';
@@ -2132,7 +2167,8 @@
                使首次 switchWb 被「已装载」守卫短路，pane / tab / 层级类全部停在列表态 */
             if (has && WB.active === 'essay' && panes.essay.classList.contains('active')) { WB.q = ''; mountInline('essay'); }
         }
-        /* 作业切换联动（作业下拉 IIFE 调用）：更新作业上下文 + 地址栏，作文报告按准入重载 */
+        /* 作业切换联动（作业下拉 IIFE 调用）：更新作业上下文 + 地址栏，作文报告按准入重载，
+           班级 / 年级报告内联态随作业重挂（rpSetParams 会按作业换学科数据包：化学作业→化学包） */
         window.__wbSetHw = function (hwId) {
             WB.hw = hwId || '';
             syncEssayTab();
@@ -2141,6 +2177,7 @@
                 if (WB.hw) { u.searchParams.set('hw', WB.hw); } else { u.searchParams.delete('hw'); }
                 history.replaceState(null, '', u);
             } catch (e) { }
+            if (WB.active === 'class' || WB.active === 'grade') mountInline(WB.active);
         };
 
         syncRoleUI();
@@ -2182,7 +2219,8 @@
 
     <script>
     /* 4.0 作业标题行：切换作业下拉 + 电子作业本入口
-       演示原型：切换只换标题与下拉选中态，工作台/报告仍为当前 mock 数据，不重新拉取。 */
+       演示原型：班级 / 年级报告随作业切换学科数据包（化学作业→化学学科包，其余英语包）并原地重挂；
+       讲评工作台仍为独立演示数据，不重新拉取。 */
     (function () {
         var titleEl = document.getElementById('hw-title');
         var wrap = document.getElementById('hw-switch');
@@ -2199,6 +2237,8 @@
             var HWS = [
                 { id: 'CUR', name: '2026-02-03 12:00:08巡检周测', meta: '数学 · 巡检周测 · 当前作业' },
                 { id: 'HW-0910-U1', name: 'unit1 单元检测一', meta: '英语 · 校本作业 · 已批阅 · 含 1 道作文题' },
+                /* 化学演示作业：无作文题（不在 RP_ESSAY_HW 里），作文报告页签自动隐藏 */
+                { id: 'HW-0920-CHE', name: '2026年09月20日化学作业', meta: '化学 · 校本作业 · 已批阅' },
                 { id: 'HW-0820-EN', name: '英语书面表达专项（一）', meta: '英语 · 校本作业 · 已批阅 · 含 2 道作文题' },
                 { id: 'HW-0818-CN', name: '语文大作文 · 议论文', meta: '语文 · 自制题卡 · 已批阅 · 含 1 道作文题' },
                 { id: 'HW-0822-MIX', name: '语英双语写作小练', meta: '语文+英语 · 自制题卡 · 已批阅 · 含 2 道作文题' },
@@ -2246,7 +2286,7 @@
                 setOpen(false);
                 render();
                 if (typeof window.__wbSetHw === 'function') { window.__wbSetHw(h.id === 'CUR' ? '' : h.id); }
-                tip('已切换至「' + h.name + '」（演示：讲评工作台与班级/年级报告仍为当前 mock 数据；作文报告入口随作业联动）');
+                tip('已切换至「' + h.name + '」（演示：班级 / 年级报告按该作业学科数据包重挂；讲评工作台仍为演示数据；作文报告入口随作业联动）');
             });
             document.addEventListener('click', function (e) {
                 if (!wrap.contains(e.target)) { setOpen(false); }

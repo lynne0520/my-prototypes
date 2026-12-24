@@ -25,7 +25,11 @@
         .rp-scope .es-tag.ok { color: var(--rp-good); background: var(--rp-green-100); border-color: #86efac; }
         .rp-scope .es-tag.hl { color: var(--rp-violet-500); background: var(--rp-violet-100); border-color: #c4b5fd; }
         .rp-scope .es-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--rp-gap); align-items: start; }
-        .rp-scope .es-grid2w { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--rp-gap); align-items: start; }
+        .rp-scope .es-grid2w { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--rp-gap); align-items: stretch; }
+        /* m5 两栏等高：内部定高面板改成弹性撑满剩余高度，两栏底边对齐且切类型不跳位 */
+        .rp-scope .es-grid2w > .es-cell { display: flex; flex-direction: column; }
+        .rp-scope .es-grid2w > .es-cell > .es-tt { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+        .rp-scope .es-grid2w > .es-cell .es-tt-body { flex: 1 0 auto; min-height: 240px; }
         /* v3：对照卡（病句 / 润色 / 句式）不再单列纵排，两列网格铺排，模块高度减半 */
         .rp-scope .es-pairs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px var(--rp-gap); align-items: start; }
         .rp-scope .es-pairs > .es-pair { margin-bottom: 0; }
@@ -97,9 +101,10 @@
         .rp-scope .es-bd-n i { width: 6px; height: 6px; border-radius: 50%; background: var(--bd-c); flex: none; }
         .rp-scope .es-bd-m { font-size: 11.5px; color: var(--rp-text3); }
         .rp-scope .es-bd-c { margin-left: auto; font-size: 11.5px; color: var(--rp-text3); font-variant-numeric: tabular-nums; }
-        .rp-scope .es-bd-b { padding: 9px 12px 11px; }
-        /* 分类块：同维度内按类型 / 词条分组，组间以虚线分隔，不叠多层边框 */
-        .rp-scope .es-bgrp + .es-bgrp { margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--rp-line); }
+        /* 分类块在宽屏双列铺排，充分利用横向空间；列内保持原有组头与佳句列表结构 */
+        .rp-scope .es-bd-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; align-items: start; padding: 9px 12px 11px; }
+        /* 分类块：同维度内按类型 / 词条分组，不叠多层边框，整块避免跨页断开 */
+        .rp-scope .es-bgrp { min-width: 0; break-inside: avoid; }
         .rp-scope .es-bgrp-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
         .rp-scope .es-bgrp-t { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--rp-text); }
         /* 分类标签：句式类型 / 描写类型 / 词汇·短语标记 */
@@ -108,11 +113,11 @@
         .rp-scope .es-bgrp-t.is-word { font-size: 13.5px; font-weight: 700; color: var(--bd-c); letter-spacing: .2px; }
         .rp-scope .es-bgrp-c { font-size: 11.5px; color: var(--rp-text3); }
         .rp-scope .es-bgrp-c b { color: var(--rp-text2); font-variant-numeric: tabular-nums; }
-        /* 条目行：姓名徽章 + 句子，姓名左挂、句子自适应换行 */
+        /* 条目行：纯色姓名 + 句子，姓名左挂、句子自适应换行；姓名不设底色与边框，与带底色的分类标签拉开层级 */
         .rp-scope .es-bq-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
         .rp-scope .es-bq { display: flex; align-items: baseline; gap: 8px; }
-        .rp-scope .es-bq-n { flex: 0 0 auto; font-size: 12px; font-weight: 600; color: var(--bd-c); background: var(--bd-bg); border: 1px solid var(--bd-bd); border-radius: var(--rp-radius-sm); padding: 1px 8px; white-space: nowrap; }
-        .rp-scope .es-bq-s { font-size: 13px; color: var(--rp-text); line-height: 1.75; }
+        .rp-scope .es-bq-n { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: var(--bd-c); background: none; border: 0; border-radius: 0; padding: 0; white-space: nowrap; }
+        .rp-scope .es-bq-s { min-width: 0; overflow-wrap: anywhere; font-size: 13px; color: var(--rp-text); line-height: 1.75; }
         .rp-scope .es-bq-s em { font-style: normal; font-weight: 700; color: var(--bd-c); }
         /* ── 模块 7「优秀范文明细」（两科共用）：默认得分率 ≥ 75% 名单，
              工具条给名单计数与手动添加 / 恢复默认，「添加学生」开居中弹窗选候选学生，
@@ -273,6 +278,34 @@
         .rp-scope .es-cbar-lab { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--rp-text2); }
         .rp-scope .es-cbar-g.on .es-cbar-lab { color: var(--rp-primary); font-weight: 600; }
         .rp-scope .es-cbar-sub { font-size: 10.5px; color: var(--rp-text3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        /* ── 语文模块 5·AI 共性问题分析汇总（问题榜上方通栏卡）：
+             AI 结论卡，数据与问题榜同源（紫调头部 + 整体研判 + 重点问题 Top 3 + 讲评优先级），
+             不进 es-grid2w、不用 es-cell，两栏等高结构不受影响 ── */
+        .rp-scope .es-aisum { margin-bottom: var(--rp-gap); border: 1px solid #dcd5fb; border-radius: var(--rp-radius); background: linear-gradient(180deg, #f7f5ff 0%, #fff 60%); break-inside: avoid; }
+        .rp-scope .es-aisum-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 12px; border-bottom: 1px solid #ece7fd; }
+        .rp-scope .es-aisum-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px; background: linear-gradient(90deg, #7c3aed, #a78bfa); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.8; }
+        .rp-scope .es-aisum-t { font-size: 13px; font-weight: 600; color: var(--rp-text); }
+        .rp-scope .es-aisum-meta { margin-left: auto; font-size: 11.5px; color: var(--rp-text3); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-aisum-bd { padding: 9px 12px 10px; }
+        .rp-scope .es-aisum-lead { margin: 0 0 8px; font-size: 12.5px; line-height: 1.75; color: var(--rp-text2); }
+        .rp-scope .es-aisum-lead > b:first-child { margin-right: 6px; padding: 1px 6px; border-radius: var(--rp-radius-sm); background: var(--rp-violet-100); color: #6d28d9; font-size: 11.5px; }
+        .rp-scope .es-aisum-lead b { color: #6d28d9; font-variant-numeric: tabular-nums; }
+        .rp-scope .es-aisum-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--rp-gap); align-items: stretch; }
+        .rp-scope .es-ai-card { display: flex; flex-direction: column; padding: 8px 10px 9px; border: 1px solid var(--rp-line); border-radius: var(--rp-radius-sm); background: #fff; break-inside: avoid; }
+        .rp-scope .es-ai-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .rp-scope .es-ai-no { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--rp-violet-100); color: #6d28d9; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+        .rp-scope .es-ai-cnt { font-size: 12px; color: var(--rp-text2); font-variant-numeric: tabular-nums; }
+        .rp-scope .es-ai-cnt b { color: var(--rp-bad); }
+        .rp-scope .es-ai-pct { margin-left: auto; font-size: 11.5px; color: var(--rp-text3); white-space: nowrap; }
+        .rp-scope .es-ai-bar { height: 4px; margin: 6px 0 7px; border-radius: 3px; background: var(--rp-fill2); overflow: hidden; }
+        .rp-scope .es-ai-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #8b5cf6, #c4b5fd); }
+        .rp-scope .es-ai-txt { margin: 0; font-size: 12px; line-height: 1.7; color: var(--rp-text2); }
+        .rp-scope .es-ai-txt + .es-ai-txt { margin-top: 3px; }
+        .rp-scope .es-ai-txt b { color: var(--rp-text); font-weight: 600; }
+        /* 英语典型错例：原句红删除线、后接 → 修订与考点说明 */
+        .rp-scope .es-ai-del { color: var(--rp-bad); text-decoration: line-through; text-decoration-thickness: 1px; word-break: break-word; }
+        .rp-scope .es-aisum-focus { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; padding: 6px 10px; border-radius: var(--rp-radius-sm); background: var(--rp-violet-100); font-size: 12px; line-height: 1.65; color: #5b21b6; }
+        .rp-scope .es-aisum-focus b { flex-shrink: 0; font-weight: 700; color: #6d28d9; }
         /* ── 类型标签 + 定高内滚面板（英语模块 5 典型错误例句 / 语文模块 5 问题榜共用）：
              类型按人次降序排成标签，每次只展开一个类型的全部条目；面板定高、内部滚动，
              切换类型不改变模块占高，下方模块不跳位 ── */
@@ -335,19 +368,12 @@
         .rp-scope .cn-anno-tbl td { font-size: 12.5px; }
         .rp-scope .cn-anno-tbl td.pos { font-size: 12px; color: var(--rp-text3); font-variant-numeric: tabular-nums; }
         .rp-scope .cn-anno-tbl .stus { font-size: 12px; color: var(--rp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        /* 语文共性亮点：与问题榜同一套类型标签 + 定高内滚面板，标签改绿色调；
-           一卡一条 = 一位学生的亮点（来源学生 + 段落 + 评语），不做跨学生归并 */
+        /* 语文共性亮点：与问题榜同一套类型标签 + 定高内滚面板 + 四列表格，标签改绿色调；
+           每条亮点挂一位来源学生（内容 / 段落 / 学生），不做跨学生归并 */
         .rp-scope .es-tt-good .es-tt-chip b { background: var(--rp-green-100); color: var(--rp-good); }
         .rp-scope .es-tt-good .es-tt-chip:hover { border-color: #86efac; color: var(--rp-good); background: #f0fdf4; }
         .rp-scope .es-tt-good .es-tt-chip.on { background: var(--rp-good); border-color: var(--rp-good); color: #fff; }
         .rp-scope .es-tt-good .es-tt-chip.on b { background: rgba(255, 255, 255, .22); color: #fff; }
-        .rp-scope .cn-hl-list { padding: 8px 10px; }
-        .rp-scope .cn-hl-card { padding: 7px 10px; margin-bottom: 6px; border: 1px solid var(--rp-line); border-left: 3px solid var(--rp-good); border-radius: var(--rp-radius); background: #fff; break-inside: avoid; }
-        .rp-scope .cn-hl-card:last-child { margin-bottom: 0; }
-        .rp-scope .cn-hl-head { display: flex; align-items: center; gap: 8px; }
-        .rp-scope .cn-hl-who { font-size: 12.5px; font-weight: 700; color: var(--rp-text); }
-        .rp-scope .cn-hl-pos { margin-left: auto; font-size: 11.5px; color: var(--rp-text3); font-variant-numeric: tabular-nums; }
-        .rp-scope .cn-hl-quote { margin-top: 4px; font-size: 12.5px; line-height: 1.7; color: var(--rp-text2); }
         /* 窄屏表格保不住 5 列的最小宽度，横滚时得告诉读者右边还有列 */
         .rp-scope .es-sent-hint { display: none; margin-top: 5px; font-size: 11.5px; color: var(--rp-text3); }
         @media screen and (max-width: 900px) { .rp-scope .es-sent-hint { display: block; } }
@@ -355,8 +381,9 @@
         /* 平板竖屏：先把纠错详情与说明列收窄，宽度让给原句与修订，避免英文整句折成三行 */
         @media screen and (max-width: 1100px) { .rp-scope .es-err-tbl .c-diff { width: 132px; } .rp-scope .es-err-tbl .c-note { width: 150px; } }
         /* 窄屏单列仍用 minmax(0,1fr)：1fr 的 min=auto 会被表内 min-width 撑破整页宽，横滚应收在面板内 */
-        @media screen and (max-width: 900px) { .rp-scope .es-grid2, .rp-scope .es-grid2w, .rp-scope .es-pairs, .rp-scope .es-mats3, .rp-scope .es-model-grid { grid-template-columns: minmax(0, 1fr); } }
+        @media screen and (max-width: 900px) { .rp-scope .es-grid2, .rp-scope .es-grid2w, .rp-scope .es-pairs, .rp-scope .es-mats3, .rp-scope .es-model-grid, .rp-scope .es-bd-b, .rp-scope .es-aisum-grid { grid-template-columns: minmax(0, 1fr); } }
         @media screen and (max-width: 640px) { .rp-scope .cn-it { grid-template-columns: 62px minmax(0, 1fr) 40px; column-gap: 10px; } .rp-scope .es-tt-body { height: 220px; }
+                    .rp-scope .es-grid2w > .es-cell .es-tt-body { min-height: 220px; }
                     /* 维度对比条窄屏折行：nowrap 标签的 min-content 会撑破 flex 行造成整页横溢 */
                     .rp-scope .es-cbars { flex-wrap: wrap; gap: 6px 4px; }
                     .rp-scope .es-cbar-g { flex: 1 1 18%; }
@@ -448,7 +475,8 @@
         .rp-scope .es-stu-pick-item .lv { font-size: 11px; color: var(--rp-text3); }
         @media screen and (max-width: 900px) { .rp-scope .es-stu-body { grid-template-columns: 1fr; } .rp-scope .es-stu-left { border-right: 0; border-bottom: 1px solid var(--rp-border); } }
         @media print { .rp-scope .es-q-pills { display: none; } .rp-scope .cn-bar, .rp-scope .cn-bar i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .rp-scope .es-grid2, .rp-scope .es-grid2w, .rp-scope .es-pairs, .rp-scope .es-mats3, .rp-scope .es-model-grid, .rp-scope .es-model-col { break-inside: avoid; }
+            .rp-scope .es-grid2, .rp-scope .es-grid2w, .rp-scope .es-pairs, .rp-scope .es-mats3, .rp-scope .es-model-grid, .rp-scope .es-model-col, .rp-scope .es-aisum { break-inside: avoid; }
+            .rp-scope .es-aisum-badge, .rp-scope .es-ai-bar i, .rp-scope .es-aisum-focus { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .rp-scope .es-bq, .rp-scope .es-bgrp-h { break-inside: avoid; }
             /* 档位名单整块不跨页：避免姓名条被页边横切半截 */
             .rp-scope .es-seg-body { break-inside: avoid; }
@@ -461,6 +489,9 @@
             .rp-scope .es-cbar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .rp-scope .es-sent-hint, .rp-scope .es-tt-bar { display: none !important; }
             .rp-scope .es-tt-body { height: auto; overflow: visible; }
+            /* 纸上两栏不再强行等高：恢复块级流式布局，面板按内容高度展开 */
+            .rp-scope .es-grid2w > .es-cell, .rp-scope .es-grid2w > .es-cell > .es-tt { display: block; }
+            .rp-scope .es-grid2w > .es-cell .es-tt-body { flex: none; min-height: 0; }
             .rp-scope .es-tt-pane { display: block !important; height: auto; }
             .rp-scope .es-tt-pane + .es-tt-pane { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--rp-border); }
             .rp-scope .es-tt-ph { display: flex; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -468,8 +499,7 @@
             .rp-scope .es-tt-scroll { overflow: visible; }
             .rp-scope .es-tt-scroll .tbl th { position: static; }
             .rp-scope .es-tt-scroll .tbl tr { break-inside: avoid; }
-            /* 语文亮点面板与问题榜同规则全量回展，单条亮点卡不跨页断开 */
-            .rp-scope .cn-hl-list { padding: 0; }
+            /* 语文亮点面板与问题榜同规则全量回展 */
             .rp-scope .es-tag.err, .rp-scope .es-tag.ok { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             /* 打印时筛选提示条已隐藏，选中类不能再带浅蓝底，否则出现无说明的高亮 */
             .rp-scope .es-cbar-g.on { background: none; }

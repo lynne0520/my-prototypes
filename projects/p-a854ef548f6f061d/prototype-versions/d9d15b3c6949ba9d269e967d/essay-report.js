@@ -836,6 +836,151 @@ function enHiN(s) {
             };
         }
 
+        /* ════════ 语文 m5·AI 共性问题分析汇总 ════════
+           与问题榜同源聚合（A.annos 已按条数降序）：
+           ① 整体研判——问题总量、涉及人数 / 覆盖率、前 3 类集中度；
+           ② 重点问题 Top 3——条数 / 人数 / 涉及全班比例 + 同类文案出现频次最高者（高频表现）+ 按类型取改进建议；
+           ③ 讲评优先级——按条数降序串起前 3 类。
+           全部数字由学生级智批报告现算，与问题榜逐一对齐；建议文案按批注类型取字典，不含数字 */
+        var RP_CN_ANNO_ADVICE = {
+            factual_error: '写引证前先核对文学史常识（朝代、作者、作品体裁），拿不准的典故宁换不用。',
+            structure_issue: '动笔前列三行提纲：入题—分论点—收束；控制开头铺垫，段间补过渡句，结尾回扣开头。',
+            shallow_theme: '审题后追问「个人—社会—时代」三层，把观点从「是什么」推进到「为什么 / 怎么办」。',
+            logic_issue: '每个分论点写完自查：论据是否直接支撑论点，分论点之间有无交叉、矛盾或因果倒置。',
+            grammar: '成稿后逐段通读，专查缺主语、搭配不当、语义重复、句式杂糅四类高频语病。',
+            word_choice: '替换口头词与重复词，成语先确认适用对象与褒贬，避免望文生义。',
+            weak_argument: '每个分论点配「1 事实 + 1 道理」，叙述与议论按 1:2 配比，优先选用有时代感的新素材。',
+            typo: '整理个人易错字表（形近字、同音字），写完重点检查成语与高频词用字。',
+            off_topic: '审题时圈出关键词与限定语，开篇即回应题意，全文围绕中心论点展开。',
+            word_count_short: '动笔前估算字数，按段落分配篇幅，避免结尾删减导致收束仓促。',
+            title_missing: '动笔前先拟题，标题须指向中心论点，避免漏写或过于宽泛。'
+        };
+        function cnAiSummary(A, B) {
+            var groups = A.annos || [];
+            if (!groups.length || !B.n) return '';
+            var total = 0, stuSet = {};
+            groups.forEach(function (g) {
+                total += g.cnt;
+                (g.items || []).forEach(function (it) { stuSet[it.examNum] = 1; });
+            });
+            var stuN = Object.keys(stuSet).length;
+            var cov = total ? Math.round(stuN / B.n * 1000) / 10 : 0;
+            var tops = groups.slice(0, 3);
+            var topSum = tops.reduce(function (a, g) { return a + g.cnt; }, 0);
+            var topPct = total ? Math.round(topSum / total * 100) : 0;
+            var spread = topPct >= 60 ? '问题分布较为集中' : (topPct >= 45 ? '问题分布相对集中' : '问题分布较为分散');
+            /* 问题类型显示名同问题榜标签同源（聚合行只带 type，label 在这里取） */
+            var lbl = function (g) { return RP_CN_ANNO_LABEL[g.type] || g.type; };
+            var lead = '本次作文共批出 <b>' + total + '</b> 条旁批问题，覆盖 <b>' + stuN + '</b> / ' + B.n
+                + ' 名已智批学生（<b>' + cov + '%</b>）。其中「' + esc(lbl(tops[0])) + '」最突出（' + tops[0].cnt + ' 条 / ' + tops[0].stuN + ' 人）'
+                + (tops.length > 1 ? '，其次为' + tops.slice(1).map(function (g) { return '「' + esc(lbl(g)) + '」'; }).join('、') : '')
+                + '；前 ' + tops.length + ' 类合计占问题条数的 <b>' + topPct + '%</b>，' + spread + '。';
+            var cards = tops.map(function (g, i) {
+                var pct = Math.round(g.stuN / B.n * 1000) / 10;
+                /* 高频表现：同类批注文案按出现人次计数，取前 2 条（去掉「类型：」前缀） */
+                var tc = {}, order = [];
+                (g.items || []).forEach(function (it) {
+                    var t = String(it.text || '').replace(/^[^：:]{1,10}[：:]\s*/, '').trim();
+                    if (!t) return;
+                    if (!tc[t]) { tc[t] = 0; order.push(t); }
+                    tc[t]++;
+                });
+                var reps = order.map(function (t) { return { t: t, n: tc[t] }; })
+                    .sort(function (a, b) { return b.n - a.n; }).slice(0, 2);
+                var repHtml = reps.length
+                    ? reps.map(function (r) { return esc(r.t) + (r.n > 1 ? '（' + r.n + ' 人次）' : ''); }).join('；')
+                    : '—';
+                var repLb = reps.length && reps[0].n > 1 ? '高频表现' : '典型表现';
+                var adv = RP_CN_ANNO_ADVICE[g.type] || '对照本类批注逐条回看学生原稿，归类共性问题后在讲评课集中订正。';
+                return '<section class="es-ai-card">'
+                    + '<div class="es-ai-h"><span class="es-ai-no">' + (i + 1) + '</span>'
+                    + '<span class="es-tag err">' + esc(lbl(g)) + '</span>'
+                    + '<span class="es-ai-cnt"><b>' + g.cnt + '</b> 条 · <b>' + g.stuN + '</b> 人</span>'
+                    + '<span class="es-ai-pct">涉及全班 ' + pct + '%</span></div>'
+                    + '<div class="es-ai-bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%"></i></div>'
+                    + '<p class="es-ai-txt"><b>' + repLb + '</b>：' + repHtml + '</p>'
+                    + '<p class="es-ai-txt"><b>改进建议</b>：' + esc(adv) + '</p>'
+                    + '</section>';
+            }).join('');
+            return '<div class="es-aisum" id="cn-aisum">'
+                + '<div class="es-aisum-h"><span class="es-aisum-badge">✦ AI 分析</span>'
+                + '<span class="es-aisum-t">共性问题分析汇总</span>'
+                + '<span class="es-aisum-meta">基于 ' + B.n + ' 份学生智批报告 · ' + total + ' 条旁批问题生成</span></div>'
+                + '<div class="es-aisum-bd">'
+                + '<p class="es-aisum-lead"><b>整体研判</b>' + lead + '</p>'
+                + '<div class="es-aisum-grid">' + cards + '</div>'
+                + '<div class="es-aisum-focus"><b>讲评优先级</b><span>'
+                + tops.map(function (g) { return esc(lbl(g)); }).join(' → ')
+                + '（前 ' + tops.length + ' 类合计 ' + topSum + ' 条，占全部问题的 ' + topPct + '%）</span></div>'
+                + '</div></div>';
+        }
+
+        /* ════════ 英语 m5·AI 共性问题分析汇总 ════════
+           与典型错误例句同源（A.errGroups 已按人次降序）：
+           整体研判 / 重点问题 Top 3（人次 / 人数 / 涉及全班比例 + 典型错例 + 改进建议）/ 讲评优先级；
+           人次与 m4 柱形、m5 类型标签同口径（同一学生同类多句计多次），覆盖人数按考号去重现算 */
+        var RP_EN_ERR_ADVICE = {
+            '时态错误': '先定全文基准时态，再查主从呼应（宾语从句、时间状语从句、间接引语）与完成时的时间标志词。',
+            '主谓一致': '圈出每句真正的主语（of 短语、together with 等不影响单复数），再定时态与单复数。',
+            '拼写错误': '整理个人易错词表（-ible/-able、双写字母、不发音字母），成稿后专查高频词拼写。',
+            '搭配错误': '成套背记「动词 + 介词 + doing」固定搭配，介词 to 后一律接动名词。',
+            '介词错误': '按「时间（in / on / at）+ 固定搭配」两类整理错题，介词与形容词、动词成套背记。',
+            '冠词错误': '专查三处：三餐 / 球类 / 固定短语不加冠词，乐器与特指加 the，元音音素开头用 an。',
+            '单复数错误': '标出不可数名词与不规则复数，one of / pair of 后接复数名词，谓语随之调整。',
+            '句式结构': '查 because 与 so、although 与 but 是否连用，only / not only 置句首是否部分倒装，强调句是否用 that。',
+            '词性误用': '先定词性再选词形：修饰名词用形容词，修饰动词用副词，人的感受用 -ed，事物用 -ing。',
+            '非谓语错误': '按动词用法分类记（suggest / avoid / finish + doing，不定式否定 not 置 to 前），分词状语先判断主动被动。'
+        };
+        function enAiSummary(A, B) {
+            var groups = A.errGroups || [];
+            if (!groups.length || !B.n) return '';
+            var total = 0, inSet = {}, stuSet = {};
+            groups.forEach(function (g) { total += g.cnt; inSet[g.type] = 1; });
+            VALID.forEach(function (s) {
+                (s.errors || []).forEach(function (e) { if (inSet[e.type]) stuSet[s.examNum] = 1; });
+            });
+            var stuN = Object.keys(stuSet).length;
+            var cov = total ? Math.round(stuN / B.n * 1000) / 10 : 0;
+            var tops = groups.slice(0, 3);
+            var topSum = tops.reduce(function (a, g) { return a + g.cnt; }, 0);
+            var topPct = total ? Math.round(topSum / total * 100) : 0;
+            var spread = topPct >= 60 ? '问题分布较为集中' : (topPct >= 45 ? '问题分布相对集中' : '问题分布较为分散');
+            var lead = '本次作文共批出 <b>' + total + '</b> 人次语法错误，覆盖 <b>' + stuN + '</b> / ' + B.n
+                + ' 名已智批学生（<b>' + cov + '%</b>）。其中「' + esc(tops[0].type) + '」最突出（' + tops[0].cnt + ' 人次 / ' + tops[0].stuN + ' 人）'
+                + (tops.length > 1 ? '，其次为' + tops.slice(1).map(function (g) { return '「' + esc(g.type) + '」'; }).join('、') : '')
+                + '；前 ' + tops.length + ' 类合计占错误人次的 <b>' + topPct + '%</b>，' + spread + '。';
+            var cards = tops.map(function (g, i) {
+                var pct = Math.round(g.stuN / B.n * 1000) / 10;
+                /* 典型错例：取该类首条例句（类内按学生出现顺序收录），原句删除线 → 修订 + 考点说明 */
+                var ex = (g.sents || [])[0];
+                var exHtml = ex
+                    ? '<span class="es-ai-del">' + esc(ex.original) + '</span> → ' + esc(ex.correction)
+                        + (ex.note ? '（' + esc(ex.note) + '）' : '')
+                    : '—';
+                var adv = RP_EN_ERR_ADVICE[g.type] || '对照本类错例逐句讲评，让学生先归因再重写一句正确句。';
+                return '<section class="es-ai-card">'
+                    + '<div class="es-ai-h"><span class="es-ai-no">' + (i + 1) + '</span>'
+                    + '<span class="es-tag err">' + esc(g.type) + '</span>'
+                    + '<span class="es-ai-cnt"><b>' + g.cnt + '</b> 人次 · <b>' + g.stuN + '</b> 人</span>'
+                    + '<span class="es-ai-pct">涉及全班 ' + pct + '%</span></div>'
+                    + '<div class="es-ai-bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%"></i></div>'
+                    + '<p class="es-ai-txt"><b>典型错例</b>：' + exHtml + '</p>'
+                    + '<p class="es-ai-txt"><b>改进建议</b>：' + esc(adv) + '</p>'
+                    + '</section>';
+            }).join('');
+            return '<div class="es-aisum" id="en-aisum">'
+                + '<div class="es-aisum-h"><span class="es-aisum-badge">✦ AI 分析</span>'
+                + '<span class="es-aisum-t">共性问题分析汇总</span>'
+                + '<span class="es-aisum-meta">基于 ' + B.n + ' 份学生智批报告 · ' + total + ' 人次语法错误生成</span></div>'
+                + '<div class="es-aisum-bd">'
+                + '<p class="es-aisum-lead"><b>整体研判</b>' + lead + '</p>'
+                + '<div class="es-aisum-grid">' + cards + '</div>'
+                + '<div class="es-aisum-focus"><b>讲评优先级</b><span>'
+                + tops.map(function (g) { return esc(g.type); }).join(' → ')
+                + '（前 ' + tops.length + ' 类合计 ' + topSum + ' 人次，占全部错误人次的 ' + topPct + '%）</span></div>'
+                + '</div></div>';
+        }
+
         /* ════════ m5 纠错详情：原句与修订的词级差异 ════════
            一句话里学生往往只错一个词，整句列出来读者还得自己找，因此另起「纠错详情」列：
            按词对齐两句话，只抽出不成对的词段渲染成「原词 → 改词」徽章（如 tell → told）；
@@ -1107,9 +1252,9 @@ function enHiN(s) {
                 + kpiRates(B)
                 + '</div>';
             /* 作文概览模块只保留 KPI 卡：汇总结论已按需求取消 */
-            out += mod('m1', '1', '作文概览', '提交 · 均分 · 档位', '', cards, { prd: 'ES-02' });
+            out += mod('m1', '1', '作文概览', '', '', cards, { prd: 'ES-02' });
             /* m2 分数分布：按第一~五档分段，点击段块 / 段标签看该档学生名单 */
-            out += mod('m2', '2', '档位分布', '第一~五档分段 · 点击档位看该档学生名单', '', segBlock(segData('en'), {
+            out += mod('m2', '2', '档位分布', '', '', segBlock(segData('en'), {
                 unit: '按得分率档位 · 单位：人'
             }));
             /* m3 维度得分：与语文模块 3 同一套维度卡（.cn-dim 两科共用），卡头给维度星级（半星制，
@@ -1147,7 +1292,7 @@ function enHiN(s) {
                     + '<span class="n">' + g.n + ' 人</span></div>'
                     + '<div class="cn-stars">' + dimStarRows(d.k) + '</div></div>';
             }).join('');
-            out += mod('m3', '3', '维度得分', '内容 / 语言 / 结构三维星级 · 班级 vs 学科组 · 5 档星级分层名单', '',
+            out += mod('m3', '3', '维度得分', '', '',
                 '<div class="cn-dims">' + enCards + '</div>',
                 { prd: 'ES-04' });
             /* m4 高频语法错误：班级 × 学科组分组柱形。类序按班级人次降序（与模块 5 分组同序）；
@@ -1200,9 +1345,9 @@ function enHiN(s) {
                         + '<tbody>' + rows + '</tbody></table>'
                 };
             }), '例句') : '';
+            /* AI 共性问题分析汇总：通栏卡置于类型标签条上方，结论由典型错误例句同源数据生成 */
             out += mod('m5', '5', '典型错误例句', '', '',
-                (errTT || '<div class="es-empty">本次无句子级错误</div>')
-                + (errTT ? '<div class="es-sent-hint">窄屏可左右滑动查看完整表格</div>' : ''));
+                enAiSummary(A, B) + (errTT || '<div class="es-empty">本次无句子级错误</div>'));
             /* m6 学生佳句：高级句式 / 高级词汇 / 生动描写 三类维度各自独立分组，每句挂学生姓名；
                三类维度按本次实际内容汇聚为页签（最多三个）：某维度没有任何分组时不出现该页签 */
             var B6 = aggEnBest(VALID);
@@ -1294,9 +1439,9 @@ function enHiN(s) {
                 + kpiRates(B)
                 + '</div>';
             /* 作文概览模块只保留 KPI 卡：汇总结论已按需求取消 */
-            out += mod('m1', '1', '作文概览', '提交 · 均分 · 档位', '', cards, { prd: 'ES-02' });
+            out += mod('m1', '1', '作文概览', '', '', cards, { prd: 'ES-02' });
             /* m2 分数分布：按一~五类文分段，点击段块 / 类文标签看该段学生名单 */
-            out += mod('m2', '2', '档位分布（类文）', '一~五类文分段 · 点击类文看该段学生名单', '', segBlock(segData('cn', A.grades), {
+            out += mod('m2', '2', '档位分布（类文）', '', '', segBlock(segData('cn', A.grades), {
                 unit: '按类文分档 · 单位：人'
             }));
             /* m3 评分维度详情：三维横向三列，各自带上子项组合查看（维度星级 + 子项达成率同卡），
@@ -1337,41 +1482,39 @@ function enHiN(s) {
             out += mod('m4', '4', '扣分明细汇总', '', '', dedTbl);
             /* m5 旁批问题 + 共性亮点：每条批注 / 亮点都出自一位学生自己的作文，人人不同，
                只按类型汇总（问题按批注类型、亮点按亮点标签），类内逐条列出，
-               每条各标一位来源学生与其段落，不做跨学生文案归并 */
-            var annoTT = A.annos.length ? ttBlock('cn-anno-tt', A.annos.map(function (a) {
-                var label = RP_CN_ANNO_LABEL[a.type] || a.type;
-                var rows = a.items.map(function (it, i) {
+               每条各标一位来源学生与其段落，不做跨学生文案归并；两栏共用同一张四列表格 */
+            var cnTbl = function (items, colName) {
+                var rows = items.map(function (it, i) {
                     return '<tr><td class="num">' + (i + 1) + '</td>'
                         + '<td>' + esc(it.text) + '</td>'
                         + '<td class="pos">' + (it.para ? '第' + it.para + '段' : '—') + '</td>'
                         + '<td><div class="stus" title="' + esc(it.name + '（考号 ' + it.examNum + '）') + '">' + esc(it.name) + '</div></td></tr>';
                 }).join('');
+                return '<table class="tbl cn-anno-tbl">'
+                    + '<colgroup><col class="c-num"><col><col class="c-pos"><col class="c-stu"></colgroup>'
+                    + '<thead><tr><th class="num">#</th><th>' + colName + '</th><th>段落</th><th>学生</th></tr></thead>'
+                    + '<tbody>' + rows + '</tbody></table>';
+            };
+            var annoTT = A.annos.length ? ttBlock('cn-anno-tt', A.annos.map(function (a) {
                 return {
-                    type: a.type, label: label, cnt: a.cnt, stuN: a.stuN,
+                    type: a.type, label: RP_CN_ANNO_LABEL[a.type] || a.type, cnt: a.cnt, stuN: a.stuN,
                     metaHtml: ttMeta(a.cnt, a.stuN, a.stuNames || [], '', '条'),
-                    bodyHtml: '<table class="tbl cn-anno-tbl">'
-                        + '<colgroup><col class="c-num"><col><col class="c-pos"><col class="c-stu"></colgroup>'
-                        + '<thead><tr><th class="num">#</th><th>批注内容</th><th>段落</th><th>学生</th></tr></thead>'
-                        + '<tbody>' + rows + '</tbody></table>'
+                    bodyHtml: cnTbl(a.items, '批注内容')
                 };
             }), '批注', '条') : '';
-            /* 共性亮点：同样按亮点标签切换（绿色调），一卡一条 = 一位学生的亮点（来源学生 + 段落 + 评语） */
+            /* 共性亮点：与问题榜同构（绿色调标签），同为四列表格 + 定高内滚面板 */
             var hlTT = A.highlights.length ? ttBlock('cn-hl-tt', A.highlights.map(function (h) {
                 return {
                     type: h.label, label: h.label, cnt: h.cnt, stuN: h.stuN,
                     metaHtml: ttMeta(h.cnt, h.stuN, h.stuNames || [], '', '条'),
-                    bodyHtml: '<div class="cn-hl-list">' + h.items.map(function (x) {
-                        return '<div class="cn-hl-card">'
-                            + '<div class="cn-hl-head"><span class="cn-hl-who">' + esc(x.name) + '</span>'
-                            + '<span class="cn-hl-pos">' + (x.para ? '第' + x.para + '段' : '—') + '</span></div>'
-                            + '<div class="cn-hl-quote">' + esc(x.text) + '</div>'
-                            + '</div>';
-                    }).join('') + '</div>'
+                    bodyHtml: cnTbl(h.items, '亮点内容')
                 };
             }), '亮点', '条', true) : '';
-            out += mod('m5', '5', '旁批问题与共性亮点', '只按类型汇总 · 点开类型逐条列出，每条标注来源学生与段落', '', '<div class="es-grid2w">'
-                + '<div class="es-cell"><div class="es-cell-t">问题榜 <small>按批注类型切换 · 每条来自一位学生</small></div>' + (annoTT || '<div class="es-empty">本次无旁批问题</div>') + '</div>'
-                + '<div class="es-cell"><div class="es-cell-t">共性亮点 <small>按亮点标签切换 · 每条来自一位学生</small></div>' + (hlTT || '<div class="es-empty">本次无亮点批注</div>') + '</div></div>');
+            /* AI 共性问题分析汇总：通栏卡片置于问题榜上方，结论由问题榜同源数据生成；
+               不进 es-grid2w、不用 es-cell，保持两栏等高与既有列结构不变 */
+            out += mod('m5', '5', '旁批问题与共性亮点', '', '', cnAiSummary(A, B) + '<div class="es-grid2w">'
+                + '<div class="es-cell"><div class="es-cell-t">问题榜</div>' + (annoTT || '<div class="es-empty">本次无旁批问题</div>') + '</div>'
+                + '<div class="es-cell"><div class="es-cell-t">共性亮点</div>' + (hlTT || '<div class="es-empty">本次无亮点批注</div>') + '</div></div>');
             /* m6 作文素材推荐：原「润色精选」下线，改为汇总各生个人报告「写作素材库」，
                按成语 / 名言 / 素材三类分栏展示，各类内部条目去重合并 */
             var matCnt = function (x) {
@@ -1394,7 +1537,7 @@ function enHiN(s) {
                 return '<div class="es-mat"><div class="es-mat-h"><span class="es-mat-t">' + esc(m.item.title) + '</span>' + matCnt(m) + '</div>'
                     + '<div class="es-mat-d">' + esc(m.item.desc || '') + '</div></div>';
             }).join('') + '</div>');
-            out += mod('m6', '6', '作文素材推荐', '汇总自学生个人报告「写作素材库」· 成语 / 名言 / 素材三类去重合并，类内按推荐人数降序', '',
+            out += mod('m6', '6', '作文素材推荐', '', '',
                 '<div class="es-mats3">' + idiomHtml + quoteHtml + matsHtml + '</div>');
             /* m7 优秀范文明细（取代原「学生得分明细」） */
             out += mod('m7', '7', '优秀范文明细', '', '',

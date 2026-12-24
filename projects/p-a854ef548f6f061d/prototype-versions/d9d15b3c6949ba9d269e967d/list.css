@@ -104,7 +104,7 @@
   display:flex;flex-direction:column;gap:4px;
 }
 .lp-root .f-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:5px 0}
-.lp-root .f-row + .f-row{border-top:1px dashed var(--border)}
+.lp-root .f-row + .f-row{border-top:none}
 .lp-root .f-label{color:var(--text3);white-space:nowrap;font-size:13px;width:56px;flex-shrink:0}
 .lp-root .f-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
@@ -116,20 +116,20 @@
 .lp-root .sel select:hover,.lp-root .sel select:focus{border-color:var(--primary)}
 .lp-root .sel::after{content:"▾";position:absolute;right:9px;color:var(--text3);font-size:11px;pointer-events:none}
 
-.lp-root .chip-grp{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lp-root .chip-grp{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap}
 .lp-root .chip{
-  display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:13px;
-  border:1px solid #e4e4e4;background:#fff;font-size:12.5px;color:var(--text2);cursor:pointer;transition:.15s;
+  display:inline-flex;align-items:center;height:26px;padding:0;border:none;background:transparent;
+  font-size:13px;color:var(--text);cursor:pointer;transition:.15s;
 }
-.lp-root .chip:hover{border-color:var(--primary);color:var(--primary)}
-.lp-root .chip.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.lp-root .chip:hover{color:var(--primary)}
+.lp-root .chip.on{color:var(--primary);font-weight:500}
 
-.lp-root .grade-seg{display:inline-flex;gap:0}
+.lp-root .grade-seg{display:inline-flex;gap:14px}
 .lp-root .grade-seg span{
-  padding:4px 14px;font-size:13px;color:var(--text2);cursor:pointer;border-radius:var(--r-sm);transition:.15s;
+  padding:4px 0;font-size:13px;color:var(--text);cursor:pointer;background:transparent;transition:.15s;
 }
 .lp-root .grade-seg span:hover{color:var(--primary)}
-.lp-root .grade-seg span.on{color:var(--primary);font-weight:500;background:var(--primary-bg)}
+.lp-root .grade-seg span.on{color:var(--primary);font-weight:500;background:transparent}
 
 .lp-root .date-range{
   display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;

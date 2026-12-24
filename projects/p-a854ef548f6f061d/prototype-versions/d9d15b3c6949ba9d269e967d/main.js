@@ -120,6 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderClassMistakesTable();
     renderStudentMistakesTable();
     initComparisonModule();
+    initQsaPanel();
     initKnowledgeGraphUpgrade();
 
     // CDN 兜底：若首屏渲染时 echarts 尚未就绪（本地文件缺失且 CDN 异步加载中），
@@ -1904,9 +1905,10 @@ function questionCardHtml(q, planItem) {
         ? `<p>本小题没有题干，您可以点击此处来查看本小题的答案和解析</p>
            <div class="options"><div>A.</div><div>B.</div><div>C.</div><div>D.</div></div>`
         : `<p>解答题 · 点击此处查看参考答案与评分标准（本题失分含过程分，重点示范规范步骤）</p>`;
-    return `<div class="question-card">
+    const keyOn = !!CW_TO_QM_QNO[q.qno] && isQmKey(CW_TO_QM_QNO[q.qno]);
+    return `<div class="question-card" data-qno="${q.qno}">
         <div class="question-header">
-            <span class="q-number">${q.qno}</span>
+            <span class="q-tag"><span class="q-number">${q.qno}</span><button type="button" class="cw-key${keyOn ? ' is-on' : ''}" data-cw-key="${q.qno}" title="${keyOn ? '取消重点讲评' : '设置重点讲评'}" aria-pressed="${keyOn}" aria-label="${keyOn ? '取消重点讲评' : '设置重点讲评'}">${QM_KEY_SVG}</button></span>
             ${phaseHtml}
             <span class="cw-kp-tag">知识点：${kpNames}</span>
         </div>
@@ -1950,6 +1952,8 @@ function renderCourseware(sortMode) {
         COURSEWARE_QUESTIONS.forEach(q => { html += questionCardHtml(q, null); });
     }
     wrap.innerHTML = html;
+    // 数据分析面板：开启「自动展开数据分析」时，渲染后自动挂载分析面板
+    applyQsaAutoExpandToCards();
 }
 
 function applyDependencySortAndScroll() {
@@ -2025,6 +2029,774 @@ function initKnowledgeGraphUpgrade() {
     });
 }
 
+// ---------- 6.14 讲评课件 · 数据分析面板（还原竞品 qsa-box） ----------
+// 点击题目卡片底部「数据分析」→ 在卡片下方展开作答分析面板：
+//   左：列表/图表切换 + 全部 / 优秀作答 / 典型错误 / 全部错因(AI) / 作答分析(AI) 页签
+//       · 列表 = 拆分小题（整题 + 子题）四态分布（满分 / 半对 / 零分 / 未批阅）+ 高频错因
+//       · 图表 = 班级得分分布环形图（ECharts）
+//       · 全部错因 = 子题页签 + 错因列表（全部展开 / 全部收起）
+//       · 作答分析 = 把讲评清单里的「典型错误」与「优秀作答（不同解法）」两列 AI 汇总整合成一个页签
+//   右：选中学生姓名与得分 + 优秀作答 / 典型错误标记 + 放大 / 缩小 / 恢复默认 / 全屏 + 作答区
+const QSA_COLORS = { full: '#64dcd3', half: '#f4a050', zero: '#de5c5c', unmarked: '#999999' };
+const QSA_REASON_COLORS = ['#5eddd8', '#f4a050', '#79a3ff', '#b37feb', '#de5c5c', '#00b179'];
+const QSA_IC = {
+    zoomIn: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.2 4.2"/><path d="M11 8v6M8 11h6"/></svg>`,
+    zoomOut: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.2 4.2"/><path d="M8 11h6"/></svg>`,
+    reset: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8.6 14.6v-4.4l-1 .7M8.6 14.6h.2"/><path d="M15.4 14.6v-4.4l-1 .7M15.4 14.6h.2"/></svg>`,
+    fullscreen: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>`,
+};
+
+// 作答分析数据（原型模拟：12 名学生 = studentData）
+// 每组：[拆分组名, 该组满分值, { full/half/zero/unmarked 名单 }, 高频错因（可选）]
+const QSA_MODEL_DEFS = {
+    '第一.1题': {
+        groups: [
+            ['整题', 4, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽'],
+                half: ['王笑天', '杨静云', '王五', '李四'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三'],
+            }],
+            ['一、1(空1)', 2, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '王笑天', '李四'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '杨静云', '王五'],
+            }, [
+                { name: '题意理解偏差', names: ['赵雨', '周乐心', '丁曼容', '张三'] },
+                { name: '集合表示混淆', names: ['杨静云', '王五'] },
+            ]],
+            ['一、1(空2)', 2, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '李四', '杨静云', '王笑天'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '王五'],
+            }, [
+                { name: '描述法书写不规范', names: ['赵雨', '周乐心', '王五'] },
+            ]],
+        ],
+    },
+    '第4题': {
+        groups: [
+            ['整题', 4, {
+                full: ['李赫', '顾伦', '孙忆枫'],
+                half: ['王泽', '李四', '杨静云', '王笑天', '王五'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三'],
+            }],
+            ['一、4(空1)', 2, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '李四', '杨静云'],
+                zero: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三', '王五'],
+            }, [
+                { name: '定义域忽略对称性', names: ['赵雨', '王笑天', '周乐心'] },
+                { name: '奇偶性概念混淆', names: ['丁曼容', '张三', '王五'] },
+            ]],
+            ['一、4(空2)', 2, {
+                full: ['李赫', '顾伦', '王泽', '王笑天', '李四'],
+                zero: ['赵雨', '孙忆枫', '周乐心', '丁曼容', '张三', '杨静云', '王五'],
+            }, [
+                { name: '步骤书写不规范', names: ['赵雨', '周乐心', '丁曼容'] },
+            ]],
+        ],
+    },
+    '第7题': {
+        groups: [
+            ['整题', 6, {
+                full: ['李赫', '顾伦'],
+                half: ['孙忆枫', '王泽', '李四', '杨静云'],
+                zero: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三', '王五'],
+            }],
+            ['一、7(空1)', 3, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽'],
+                zero: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三', '杨静云', '王五', '李四'],
+            }, [
+                { name: '弧度制换算错误', names: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三'] },
+                { name: '象限符号判断错误', names: ['杨静云', '王五', '李四'] },
+            ]],
+            ['一、7(空2)', 3, {
+                full: ['李赫', '顾伦', '李四'],
+                zero: ['赵雨', '王笑天', '孙忆枫', '周乐心', '丁曼容', '张三', '杨静云', '王五', '王泽'],
+            }, [
+                { name: '诱导公式符号错误', names: ['孙忆枫', '王泽', '王笑天', '杨静云'] },
+            ]],
+        ],
+    },
+    '第8题': {
+        groups: [
+            ['整题', 6, {
+                full: ['李赫', '顾伦'],
+                half: ['孙忆枫', '王泽', '王笑天', '李四'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '杨静云', '王五'],
+            }],
+            ['一、8(空1)', 3, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '王笑天'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '杨静云', '王五', '李四'],
+            }, [
+                { name: '三角函数定义混淆', names: ['赵雨', '周乐心', '丁曼容'] },
+                { name: '符号判断失误', names: ['张三', '杨静云', '王五'] },
+            ]],
+            ['一、8(空2)', 3, {
+                full: ['李赫', '顾伦', '孙忆枫', '李四'],
+                zero: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三', '杨静云', '王五', '王泽'],
+            }, [
+                { name: '化简过程失分', names: ['王笑天', '周乐心', '丁曼容'] },
+            ]],
+        ],
+    },
+    '第12题': {
+        groups: [
+            ['整题', 6, {
+                full: ['李赫', '顾伦', '孙忆枫'],
+                half: ['王泽', '李四', '杨静云', '王笑天', '王五'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三'],
+            }],
+            ['一、12(空1)', 3, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '李四'],
+                zero: ['赵雨', '王笑天', '周乐心', '丁曼容', '张三', '杨静云', '王五'],
+            }, [
+                { name: '奇偶性判断不完整', names: ['赵雨', '王笑天', '周乐心', '丁曼容'] },
+            ]],
+            ['一、12(空2)', 3, {
+                full: ['李赫', '顾伦', '王泽', '杨静云', '李四'],
+                zero: ['赵雨', '孙忆枫', '王笑天', '周乐心', '丁曼容', '张三', '王五'],
+            }, [
+                { name: '参数讨论漏解', names: ['孙忆枫', '王笑天', '周乐心'] },
+            ]],
+        ],
+    },
+    '第15题': {
+        groups: [
+            ['整题', 8, {
+                full: ['李赫', '顾伦'],
+                half: ['孙忆枫', '王泽', '李四', '杨静云', '王笑天'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '王五'],
+            }],
+            ['第15题(1)', 3, {
+                full: ['李赫', '顾伦', '孙忆枫', '王泽', '王笑天', '李四'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '杨静云', '王五'],
+            }, [
+                { name: '同角关系式选用不当', names: ['赵雨', '周乐心', '张三'] },
+            ]],
+            ['第15题(2)', 3, {
+                full: ['李赫', '顾伦', '王泽'],
+                zero: ['赵雨', '孙忆枫', '王笑天', '周乐心', '丁曼容', '张三', '杨静云', '王五', '李四'],
+            }, [
+                { name: '化简目标不明确', names: ['孙忆枫', '王笑天', '周乐心', '丁曼容'] },
+                { name: '符号错误', names: ['李四', '杨静云'] },
+            ]],
+            ['第15题(3)', 2, {
+                full: ['李赫', '顾伦'],
+                zero: ['赵雨', '周乐心', '丁曼容', '张三', '王五', '孙忆枫', '王笑天', '王泽', '杨静云', '李四'],
+            }, [
+                { name: '过程分缺失', names: ['赵雨', '周乐心', '丁曼容'] },
+            ]],
+        ],
+    },
+};
+
+// 作答分析（AI 汇总，原型模拟）：把讲评清单整合表里「典型错误」「优秀作答」两列的分析整合到一个页签，
+// 挂在 QSA 页签栏「全部错因」之后；键与 QSA_MODEL_DEFS 题号一致。
+//   err：按占本题错答人次比例降序（pct + AI 归因表述）；sol：不同解法（k 解法标签 + who 满分学生 + t 作答要点）
+const QSA_ANALYSIS = {
+    '第一.1题': {
+        err: [
+            { pct: 50, t: '把描述法直接当成方程来解，未按代表元素的取值范围（如 x∈Z）逐一定值' },
+            { pct: 25, t: '集合符号混用：∈ 与 ⊆ 不分，单元素集合漏写花括号' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '列举法：先读范围条件锁定元素，再逐一列举成集合形式' },
+            { k: '解法二', who: '顾伦', t: '数轴验证：在数轴上标出区间内整点，核对端点开闭后回代' },
+        ],
+    },
+    '第4题': {
+        err: [
+            { pct: 38, t: '求奇偶性前未检验定义域是否关于原点对称，直接套 f(-x)' },
+            { pct: 38, t: '凭一两个特值猜奇偶性，未回到 f(-x) 与 f(x) 的关系书写结论' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '定义法：先验定义域对称，再化简 f(-x) 与 f(x)、-f(x) 比对' },
+            { k: '解法二', who: '顾伦', t: '图象法：画图看关于 y 轴还是原点对称，再回定义补写步骤' },
+        ],
+    },
+    '第7题': {
+        err: [
+            { pct: 42, t: '弧度制换算漏乘 π/180 或约分出错，角度弧度混写' },
+            { pct: 33, t: '求 α/2 或 2α 所在象限时仍按 α 的终边判断，漏掉旋转与等分讨论' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '化归角度制：先把弧度化为角度定终边，再按圈数分类' },
+            { k: '解法二', who: '顾伦', t: '单位圆法：在单位圆标终边，写 k·360° 同终边通式判象限' },
+        ],
+    },
+    '第8题': {
+        err: [
+            { pct: 38, t: 'sin / cos 的边比记反，未按 P(x, y) 的坐标定义推导' },
+            { pct: 31, t: '忽略点 P 所在象限，开方取符号时未按象限定正负' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '坐标定义：由 P(x, y) 求 r = √(x²+y²)，按 sin = y/r、cos = x/r 代入' },
+            { k: '解法二', who: '顾伦', t: '构造直角三角形：过 P 向坐标轴作垂线，按边长比算绝对值再取符号' },
+        ],
+    },
+    '第12题': {
+        err: [
+            { pct: 44, t: '参数讨论遗漏 a = 0 的情形，结论不完整' },
+            { pct: 33, t: '奇偶性只用特值验证，未证明对定义域内任意 x 成立' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '分类讨论：按 a = 0 与 a ≠ 0 分别代入定义式求参数，再逐项检验' },
+            { k: '解法二', who: '顾伦', t: '特值定位 + 定义回证：先取 x = ±1 锁定候选值，再回代验恒成立' },
+        ],
+    },
+    '第15题': {
+        err: [
+            { pct: 39, t: '化简方向不明确，反复套用同角关系式绕远路' },
+            { pct: 32, t: '平方开方未讨论符号，漏掉负值分支' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '消元法：用 sin²α + cos²α = 1 消去 cosα，化为一元二次方程求解' },
+            { k: '解法二', who: '顾伦', t: '整体换元：令 t = sinα + cosα，由 t² = 1 + 2sinαcosα 求出目标式' },
+        ],
+    },
+};
+
+const qsaModelCache = {};
+const qsaStateMap = {};
+let qsaAutoExpand = true;
+// 优秀作答 / 典型错误标记持久化（模拟竞品刷新后仍保留）
+const QSA_MARKS_KEY = 'jc4_qsa_marks_v1';
+
+function qsaReadMarks() {
+    try {
+        const raw = localStorage.getItem(QSA_MARKS_KEY);
+        return raw ? (JSON.parse(raw) || {}) : {};
+    } catch (e) {
+        return {};
+    }
+}
+
+function qsaWriteMarks() {
+    try {
+        const data = {};
+        Object.keys(qsaStateMap).forEach(qno => {
+            const st = qsaStateMap[qno];
+            if (!st.excellent.size && !st.typical.size) return;
+            data[qno] = { excellent: Array.from(st.excellent), typical: Array.from(st.typical) };
+        });
+        localStorage.setItem(QSA_MARKS_KEY, JSON.stringify(data));
+    } catch (e) { /* ignore */ }
+}
+
+function getQsaState(qno) {
+    if (!qsaStateMap[qno]) {
+        const saved = qsaReadMarks()[qno] || {};
+        qsaStateMap[qno] = {
+            open: false,
+            view: 'list',       // list | chart
+            tab: 'all',         // all | excellent | typical | errors | analysis
+            selected: null,
+            collapsed: {},      // groupName -> true
+            excellent: new Set(saved.excellent || []),
+            typical: new Set(saved.typical || []),
+            errTab: 0,
+            errExpand: false,
+            zoom: 1,
+            fullscreen: false,
+        };
+    }
+    return qsaStateMap[qno];
+}
+
+// 学生姓名标记类：good = 优秀作答，error = 典型错误
+function qsaMarkCls(st, name) {
+    if (st.excellent.has(name)) return 'good';
+    if (st.typical.has(name)) return 'error';
+    return '';
+}
+
+function qsaGroup(name, fullScore, cfg, chips) {
+    const order = ['full', 'half', 'zero', 'unmarked'];
+    const labels = { full: `满分(${fullScore})`, half: '半对', zero: '零分(0)', unmarked: '未批阅' };
+    const items = order.map(k => ({
+        key: k,
+        color: QSA_COLORS[k],
+        label: labels[k],
+        names: (cfg[k] || []).slice(),
+    }));
+    const total = items.reduce((n, it) => n + it.names.length, 0);
+    const earned = items[0].names.length + items[1].names.length * 0.5;
+    const percent = total ? Math.round(earned / total * 100) : 0;
+    return { name, fullScore, total, percent, items, chips: (chips || []).slice() };
+}
+
+function qsaModel(qno) {
+    if (qsaModelCache[qno]) return qsaModelCache[qno];
+    const def = QSA_MODEL_DEFS[qno];
+    if (!def) return null;
+    qsaModelCache[qno] = {
+        qno,
+        groups: def.groups.map(g => qsaGroup(g[0], g[1], g[2], g[3])),
+    };
+    return qsaModelCache[qno];
+}
+
+function qsaErrorReasons(model) {
+    const seen = new Set();
+    model.groups.forEach(g => g.chips.forEach(c => seen.add(c.name)));
+    return Array.from(seen);
+}
+
+function qsaStudentScoreText(model, name) {
+    const primary = model.groups[0];
+    for (const it of primary.items) {
+        if (!it.names.includes(name)) continue;
+        if (it.key === 'full') return `${primary.fullScore}分`;
+        if (it.key === 'half') return `${primary.fullScore / 2}分`;
+        if (it.key === 'zero') return '0分';
+        return '未批阅';
+    }
+    return '';
+}
+
+function qsaAnswerSvg(qno, name, scoreText) {
+    return `<svg class="qsa-answer-svg" viewBox="0 0 520 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${name} 作答原图（示意）">
+        <rect x="1" y="1" width="518" height="338" rx="6" fill="#fff" stroke="#e2ebff"/>
+        <text x="24" y="34" font-size="14" font-weight="600" fill="#303133">${qno} · ${name}</text>
+        <line x1="24" y1="46" x2="496" y2="46" stroke="#eef2fa"/>
+        <g fill="none" stroke="#4a5878" stroke-width="1.6" stroke-linecap="round">
+            <path d="M24 82 C 58 72, 92 92, 132 82 S 196 72, 244 84 S 320 92, 372 82 S 430 74, 472 84"/>
+            <path d="M24 118 C 60 108, 96 128, 140 118 S 210 108, 252 120 S 330 128, 384 118 S 440 110, 478 120"/>
+            <path d="M24 154 C 54 144, 94 166, 134 154 S 192 146, 236 156"/>
+            <path d="M24 200 C 62 190, 96 210, 138 200 S 200 190, 248 202 S 318 210, 368 200"/>
+            <path d="M24 236 C 58 226, 100 248, 142 236 S 204 228, 246 238 S 312 246, 356 236"/>
+        </g>
+        <circle cx="446" cy="86" r="30" fill="none" stroke="#e04848" stroke-width="2"/>
+        <text x="446" y="92" text-anchor="middle" font-size="16" font-weight="700" fill="#e04848">${scoreText}</text>
+        <text x="24" y="316" font-size="11" fill="#a8b3c7">作答原图（原型示意 · 可用右上角工具缩放 / 全屏）</text>
+    </svg>`;
+}
+
+function qsaListBodyHtml(model, st) {
+    const filterSet = st.tab === 'excellent' ? st.excellent : (st.tab === 'typical' ? st.typical : null);
+    const statNames = ['满分', '半对', '零分', '未批阅'];
+    const groupsHtml = model.groups.map(g => {
+        const collapsed = !!st.collapsed[g.name];
+        // 过滤页签（优秀作答 / 典型错误）下：各桶人数、百分比与分组统计均按过滤后的名单重算
+        const items = g.items.map(it => ({
+            ...it,
+            names: filterSet ? it.names.filter(n => filterSet.has(n)) : it.names,
+        }));
+        const total = items.reduce((n, it) => n + it.names.length, 0);
+        const pctOf = n => (total ? Math.round(n / total * 100) : 0);
+        const earned = items[0].names.length + items[1].names.length * 0.5;
+        const percent = total ? Math.round(earned / total * 100) : 0;
+        const statsHtml = items.map(it => {
+            const pct = pctOf(it.names.length);
+            const labelText = it.key === 'full' ? `满分(${g.fullScore})` : it.label;
+            const studentsHtml = it.names.length
+                ? `<div class="student-name-list"><div class="student-name-list__names">${it.names.map(n =>
+                    `<span class="student-name-list__item${st.selected === n ? ' is-active' : ''}" data-qsa-act="select-student" data-name="${n}"><span class="${qsaMarkCls(st, n)}">${n}</span></span>`).join('')}</div></div>`
+                : `<span class="empty-mark">-</span>`;
+            return `<div class="stats-block">
+                <div class="stats-block__meta">
+                    <span class="duration-title"><i class="duration-dot" style="background:${it.color}"></i><span class="duration-name" style="color:${it.color}">${labelText}</span></span>
+                    <div class="stat-progress-bar split-progress"><div class="stat-progress-bar__inner" style="width:${pct}%;background:${it.color}"></div></div>
+                    <span class="count-percent"><span class="count-num">${it.names.length}人</span><span>（${pct}%）</span></span>
+                </div>
+                <div class="stats-block__students">${studentsHtml}</div>
+            </div>`;
+        }).join('');
+        const chips = filterSet
+            ? g.chips.map(c => ({ name: c.name, names: c.names.filter(n => filterSet.has(n)) })).filter(c => c.names.length)
+            : g.chips;
+        const chipsHtml = chips.length ? `<div class="error-reason-chips">
+            <span class="error-reason-chips__label"><i class="error-reason-chips__dot"></i>高频错因</span>
+            <div class="error-reason-chips__list">${chips.map(c => `<span class="error-reason-chip">${c.name} ${c.names.length} 人</span>`).join('')}</div>
+        </div>` : '';
+        const headStats = items.map((it, i) =>
+            `<span class="split-group__stat" style="color:${it.color}">${statNames[i]}:<span class="stat-count">${it.names.length}</span><span class="stat-percent">${pctOf(it.names.length)}%</span></span>`
+        ).join('');
+        return `<div class="split-group${collapsed ? ' is-collapsed' : ''}">
+            <div class="split-group__head" data-qsa-act="group-toggle" data-group="${g.name}">
+                <span class="split-group__name"><i class="split-group__caret"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 11.2 2.8 5.6h10.4z"/></svg></i><span>${g.name}</span></span>
+                <div class="split-group__stats">
+                    <div class="stat-progress-bar split-group__progress"><div class="stat-progress-bar__inner" style="width:${percent}%;background:#79a3ff"></div></div>
+                    <span class="split-group__percent">${percent}%</span>
+                    ${headStats}
+                </div>
+            </div>
+            ${collapsed ? '' : chipsHtml + statsHtml}
+        </div>`;
+    }).join('');
+    return `<div class="qsa-body">
+        <div class="qsa-list-wrap">
+            <div class="split-question-list">
+                <div class="split-question-list__header"><span class="split-question-list__title">拆分小题</span></div>
+                ${groupsHtml}
+            </div>
+        </div>
+    </div>`;
+}
+
+function qsaErrorsBodyHtml(model, st) {
+    const errGroups = model.groups.filter(g => g.chips.length);
+    if (!errGroups.length) {
+        return `<div class="qsa-body"><div class="qsa-list-wrap"><div class="error-reason-list"><div class="error-reason-list__empty">暂无错因数据</div></div></div></div>`;
+    }
+    const idx = Math.min(Math.max(st.errTab, 0), errGroups.length - 1);
+    const g = errGroups[idx];
+    const wrongNames = new Set();
+    g.items.forEach(it => { if (it.key === 'zero' || it.key === 'half') it.names.forEach(n => wrongNames.add(n)); });
+    const wrongTotal = wrongNames.size || 1;
+    const tabsHtml = errGroups.map((eg, i) => `<div class="split-error-tab-item${i === idx ? ' split-error-tab-active' : ''}" data-qsa-act="err-tab" data-idx="${i}"><span class="tab-name">${eg.name}</span><span class="tab-badge">${eg.chips.length}</span></div>`).join('');
+    const rowsHtml = g.chips.map((c, i) => {
+        const color = QSA_REASON_COLORS[i % QSA_REASON_COLORS.length];
+        const pct = Math.round(c.names.length / wrongTotal * 100);
+        const namesHtml = c.names.map(n => `<span class="student-name-list__item${st.selected === n ? ' is-active' : ''}" data-qsa-act="select-student" data-name="${n}"><span class="${qsaMarkCls(st, n)}">${n}</span></span>`).join('');
+        return `<div class="stats-block error-reason-row${st.errExpand ? ' is-expanded' : ''}">
+            <div class="stats-block__meta">
+                <span class="error-type-bar" style="background:${color}"></span>
+                <span class="error-type-name">${c.name}</span>
+                <span class="expand-arrow"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 11.2 2.8 5.6h10.4z"/></svg></span>
+                <span class="reason-progress"><div class="stat-progress-bar"><div class="stat-progress-bar__inner" style="width:${pct}%;background:${color}"></div></div></span>
+                <span class="count-percent"><span class="count-num">${c.names.length}人</span><span>（${pct}%）</span></span>
+            </div>
+            ${st.errExpand ? `<div class="stats-block__students error-reason-students"><div class="student-name-list"><div class="student-name-list__names">${namesHtml}</div></div></div>` : ''}
+        </div>`;
+    }).join('');
+    return `<div class="qsa-body">
+        <div class="split-error-reason-tabs">${tabsHtml}</div>
+        <div class="qsa-list-wrap">
+            <div class="error-reason-list">
+                <div class="error-reason-list__header">
+                    <span class="error-reason-list__title">全部错因</span>
+                    <span class="error-reason-list__expand-all" data-qsa-act="err-expand" role="button">${st.errExpand ? '全部收起' : '全部展开'}</span>
+                </div>
+                ${rowsHtml}
+            </div>
+        </div>
+    </div>`;
+}
+
+// 作答分析页签体：上下两段整合呈现——① 典型错误（占比降序）② 优秀作答（不同解法）
+function qsaAnalysisBodyHtml(model) {
+    const ai = (typeof QSA_ANALYSIS !== 'undefined' && QSA_ANALYSIS[model.qno]) || null;
+    const errs = ai && ai.err ? ai.err : [];
+    const sols = ai && ai.sol ? ai.sol : [];
+    if (!errs.length && !sols.length) {
+        return `<div class="qsa-body"><div class="qsa-list-wrap"><div class="qsa-analysis"><div class="qsa-analysis__empty">暂无作答分析数据</div></div></div></div>`;
+    }
+    const errHtml = errs.length
+        ? errs.map(e => `<div class="qsa-analysis__item">
+                <span class="qsa-analysis__pct">${e.pct}%</span>
+                <span class="qsa-analysis__bar"><i style="width:${e.pct}%"></i></span>
+                <span class="qsa-analysis__text">${e.t}</span>
+            </div>`).join('')
+        : `<div class="qsa-analysis__empty">暂无典型错误</div>`;
+    const solHtml = sols.length
+        ? sols.map((s, i) => `<div class="qsa-analysis__item">
+                <span class="qsa-analysis__k${i ? ' is-alt' : ''}">${s.k}</span>
+                <span class="qsa-analysis__who">${s.who}</span>
+                <span class="qsa-analysis__text">${s.t}</span>
+            </div>`).join('')
+        : `<div class="qsa-analysis__empty">暂无优秀作答</div>`;
+    return `<div class="qsa-body">
+        <div class="qsa-list-wrap">
+            <div class="qsa-analysis">
+                <div class="qsa-analysis__section">
+                    <div class="qsa-analysis__header">
+                        <span class="qsa-analysis__title">典型错误</span>
+                        <span class="qsa-analysis__hint">AI 汇总本班错答 · 按占比降序</span>
+                    </div>
+                    <div class="qsa-analysis__list">${errHtml}</div>
+                </div>
+                <div class="qsa-analysis__section">
+                    <div class="qsa-analysis__header">
+                        <span class="qsa-analysis__title">优秀作答</span>
+                        <span class="qsa-analysis__hint">同一道题的不同解法</span>
+                    </div>
+                    <div class="qsa-analysis__list">${solHtml}</div>
+                </div>
+            </div>
+        </div>
+    </div>`;
+}
+
+function qsaRightHtml(model, st) {
+    const name = st.selected;
+    const infoHtml = name
+        ? `<div class="student-info"><span class="student-name">${name}</span><span class="student-score">${qsaStudentScoreText(model, name)}</span></div>`
+        : `<div class="student-info"></div>`;
+    const isGood = !!name && st.excellent.has(name);
+    const isBad = !!name && st.typical.has(name);
+    const disabled = name ? '' : ' disabled';
+    const contentHtml = name
+        ? `<div class="qsa-answer-stage" style="transform:scale(${st.zoom})">${qsaAnswerSvg(model.qno, name, qsaStudentScoreText(model, name))}</div>`
+        : `<span class="qsa-right__placeholder">请选择学生查看作答</span>`;
+    return `<div class="qsa-right">
+        <div class="qsa-right__header">
+            ${infoHtml}
+            <div class="qsa-right__tools">
+                <div class="typical-btns">
+                    <button type="button" class="typical-btn is-good${isGood ? ' is-on' : ''}" data-qsa-act="mark" data-mark="excellent"${disabled}>优秀作答</button>
+                    <button type="button" class="typical-btn is-bad${isBad ? ' is-on' : ''}" data-qsa-act="mark" data-mark="typical"${disabled}>典型错误</button>
+                </div>
+                <div class="tool-divider"></div>
+                <span class="icon-btn" title="放大" role="button" data-qsa-act="zoom-in">${QSA_IC.zoomIn}</span>
+                <span class="icon-btn" title="缩小" role="button" data-qsa-act="zoom-out">${QSA_IC.zoomOut}</span>
+                <span class="icon-btn" title="恢复默认" role="button" data-qsa-act="zoom-reset">${QSA_IC.reset}</span>
+                <span class="icon-btn" title="全屏" role="button" data-qsa-act="fullscreen">${QSA_IC.fullscreen}</span>
+            </div>
+        </div>
+        <div class="qsa-right__content">${contentHtml}</div>
+    </div>`;
+}
+
+function qsaInnerHtml(qno) {
+    const model = qsaModel(qno);
+    const st = getQsaState(qno);
+    const primary = model.groups[0];
+    const submitted = primary.items.filter(it => it.key !== 'unmarked').reduce((n, it) => n + it.names.length, 0);
+    const reasons = qsaErrorReasons(model);
+    const tabsHtml = `<ul class="new-tabs">
+        <li class="${st.tab === 'all' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="all"><span>全部 (${submitted})</span></li>
+        <li class="${st.tab === 'excellent' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="excellent"><span>优秀作答 (${st.excellent.size})</span></li>
+        <li class="${st.tab === 'typical' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="typical"><span>典型错误 (${st.typical.size})</span></li>
+        <li class="${st.tab === 'errors' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="errors"><span>全部错因 (${reasons.length})</span><span class="error-badge">AI</span></li>
+        <li class="${st.tab === 'analysis' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="analysis"><span>作答分析</span><span class="error-badge">AI</span></li>
+    </ul>`;
+    let bodyHtml;
+    if (st.view === 'chart') {
+        bodyHtml = `<div class="qsa-body qsa-body--chart"><div class="qsa-chart"></div></div>`;
+    } else if (st.tab === 'errors') {
+        bodyHtml = qsaErrorsBodyHtml(model, st);
+    } else if (st.tab === 'analysis') {
+        bodyHtml = qsaAnalysisBodyHtml(model);
+    } else {
+        bodyHtml = qsaListBodyHtml(model, st);
+    }
+    return `<div class="qsa-center">
+        <div class="qsa-header">
+            <ul class="group-list">
+                <li class="${st.view === 'list' ? 'group-active' : ''}" data-qsa-act="view" data-view="list"><span class="content">列表</span></li>
+                <li class="${st.view === 'chart' ? 'group-active' : ''}" data-qsa-act="view" data-view="chart"><span class="content">图表</span></li>
+            </ul>
+            <div class="tabs-wrapper">${tabsHtml}</div>
+        </div>
+        ${bodyHtml}
+    </div>` + qsaRightHtml(model, st);
+}
+
+function qsaChartOption(qno) {
+    const model = qsaModel(qno);
+    const primary = model.groups[0];
+    const legacyLabel = { full: `满分(${primary.fullScore})`, half: '半对', zero: '零分(0)', unmarked: '未批阅' };
+    const data = primary.items
+        .filter(it => it.names.length > 0)
+        .map(it => ({
+            name: legacyLabel[it.key],
+            value: it.names.length,
+            itemStyle: { color: it.color },
+        }));
+    return {
+        title: { text: '班级得分分布', left: 'center', top: 8, textStyle: { fontSize: 14, fontWeight: 600, color: '#303133' } },
+        tooltip: { trigger: 'item', formatter: '{b}：{c} 人（{d}%）' },
+        legend: { bottom: 10, icon: 'circle', itemWidth: 8, itemHeight: 8, itemGap: 16, textStyle: { color: '#606266', fontSize: 12 } },
+        series: [{
+            type: 'pie',
+            radius: ['42%', '64%'],
+            center: ['50%', '52%'],
+            avoidLabelOverlap: true,
+            itemStyle: { borderColor: '#fff', borderWidth: 2 },
+            label: { show: true, formatter: '{b} {c}人', color: '#606266', fontSize: 12 },
+            labelLine: { length: 10, length2: 10 },
+            data,
+        }],
+    };
+}
+
+function paintQsaBox(box) {
+    const qno = box.dataset.qno;
+    const model = qsaModel(qno);
+    if (!model) return;
+    const st = getQsaState(qno);
+    if (box._qsaChart) {
+        try { box._qsaChart.dispose(); } catch (e) { /* ignore */ }
+        box._qsaChart = null;
+    }
+    box.className = 'qsa-box' + (st.view === 'chart' ? ' is-chart' : '') + (st.fullscreen ? ' is-fullscreen' : '');
+    box.innerHTML = qsaInnerHtml(qno);
+    if (st.view === 'chart') {
+        const chartEl = box.querySelector('.qsa-chart');
+        if (chartEl && window.echarts) {
+            box._qsaChart = window.echarts.init(chartEl);
+            box._qsaChart.setOption(qsaChartOption(qno));
+        } else if (chartEl) {
+            chartEl.innerHTML = '<div class="qsa-chart-empty">图表库尚未加载，请稍后重试</div>';
+        }
+    }
+}
+
+function qnoFromCard(card) {
+    const el = card.querySelector('.q-number');
+    return el ? (el.textContent || '').trim() : '';
+}
+
+function toggleQsaForCard(card) {
+    const qno = card.dataset.qno || qnoFromCard(card);
+    if (!qno || !qsaModel(qno)) {
+        showToast('当前题目暂无作答分析数据');
+        return;
+    }
+    card.dataset.qno = qno;
+    const existing = card.querySelector(':scope > .qsa-box');
+    const st = getQsaState(qno);
+    if (existing) {
+        if (existing._qsaChart) { try { existing._qsaChart.dispose(); } catch (e) { /* ignore */ } }
+        existing.remove();
+        st.open = false;
+        return;
+    }
+    st.open = true;
+    const box = document.createElement('div');
+    box.className = 'qsa-box';
+    box.dataset.qno = qno;
+    card.appendChild(box);
+    paintQsaBox(box);
+    setTimeout(() => { try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { /* ignore */ } }, 60);
+}
+
+function applyQsaAutoExpandToCards() {
+    document.querySelectorAll('.courseware-section .question-card').forEach(card => {
+        const qno = card.dataset.qno || qnoFromCard(card);
+        if (!qno || !qsaModel(qno)) return;
+        card.dataset.qno = qno;
+        const existing = card.querySelector(':scope > .qsa-box');
+        const st = getQsaState(qno);
+        if (qsaAutoExpand) {
+            if (existing) return;
+            st.open = true;
+            const box = document.createElement('div');
+            box.className = 'qsa-box';
+            box.dataset.qno = qno;
+            card.appendChild(box);
+            paintQsaBox(box);
+        } else if (existing) {
+            if (existing._qsaChart) { try { existing._qsaChart.dispose(); } catch (e) { /* ignore */ } }
+            existing.remove();
+            st.open = false;
+        }
+    });
+}
+
+function applyQsaZoom(box, st) {
+    const stage = box.querySelector('.qsa-answer-stage');
+    if (stage) stage.style.transform = `scale(${st.zoom})`;
+}
+
+function bindQsaEvents() {
+    document.addEventListener('click', (e) => {
+        // 1) 题目卡片底部「数据分析」按钮（静态卡片与 JS 渲染卡片同一入口）
+        const toggle = e.target.closest('.question-card .footer-btns .text-btn');
+        if (toggle && (toggle.textContent || '').includes('数据分析')) {
+            const card = toggle.closest('.question-card');
+            if (card) toggleQsaForCard(card);
+            return;
+        }
+        // 2) 分析面板内部交互
+        const actEl = e.target.closest('[data-qsa-act]');
+        if (!actEl) return;
+        const box = actEl.closest('.qsa-box');
+        if (!box) return;
+        const st = getQsaState(box.dataset.qno);
+        const act = actEl.dataset.qsaAct;
+        if (act === 'view') {
+            st.view = actEl.dataset.view === 'chart' ? 'chart' : 'list';
+            paintQsaBox(box);
+        } else if (act === 'tab') {
+            st.tab = actEl.dataset.tab;
+            // 选中学生仍在过滤结果中则保留选中，否则清空（对齐竞品）
+            if (st.selected) {
+                const hidden = (st.tab === 'excellent' && !st.excellent.has(st.selected))
+                    || (st.tab === 'typical' && !st.typical.has(st.selected));
+                if (hidden) st.selected = null;
+            }
+            paintQsaBox(box);
+        } else if (act === 'group-toggle') {
+            const g = actEl.dataset.group;
+            st.collapsed[g] = !st.collapsed[g];
+            paintQsaBox(box);
+        } else if (act === 'select-student') {
+            const name = actEl.dataset.name;
+            st.selected = st.selected === name ? null : name;
+            paintQsaBox(box);
+        } else if (act === 'mark') {
+            if (!st.selected) { showToast('请先在左侧选择学生'); return; }
+            const key = actEl.dataset.mark === 'excellent' ? 'excellent' : 'typical';
+            const other = key === 'excellent' ? 'typical' : 'excellent';
+            const name = st.selected;
+            if (st[key].has(name)) {
+                st[key].delete(name);
+                showToast('取消设置成功！');
+            } else {
+                st[key].add(name);
+                st[other].delete(name);
+                showToast('设置成功！');
+            }
+            // 若当前处于过滤页签且该学生已不在过滤结果中 → 取消选中
+            if ((st.tab === 'excellent' && !st.excellent.has(name)) || (st.tab === 'typical' && !st.typical.has(name))) {
+                st.selected = null;
+            }
+            qsaWriteMarks();
+            paintQsaBox(box);
+        } else if (act === 'err-tab') {
+            st.errTab = Number(actEl.dataset.idx) || 0;
+            paintQsaBox(box);
+        } else if (act === 'err-expand') {
+            st.errExpand = !st.errExpand;
+            paintQsaBox(box);
+        } else if (act === 'zoom-in') {
+            st.zoom = Math.min(2.5, Math.round((st.zoom + 0.25) * 100) / 100);
+            applyQsaZoom(box, st);
+        } else if (act === 'zoom-out') {
+            st.zoom = Math.max(0.5, Math.round((st.zoom - 0.25) * 100) / 100);
+            applyQsaZoom(box, st);
+        } else if (act === 'zoom-reset') {
+            st.zoom = 1;
+            applyQsaZoom(box, st);
+        } else if (act === 'fullscreen') {
+            st.fullscreen = !st.fullscreen;
+            paintQsaBox(box);
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const fs = document.querySelector('.qsa-box.is-fullscreen');
+        if (!fs) return;
+        getQsaState(fs.dataset.qno).fullscreen = false;
+        paintQsaBox(fs);
+    });
+
+    window.addEventListener('resize', () => {
+        document.querySelectorAll('.qsa-box').forEach(box => {
+            if (!box._qsaChart) return;
+            const chartEl = box.querySelector('.qsa-chart');
+            if (chartEl && chartEl.clientWidth > 0) box._qsaChart.resize();
+        });
+    });
+}
+
+let qsaPanelInited = false;
+function initQsaPanel() {
+    if (qsaPanelInited) return;
+    qsaPanelInited = true;
+    document.querySelectorAll('.cw-auto-expand-input').forEach(inp => {
+        qsaAutoExpand = inp.checked;
+        inp.addEventListener('change', () => {
+            qsaAutoExpand = inp.checked;
+            document.querySelectorAll('.cw-auto-expand-input').forEach(o => { if (o !== inp) o.checked = inp.checked; });
+            applyQsaAutoExpandToCards();
+            showToast(inp.checked ? '已开启：题目卡片自动展开数据分析' : '已关闭：题目卡片默认收起数据分析');
+        });
+    });
+    bindQsaEvents();
+}
+
 // ============================================================
 // 7. 讲评报表：题目明细 / 题型明细（还原基准截图）
 //    题目明细 = 转置统计表（行=指标，列=题号）
@@ -2064,6 +2836,7 @@ const qmState = {
     compare: '',          // 对比班级
     groupByType: false,   // 题型明细-手动分组统计
     colWidths: {},        // 拖拽过的列宽（key: 列标识）
+    keyLect: [],          // 重点讲评题号（按设置先后排列）
 };
 let qmChart = null;
 
@@ -2109,11 +2882,15 @@ function renderQuestionDetail() {
         }).join('');
 
     head.innerHTML = `<tr><th class="qm-corner">题号<span class="qm-resizer" data-resize-key="__questionLabel" title="拖拽调整列宽"></span></th>`
-        + qs.map(q => `<th class="qm-qhead">
+        + qs.map(q => {
+            const keyOn = isQmKey(q.no);
+            return `<th class="qm-qhead">
+            <button type="button" class="qm-key${keyOn ? ' is-on' : ''}" data-qm-key="${q.no}" title="${keyOn ? '取消重点讲评' : '设置重点讲评'}" aria-pressed="${keyOn}" aria-label="${keyOn ? '取消重点讲评' : '设置重点讲评'}">${QM_KEY_SVG}</button>
             <button type="button" class="qm-qno" data-qno="${q.no}" title="点击全屏显示第 ${q.no} 题详情">${q.no}</button>
             ${q.sub ? `<span class="qm-sub-ico" title="复合题，含 ${q.sub.length} 个小问">${IC.layer}</span>` : ''}
             <span class="qm-resizer" data-resize-key="q${q.no}" title="拖拽调整列宽"></span>
-        </th>`).join('') + `</tr>`;
+        </th>`;
+        }).join('') + `</tr>`;
 
     const rows = [
         { label: '年级得分率', cell: q => qmRateText(q.gradeRate) },
@@ -2431,6 +3208,8 @@ function initQMReport() {
     const qTable = document.getElementById('qm-question-table');
     if (qTable) {
         qTable.addEventListener('click', (e) => {
+            const keyBtn = e.target.closest('.qm-key');
+            if (keyBtn) { e.stopPropagation(); toggleQmKey(keyBtn.dataset.qmKey); return; }
             const btn = e.target.closest('.qm-qno');
             if (btn) openQmQuestionModal(btn.dataset.qno);
         });
@@ -2448,6 +3227,83 @@ function initQMReport() {
     });
 
     window.addEventListener('resize', () => { if (qmChart) qmChart.resize(); });
+    initQmKeyLecture();
+}
+
+// ---------- 7.7 重点讲评（设置 / 取消，还原竞品「设置重点讲评」） ----------
+// 表头左上角书签图标（灰 #a6b0c7 → 橙 #f4a050）；设置后表格上方出现「重点讲评：」标签行：
+// 题号自动带出全部小问（如 6 + 6(1)(2)(3)），点任一 × 整题移除；
+// 讲评课件卡片题号旁书签同步点亮（点击亦可切换）。讲评报表 1~6 题与课件卡片题号按顺序一一对应。
+const QM_KEY_SVG = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path transform="translate(2 2)" fill="currentColor" d="M1,0 L11,0 C11.5522847,0 12,0.44771525 12,1 L12,12 L7.34534559,10.3376234 C6.47535813,10.0269136 5.52464187,10.0269136 4.65465441,10.3376234 L0,12 L0,1 C0,0.44771525 0.44771525,0 1,0 Z"/></svg>`;
+const QM_KEY_CLOSE_SVG = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M8.79066667,7.99866667 L13.0333333,3.756 C13.252,3.53733333 13.252,3.18266667 13.0333333,2.964 C12.8146667,2.74533333 12.46,2.74533333 12.2413333,2.964 L7.99866667,7.20666667 L3.756,2.964 C3.53733333,2.74533333 3.18266667,2.74533333 2.964,2.964 C2.74533333,3.18266667 2.74533333,3.53733333 2.964,3.756 L7.20666667,7.99866667 L2.964,12.2413333 C2.74533333,12.46 2.74533333,12.8146667 2.964,13.0333333 C3.07333333,13.1426667 3.21666667,13.1973333 3.36,13.1973333 C3.50333333,13.1973333 3.64666667,13.1426667 3.756,13.0333333 L7.99866667,8.79066667 L12.2413333,13.0333333 C12.3506667,13.1426667 12.494,13.1973333 12.6373333,13.1973333 C12.7806667,13.1973333 12.924,13.1426667 13.0333333,13.0333333 C13.252,12.8146667 13.252,12.46 13.0333333,12.2413333 L8.79066667,7.99866667 Z"/></svg>`;
+// 讲评报表题号 ↔ 讲评课件卡片题号（按顺序对应，静态卡片「第一.1题」即第 1 题）
+const QM_CW_QNO_MAP = { '1': '第一.1题', '2': '第4题', '3': '第7题', '4': '第8题', '5': '第12题', '6': '第15题' };
+const CW_TO_QM_QNO = {};
+Object.keys(QM_CW_QNO_MAP).forEach(k => { CW_TO_QM_QNO[QM_CW_QNO_MAP[k]] = k; });
+
+function isQmKey(no) { return qmState.keyLect.indexOf(no) !== -1; }
+
+function toggleQmKey(no, label) {
+    if (!no) return;
+    const on = isQmKey(no);
+    if (on) qmState.keyLect = qmState.keyLect.filter(x => x !== no);
+    else qmState.keyLect.push(no);
+    syncQmKeyUI();
+    const name = label || `第 ${no} 题`;
+    showToast(on ? `已取消重点讲评：${name}` : `已设为重点讲评：${name}`);
+}
+
+function renderQmKeyRow() {
+    const rows = document.querySelectorAll('.qm-key-row');
+    if (!rows.length) return;
+    let pills = '';
+    qmState.keyLect.forEach(no => {
+        const q = QM_QUESTIONS.find(x => x.no === no);
+        if (!q) return;
+        const nos = [q.no].concat((q.sub || []).map(s => s.no));
+        pills += nos.map(n => `<span class="qm-key-pill">${n}<button type="button" class="qm-key-pill__close" data-qm-key-remove="${q.no}" title="取消重点讲评" aria-label="取消第 ${q.no} 题重点讲评">${QM_KEY_CLOSE_SVG}</button></span>`).join('');
+    });
+    rows.forEach(row => {
+        if (!pills) { row.innerHTML = ''; row.style.display = 'none'; return; }
+        row.innerHTML = `<span class="qm-key-label">重点讲评：</span><div class="qm-key-list">${pills}</div>`;
+        row.style.display = 'flex';
+    });
+}
+
+function syncCoursewareKeyMarks() {
+    document.querySelectorAll('.cw-key[data-cw-key]').forEach(el => {
+        const qmNo = CW_TO_QM_QNO[el.dataset.cwKey];
+        const on = qmNo ? isQmKey(qmNo) : false;
+        el.classList.toggle('is-on', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+        el.title = on ? '取消重点讲评' : '设置重点讲评';
+        el.setAttribute('aria-label', el.title);
+    });
+}
+
+function syncQmKeyUI() {
+    renderQmKeyRow();
+    syncCoursewareKeyMarks();
+    // 表头书签状态随数据重绘（保留列宽 / 排序 / 对比班级）
+    renderQuestionDetail();
+}
+
+let qmKeyBound = false;
+function initQmKeyLecture() {
+    renderQmKeyRow();
+    syncCoursewareKeyMarks();
+    if (qmKeyBound) return;
+    qmKeyBound = true;
+    document.addEventListener('click', (e) => {
+        const closeBtn = e.target.closest('.qm-key-pill__close');
+        if (closeBtn) { toggleQmKey(closeBtn.dataset.qmKeyRemove); return; }
+        const cwKey = e.target.closest('.cw-key[data-cw-key]');
+        if (cwKey) {
+            const cwNo = cwKey.dataset.cwKey;
+            const qmNo = CW_TO_QM_QNO[cwNo];
+            if (qmNo) toggleQmKey(qmNo, cwNo);
+        }
+    });
 }
 
 // =========================

@@ -101,7 +101,7 @@
       <label class="sel">
         <select id="f-subject">
           <option value="">全部学科</option>
-          <option>英语</option><option>语文</option><option>物理</option><option>日语</option><option>历史</option>
+          <option>英语</option><option>语文</option><option>物理</option><option>化学</option><option>日语</option><option>历史</option>
         </select>
       </label>
       <label class="sel">
@@ -266,6 +266,19 @@
       ]
     },
     {
+      /* 化学演示作业：有讲评工作台、班级报告、年级报告（年级入口按权限仅学科组长视角显示），
+         无作文题（id 不在 report-data.js 的 RP_ESSAY_HW 里），作文报告入口自动隐藏 */
+      id: 'HW-0920-CHE', name: '2026年09月20日化学作业', type: '校本作业', subject: '化学', module: '同步练习',
+      classes: [
+        { cls: '71', submitted: 35, total: 35, accuracy: 82.6, time: '2026-09-20 16:12', status: 'reviewed', ebook: true },
+        { cls: '72', submitted: 34, total: 35, accuracy: 85.3, time: '2026-09-20 16:08', status: 'reviewed', ebook: true },
+        { cls: '73', submitted: 35, total: 35, accuracy: 88.7, time: '2026-09-20 16:05', status: 'reviewed', ebook: true },
+        { cls: '74', submitted: 33, total: 35, accuracy: 80.4, time: '2026-09-20 15:58', status: 'reviewed', ebook: true },
+        { cls: '75', submitted: 35, total: 35, accuracy: null, time: '2026-09-20 15:52', status: 'pending', ebook: true },
+        { cls: '76', submitted: 31, total: 35, accuracy: 77.9, time: '2026-09-20 15:46', status: 'reviewed', ebook: true },
+      ]
+    },
+    {
       id: 'TK-001', name: '【通用题卡 001】0813tongyong-批阅', type: '通用题卡', subject: '英语', module: '同步练习',
       classes: [
         { cls: '一班-勿动谢谢', submitted: 1, total: 14, accuracy: 72.0, time: '2026-08-13 14:02', status: 'reviewed' },
@@ -330,10 +343,10 @@
   const TYPE_TAG = { '校本作业':'tag-blue', '自制题卡':'tag-purple', '在线作业':'tag-orange', '通用题卡':'tag-cyan' };
 
   /* ══════════════════════ 角色视角（PRD 2.2 权限矩阵） ══════════════════════
-     teacher 任课教师 → 整合班级报告 R1（对标与共性已拆解进 m2 / m3 / m5；隐藏他班明细与教师对比）
+     teacher 任课教师 → 整合班级报告 R1（对标与共性已拆解进 m2 / m3 / m4，向最优班学在 m6；隐藏他班明细与教师对比）
      leader  学科组长 → 班级对比报告 R3 / 组长年级报告 R4（全校本学科 · 含灰度净偏离） */
   const ROLES = [
-    { k:'teacher', n:'任课教师', desc:'我的班：整合班级报告（R1，讲评清单带最优班对标、薄弱诊断带共性归因）' },
+    { k:'teacher', n:'任课教师', desc:'我的班：整合班级报告（R1，讲评清单带最优班对标、知识点分析与错因结构分析带共性归因）' },
     { k:'leader', n:'学科组长', desc:'全年级每个班：班级对比（R3）与年级报告（R4）' },
   ];
   function readRole(){
@@ -516,7 +529,7 @@
     const rows = (open || !needToggle) ? cls : cls.slice(0, VISIBLE_ROWS);
     const pendingHtml = sum.pending
       ? '<span class="pending-badge"><span class="dot"></span>' + sum.pending + ' 班待批阅</span>' : '';
-    /* 年级入口仅组长渲染：年级对照信息已整合进班级报告 m5（CR-08），教师不设列表级入口。
+    /* 年级入口仅组长渲染：年级对照信息已拆解进班级报告 m2 / m3 / m4 / m6（CR-08），教师不设列表级入口。
        用独立变量装配，不再在三元表达式里拼串（旧写法会把数字当成 HTML 注入） */
     const leaderEntry = state.role === 'leader'
       ? '<button class="act" onclick="LP.actOn(\'' + hw.id + '\',null,\'年级报告\')" title="组长视角：本学科全年级 R4 报告（含共性薄弱、教研落点）">年级报告</button>'
@@ -694,7 +707,7 @@
     }
     else if (act === '年级报告') {
       /* 列表已不为教师渲染年级入口（见 hwCardHtml）；组长保留完整 R4 年级报告。
-         教师分支保留为兜底：若由宿主或其他路径触发，仍统一进入整合班级报告 m3（薄弱诊断与共性归因） */
+         教师分支保留为兜底：若由宿主或其他路径触发，仍统一进入整合班级报告 m3（知识点分析与共性归因） */
       const reviewed = hw && hw.classes.some(c => c.status === 'reviewed' && c.accuracy !== null);
       if (!reviewed){ toast('年级报告：暂无已批阅班级，无法生成' + suffix, 'warn'); return; }
       if (state.role === 'leader') {
