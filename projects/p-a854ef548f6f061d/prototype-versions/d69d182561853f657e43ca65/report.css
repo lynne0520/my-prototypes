@@ -648,6 +648,11 @@ body.rp-body {
 .rp-scope .lect-item .li-body > .li-need { margin-top: 6px; }
 .rp-scope .lect-item .li-need.on { display: block; }
 .rp-scope .stu-chip.need-ok { color: #92400e; border-color: #fbbf24; background: var(--rp-amber-100); }
+/* 名单里的姓名是按钮（点击打开「作答图片 + 评分理由 / 错因分析」弹窗）：重置按钮字体，悬停只加底色与边框，不改两类底色语义 */
+.rp-scope .lect-item .li-need .stu-chip { font-family: inherit; font-weight: 500; line-height: 1.5; cursor: pointer; }
+.rp-scope .lect-item .li-need .stu-chip.need-ng:hover { color: var(--rp-primary); border-color: var(--rp-primary-bd); background: var(--rp-primary-bg); }
+.rp-scope .lect-item .li-need .stu-chip.need-ok:hover { color: #78350f; border-color: #f59e0b; background: #fef3c7; }
+.rp-scope .lect-item .li-need .stu-chip:focus-visible { outline: 2px solid var(--rp-primary-bd); outline-offset: 1px; }
 
 /* ③ 顺序控件已改为左侧把手（.li-drag），不再有置顶按钮 */
 .rp-scope .thr-ctl { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--rp-text2); }
@@ -664,8 +669,10 @@ body.rp-body {
 .rp-scope .lect-only { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--rp-text2); cursor: pointer; user-select: none; white-space: nowrap; }
 .rp-scope .lect-only input { width: 14px; height: 14px; margin: 0; accent-color: var(--rp-primary); cursor: pointer; }
 .rp-scope .lect-wrap { overflow-x: auto; border: 1px solid var(--rp-line); border-radius: 8px; }
-.rp-scope .lect-tbl { --lect-cols: 56px 88px 64px minmax(180px, 1fr) 92px 82px 70px 70px 82px 82px 62px 206px; min-width: 1256px; }
-.rp-scope .lect-tbl.no-best { --lect-cols: 56px 88px 64px minmax(180px, 1fr) 92px 82px 70px 82px 62px 206px; min-width: 1084px; }
+/* 列顺序：顺序 / 题号 / 题型 / 典型错误(AI) / 优秀作答(AI) / 本班均分 / 得分率 / 最优班 / 学科组 / 与最优班 / 与学科组 / 做错人数 / 判定；
+   原「题干摘要」列已取消；「典型错误 / 优秀作答」两列为 AI 汇总分析（仅主观题输出），不参与表头排序 */
+.rp-scope .lect-tbl { --lect-cols: 56px 88px 64px 240px 260px 92px 82px 70px 70px 82px 82px 62px 206px; min-width: 1600px; }
+.rp-scope .lect-tbl.no-best { --lect-cols: 56px 88px 64px 240px 260px 92px 82px 70px 82px 62px 206px; min-width: 1440px; }
 .rp-scope .lect-head, .rp-scope .lect-tbl .lect-item { display: grid; grid-template-columns: var(--lect-cols); gap: 0 10px; align-items: center; padding: 6px 11px; }
 .rp-scope .lect-head { background: linear-gradient(180deg, #f8fafc, #f1f5f9); border-bottom: 1px solid var(--rp-line); font-size: 12px; font-weight: 600; color: var(--rp-ink-700); white-space: nowrap; }
 .rp-scope .lect-head .num { text-align: right; }
@@ -691,8 +698,6 @@ body.rp-body {
 /* 题型列：独立成列（位于题号后），不再堆在题号下方 */
 .rp-scope .lect-tbl .li-type { display: flex; align-items: center; }
 .rp-scope .lect-tbl .q-type { margin-left: 0; }
-/* 题干摘要：超两行省略，全文在 title 气泡；纸面回到完整多行（见 @media print） */
-.rp-scope .lect-tbl .li-stem { font-size: 12px; line-height: 1.45; color: var(--rp-text2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rp-scope .lect-tbl .li-c { font-size: 12.5px; color: var(--rp-text2); font-variant-numeric: tabular-nums; }
 .rp-scope .lect-tbl .li-c.num { text-align: right; }
 .rp-scope .lect-tbl .li-c b.low { color: var(--rp-bad); }
@@ -700,11 +705,36 @@ body.rp-body {
 .rp-scope .lect-tbl .pos { color: var(--rp-good); font-weight: 600; }
 .rp-scope .lect-tbl .neg { color: var(--rp-bad); font-weight: 600; }
 .rp-scope .lect-tbl .li-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* ── AI 汇总两列（典型错误 / 优秀作答）：仅主观题输出（客观题占位「—」），长文本阅读列，表头无排序按钮；
+   正文每条限两行省略，全文挂 title 气泡；每条下附可点学生名单，点姓名弹窗看作答图片与评分理由 ──
+   典型错误：红百分比 + 错误点 + 做错学生名单；优秀作答：解法标签（解法一绿 / 解法二蓝）+ 作答要点 + 做对学生名单 */
+.rp-scope .lect-head .lect-th.ai-col { display: flex; align-items: center; gap: 4px; }
+.rp-scope .lect-head .ai-mark { display: inline-block; flex: none; padding: 0 4px; border: 1px solid #e9d5ff; border-radius: 3px; background: #f5f0ff; font-size: 9px; font-weight: 700; line-height: 14px; color: #7c3aed; letter-spacing: .02em; }
+.rp-scope .lect-bar .lect-ai-note { margin-left: auto; font-size: 11.5px; color: var(--rp-text3); white-space: nowrap; }
+.rp-scope .lect-tbl .li-ai { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 11.5px; line-height: 1.45; color: var(--rp-text2); }
+.rp-scope .lect-tbl .li-ai .ai-err { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rp-scope .lect-tbl .li-ai .ai-row { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+.rp-scope .lect-tbl .li-ai .ai-pct { flex: none; min-width: 32px; font-size: 11px; font-weight: 700; color: var(--rp-bad); font-variant-numeric: tabular-nums; }
+.rp-scope .lect-tbl .li-ai .ai-t { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rp-scope .lect-tbl .li-ai .ai-sol { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rp-scope .lect-tbl .li-ai .ai-sol-hd { display: flex; align-items: flex-start; gap: 5px; min-width: 0; }
+.rp-scope .lect-tbl .li-ai .ai-k { flex: none; margin-top: 1px; padding: 0 4px; border: 1px solid #bbf7d0; border-radius: 3px; background: #ecfdf5; font-size: 10px; font-weight: 600; line-height: 15px; color: #15803d; white-space: nowrap; }
+.rp-scope .lect-tbl .li-ai .ai-k.k2 { border-color: #bae6fd; background: #e0f2fe; color: #0369a1; }
+/* 学生名单：每条错误 / 每个解法一组，紧凑胶囊按钮；点开弹窗（作答图片 + 评分理由 / 错因），超出的人折叠为 +N */
+.rp-scope .lect-tbl .li-ai .ai-stus { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.rp-scope .lect-tbl .li-ai .ai-stu { margin: 0; padding: 0 5px; border: 1px solid var(--rp-border); border-radius: 3px; background: #fff; font: inherit; font-size: 10px; font-weight: 600; line-height: 15px; color: var(--rp-ink-700); white-space: nowrap; cursor: pointer; }
+.rp-scope .lect-tbl .li-ai .ai-stu:hover { border-color: var(--rp-primary); color: var(--rp-primary); background: var(--rp-primary-bg); }
+.rp-scope .lect-tbl .li-ai .ai-stu:focus-visible { outline: 2px solid var(--rp-primary); outline-offset: 1px; }
+.rp-scope .lect-tbl .li-ai .ai-stu-more { padding: 0 2px; font-size: 10px; line-height: 15px; color: var(--rp-text3); }
+.rp-scope .lect-tbl .li-ai .ai-more, .rp-scope .lect-tbl .li-ai .ai-empty { font-size: 10.5px; color: var(--rp-text3); }
+.rp-scope .lect-tbl .lect-item.pass .li-ai { color: var(--rp-text3); }
+.rp-scope .lect-tbl .lect-item.pass .li-ai .ai-pct { color: var(--rp-text3); }
+.rp-scope .lect-tbl .lect-item.pass .li-ai .ai-stu { color: var(--rp-text3); border-color: var(--rp-border); }
 /* 学生标记名单：展开后横跨整行（grid 全列），显隐仍由 .on 切换，不整模块重绘 */
 .rp-scope .lect-tbl .li-need { grid-column: 1 / -1; margin-top: 6px; }
 .rp-scope .lect-tbl .lect-item.pass { background: var(--rp-fill); }
 .rp-scope .lect-tbl .lect-item.pass .qno { color: var(--rp-text2); }
-.rp-scope .lect-tbl .lect-item.pass .li-c, .rp-scope .lect-tbl .lect-item.pass .li-stem { color: var(--rp-text3); }
+.rp-scope .lect-tbl .lect-item.pass .li-c { color: var(--rp-text3); }
 .rp-scope .lect-tbl .lect-item.pass .li-ix { background: none; box-shadow: inset 0 0 0 1px var(--rp-border); }
 
 /* ── 四象限判定 / 规则依据 ── */
@@ -1171,15 +1201,24 @@ body.rp-embed { --rp-sticky-top: 0px; --rp-mod-offset: 48px; --rp-scroll-offset:
     .rp-scope .lect-item .src-chip { background: none !important; border-color: #c9cdd4 !important; color: #606266 !important; }
     .rp-scope .lect-item .src-cv { display: none; }
     .rp-scope .lect-item .li-need { display: none !important; }
-    /* 整合表上纸：解除横滚、缩列缩字号落进纸宽；复选框属屏幕控件，纸面按当前筛选状态输出；题干回到完整多行 */
+    /* 整合表上纸：解除横滚、缩列缩字号落进纸宽；复选框属屏幕控件，纸面按当前筛选状态输出；学生名单随 AI 两列一并上纸面 */
     .rp-scope .lect-only { display: none !important; }
     .rp-scope .lect-wrap { overflow: visible; border-color: #d3d8e0; }
-.rp-scope .lect-tbl { --lect-cols: 30px 46px 44px minmax(110px, 1fr) 46px 40px 40px 46px 46px 36px 50px 120px; min-width: 0; font-size: 10px; }
-    .rp-scope .lect-tbl.no-best { --lect-cols: 30px 46px 44px minmax(110px, 1fr) 46px 40px 46px 36px 50px 120px; }
+    .rp-scope .lect-tbl { --lect-cols: 26px 38px 34px 120px 140px 44px 34px 34px 40px 40px 30px 44px 104px; min-width: 0; font-size: 9.5px; }
+    .rp-scope .lect-tbl.no-best { --lect-cols: 26px 38px 34px 120px 140px 44px 34px 40px 30px 44px 104px; }
+    .rp-scope .lect-tbl .li-ai { font-size: 8.5px; line-height: 1.4; gap: 2px; }
+    .rp-scope .lect-tbl .li-ai .ai-t { display: block; -webkit-line-clamp: unset; overflow: visible; }
+    /* 纸面列窄：解法标签与要点同行，学生名单另起一行铺满整列 */
+    .rp-scope .lect-tbl .li-ai .ai-sol-hd { flex-wrap: wrap; }
+    .rp-scope .lect-tbl .li-ai .ai-pct { font-size: 8.5px; min-width: 0; }
+    .rp-scope .lect-tbl .li-ai .ai-k { font-size: 8px; line-height: 12px; padding: 0 3px; }
+    .rp-scope .lect-tbl .li-ai .ai-more, .rp-scope .lect-tbl .li-ai .ai-empty { font-size: 8px; }
+    .rp-scope .lect-tbl .li-ai .ai-stus { gap: 2px; }
+    .rp-scope .lect-tbl .li-ai .ai-stu { font-size: 8px; line-height: 12px; padding: 0 3px; }
+    .rp-scope .lect-tbl .li-ai .ai-stu-more { font-size: 8px; line-height: 12px; }
     .rp-scope .lect-head, .rp-scope .lect-tbl .lect-item { padding: 3px 6px; gap: 0 6px; }
     .rp-scope .lect-head { background: none; font-size: 9.5px; }
     .rp-scope .lect-tbl .lect-item { break-inside: avoid; }
-    .rp-scope .lect-tbl .li-stem { display: block; -webkit-line-clamp: unset; font-size: 9.5px; }
     .rp-scope .lect-tbl .li-c { font-size: 9.5px; }
     .rp-scope .lect-tbl .li-sub { font-size: 8.5px; }
     .rp-scope .lect-tbl .qno { font-size: 10px; }

@@ -101,7 +101,7 @@
       <label class="sel">
         <select id="f-subject">
           <option value="">全部学科</option>
-          <option>英语</option><option>语文</option><option>物理</option><option>日语</option><option>历史</option>
+          <option>英语</option><option>语文</option><option>物理</option><option>化学</option><option>日语</option><option>历史</option>
         </select>
       </label>
       <label class="sel">
@@ -263,6 +263,19 @@
         { cls: '74', submitted: 34, total: 35, accuracy: 84.8, time: '2026-09-10 14:29', status: 'reviewed', ebook: true },
         { cls: '75', submitted: 33, total: 35, accuracy: 81.2, time: '2026-09-10 14:28', status: 'reviewed', ebook: true },
         { cls: '76', submitted: 15, total: 35, accuracy: 79.4, time: '2026-09-10 14:27', status: 'reviewed', ebook: true },
+      ]
+    },
+    {
+      /* 化学演示作业：有讲评工作台、班级报告、年级报告（年级入口按权限仅学科组长视角显示），
+         无作文题（id 不在 report-data.js 的 RP_ESSAY_HW 里），作文报告入口自动隐藏 */
+      id: 'HW-0920-CHE', name: '2026年09月20日化学作业', type: '校本作业', subject: '化学', module: '同步练习',
+      classes: [
+        { cls: '71', submitted: 35, total: 35, accuracy: 82.6, time: '2026-09-20 16:12', status: 'reviewed', ebook: true },
+        { cls: '72', submitted: 34, total: 35, accuracy: 85.3, time: '2026-09-20 16:08', status: 'reviewed', ebook: true },
+        { cls: '73', submitted: 35, total: 35, accuracy: 88.7, time: '2026-09-20 16:05', status: 'reviewed', ebook: true },
+        { cls: '74', submitted: 33, total: 35, accuracy: 80.4, time: '2026-09-20 15:58', status: 'reviewed', ebook: true },
+        { cls: '75', submitted: 35, total: 35, accuracy: null, time: '2026-09-20 15:52', status: 'pending', ebook: true },
+        { cls: '76', submitted: 31, total: 35, accuracy: 77.9, time: '2026-09-20 15:46', status: 'reviewed', ebook: true },
       ]
     },
     {

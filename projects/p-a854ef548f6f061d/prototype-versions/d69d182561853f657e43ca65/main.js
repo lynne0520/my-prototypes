@@ -2031,10 +2031,11 @@ function initKnowledgeGraphUpgrade() {
 
 // ---------- 6.14 讲评课件 · 数据分析面板（还原竞品 qsa-box） ----------
 // 点击题目卡片底部「数据分析」→ 在卡片下方展开作答分析面板：
-//   左：列表/图表切换 + 全部 / 优秀作答 / 典型错误 / 全部错因(AI) 页签
+//   左：列表/图表切换 + 全部 / 优秀作答 / 典型错误 / 全部错因(AI) / 作答分析(AI) 页签
 //       · 列表 = 拆分小题（整题 + 子题）四态分布（满分 / 半对 / 零分 / 未批阅）+ 高频错因
 //       · 图表 = 班级得分分布环形图（ECharts）
 //       · 全部错因 = 子题页签 + 错因列表（全部展开 / 全部收起）
+//       · 作答分析 = 把讲评清单里的「典型错误」与「优秀作答（不同解法）」两列 AI 汇总整合成一个页签
 //   右：选中学生姓名与得分 + 优秀作答 / 典型错误标记 + 放大 / 缩小 / 恢复默认 / 全屏 + 作答区
 const QSA_COLORS = { full: '#64dcd3', half: '#f4a050', zero: '#de5c5c', unmarked: '#999999' };
 const QSA_REASON_COLORS = ['#5eddd8', '#f4a050', '#79a3ff', '#b37feb', '#de5c5c', '#00b179'];
@@ -2187,6 +2188,72 @@ const QSA_MODEL_DEFS = {
     },
 };
 
+// 作答分析（AI 汇总，原型模拟）：把讲评清单整合表里「典型错误」「优秀作答」两列的分析整合到一个页签，
+// 挂在 QSA 页签栏「全部错因」之后；键与 QSA_MODEL_DEFS 题号一致。
+//   err：按占本题错答人次比例降序（pct + AI 归因表述）；sol：不同解法（k 解法标签 + who 满分学生 + t 作答要点）
+const QSA_ANALYSIS = {
+    '第一.1题': {
+        err: [
+            { pct: 50, t: '把描述法直接当成方程来解，未按代表元素的取值范围（如 x∈Z）逐一定值' },
+            { pct: 25, t: '集合符号混用：∈ 与 ⊆ 不分，单元素集合漏写花括号' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '列举法：先读范围条件锁定元素，再逐一列举成集合形式' },
+            { k: '解法二', who: '顾伦', t: '数轴验证：在数轴上标出区间内整点，核对端点开闭后回代' },
+        ],
+    },
+    '第4题': {
+        err: [
+            { pct: 38, t: '求奇偶性前未检验定义域是否关于原点对称，直接套 f(-x)' },
+            { pct: 38, t: '凭一两个特值猜奇偶性，未回到 f(-x) 与 f(x) 的关系书写结论' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '定义法：先验定义域对称，再化简 f(-x) 与 f(x)、-f(x) 比对' },
+            { k: '解法二', who: '顾伦', t: '图象法：画图看关于 y 轴还是原点对称，再回定义补写步骤' },
+        ],
+    },
+    '第7题': {
+        err: [
+            { pct: 42, t: '弧度制换算漏乘 π/180 或约分出错，角度弧度混写' },
+            { pct: 33, t: '求 α/2 或 2α 所在象限时仍按 α 的终边判断，漏掉旋转与等分讨论' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '化归角度制：先把弧度化为角度定终边，再按圈数分类' },
+            { k: '解法二', who: '顾伦', t: '单位圆法：在单位圆标终边，写 k·360° 同终边通式判象限' },
+        ],
+    },
+    '第8题': {
+        err: [
+            { pct: 38, t: 'sin / cos 的边比记反，未按 P(x, y) 的坐标定义推导' },
+            { pct: 31, t: '忽略点 P 所在象限，开方取符号时未按象限定正负' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '坐标定义：由 P(x, y) 求 r = √(x²+y²)，按 sin = y/r、cos = x/r 代入' },
+            { k: '解法二', who: '顾伦', t: '构造直角三角形：过 P 向坐标轴作垂线，按边长比算绝对值再取符号' },
+        ],
+    },
+    '第12题': {
+        err: [
+            { pct: 44, t: '参数讨论遗漏 a = 0 的情形，结论不完整' },
+            { pct: 33, t: '奇偶性只用特值验证，未证明对定义域内任意 x 成立' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '分类讨论：按 a = 0 与 a ≠ 0 分别代入定义式求参数，再逐项检验' },
+            { k: '解法二', who: '顾伦', t: '特值定位 + 定义回证：先取 x = ±1 锁定候选值，再回代验恒成立' },
+        ],
+    },
+    '第15题': {
+        err: [
+            { pct: 39, t: '化简方向不明确，反复套用同角关系式绕远路' },
+            { pct: 32, t: '平方开方未讨论符号，漏掉负值分支' },
+        ],
+        sol: [
+            { k: '解法一', who: '李赫', t: '消元法：用 sin²α + cos²α = 1 消去 cosα，化为一元二次方程求解' },
+            { k: '解法二', who: '顾伦', t: '整体换元：令 t = sinα + cosα，由 t² = 1 + 2sinαcosα 求出目标式' },
+        ],
+    },
+};
+
 const qsaModelCache = {};
 const qsaStateMap = {};
 let qsaAutoExpand = true;
@@ -2220,7 +2287,7 @@ function getQsaState(qno) {
         qsaStateMap[qno] = {
             open: false,
             view: 'list',       // list | chart
-            tab: 'all',         // all | excellent | typical | errors
+            tab: 'all',         // all | excellent | typical | errors | analysis
             selected: null,
             collapsed: {},      // groupName -> true
             excellent: new Set(saved.excellent || []),
@@ -2405,6 +2472,50 @@ function qsaErrorsBodyHtml(model, st) {
     </div>`;
 }
 
+// 作答分析页签体：上下两段整合呈现——① 典型错误（占比降序）② 优秀作答（不同解法）
+function qsaAnalysisBodyHtml(model) {
+    const ai = (typeof QSA_ANALYSIS !== 'undefined' && QSA_ANALYSIS[model.qno]) || null;
+    const errs = ai && ai.err ? ai.err : [];
+    const sols = ai && ai.sol ? ai.sol : [];
+    if (!errs.length && !sols.length) {
+        return `<div class="qsa-body"><div class="qsa-list-wrap"><div class="qsa-analysis"><div class="qsa-analysis__empty">暂无作答分析数据</div></div></div></div>`;
+    }
+    const errHtml = errs.length
+        ? errs.map(e => `<div class="qsa-analysis__item">
+                <span class="qsa-analysis__pct">${e.pct}%</span>
+                <span class="qsa-analysis__bar"><i style="width:${e.pct}%"></i></span>
+                <span class="qsa-analysis__text">${e.t}</span>
+            </div>`).join('')
+        : `<div class="qsa-analysis__empty">暂无典型错误</div>`;
+    const solHtml = sols.length
+        ? sols.map((s, i) => `<div class="qsa-analysis__item">
+                <span class="qsa-analysis__k${i ? ' is-alt' : ''}">${s.k}</span>
+                <span class="qsa-analysis__who">${s.who}</span>
+                <span class="qsa-analysis__text">${s.t}</span>
+            </div>`).join('')
+        : `<div class="qsa-analysis__empty">暂无优秀作答</div>`;
+    return `<div class="qsa-body">
+        <div class="qsa-list-wrap">
+            <div class="qsa-analysis">
+                <div class="qsa-analysis__section">
+                    <div class="qsa-analysis__header">
+                        <span class="qsa-analysis__title">典型错误</span>
+                        <span class="qsa-analysis__hint">AI 汇总本班错答 · 按占比降序</span>
+                    </div>
+                    <div class="qsa-analysis__list">${errHtml}</div>
+                </div>
+                <div class="qsa-analysis__section">
+                    <div class="qsa-analysis__header">
+                        <span class="qsa-analysis__title">优秀作答</span>
+                        <span class="qsa-analysis__hint">同一道题的不同解法</span>
+                    </div>
+                    <div class="qsa-analysis__list">${solHtml}</div>
+                </div>
+            </div>
+        </div>
+    </div>`;
+}
+
 function qsaRightHtml(model, st) {
     const name = st.selected;
     const infoHtml = name
@@ -2446,12 +2557,15 @@ function qsaInnerHtml(qno) {
         <li class="${st.tab === 'excellent' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="excellent"><span>优秀作答 (${st.excellent.size})</span></li>
         <li class="${st.tab === 'typical' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="typical"><span>典型错误 (${st.typical.size})</span></li>
         <li class="${st.tab === 'errors' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="errors"><span>全部错因 (${reasons.length})</span><span class="error-badge">AI</span></li>
+        <li class="${st.tab === 'analysis' ? 'tab-active' : ''}" data-qsa-act="tab" data-tab="analysis"><span>作答分析</span><span class="error-badge">AI</span></li>
     </ul>`;
     let bodyHtml;
     if (st.view === 'chart') {
         bodyHtml = `<div class="qsa-body qsa-body--chart"><div class="qsa-chart"></div></div>`;
     } else if (st.tab === 'errors') {
         bodyHtml = qsaErrorsBodyHtml(model, st);
+    } else if (st.tab === 'analysis') {
+        bodyHtml = qsaAnalysisBodyHtml(model);
     } else {
         bodyHtml = qsaListBodyHtml(model, st);
     }

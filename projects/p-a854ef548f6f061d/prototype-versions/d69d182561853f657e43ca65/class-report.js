@@ -597,6 +597,7 @@ window.rpMountClass = function () {
              三种来源并行列出（同一题可能既被教师标记又低于阈值），不再只取一条而掩盖另一条；
            ② 学生标记名单——只有学生标记题才有，展开后只列姓名：做对但仍标记的用暖黄底色标出（靠猜、最该点名），
               不写汇总说明行、也不在人名旁贴「做对 / 做错」标签，语义只留在气泡里；
+              姓名可点：打开「作答图片 + 评分理由（做对）/ 错因分析（做错）」弹窗，同一题名单成组、弹窗内可上一人 / 下一人；
            ③ 拖动排序——这节课先讲谁：左侧手柄上下拖即改课堂顺序，序号随之变；不做「置顶」按钮，
              因为顺序本来就该整单可调，而不是只有一题能跳到最前 */
         var GRIP_ICO = '<svg class="li-grip" viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" fill="currentColor">'
@@ -629,14 +630,18 @@ window.rpMountClass = function () {
             if (!need.n || readonly) return '';
             var open = UI.lectStu.indexOf(i) > -1;
             /* 名单只给姓名：不写「几人对错」汇总、不逐人贴标签；两类人靠底色区分（做对＝暖黄，优先点名），
-               含义挂在 title 气泡里，纸面与屏幕上都不再出现说明文字 */
+               含义挂在 title 气泡里；姓名可点开弹窗（report-data.js 的 data-qa-open 委托）：
+               做对看「作答图片 + 评分理由」，做错看「作答图片 + 错因分析」，同一题名单成组、弹窗内可上一人 / 下一人 */
             var chips = need.list.map(function (s) {
-                return '<span class="stu-chip plain ' + (s.ok ? 'need-ok' : 'need-ng') + '" title="学号 ' + rpEsc(s.examNum)
-                    + ' · ' + (s.ok ? '本题做对但仍标记（靠猜 / 没把握）' : '本题做错') + '">'
-                    + rpEsc(s.name) + '</span>';
+                return '<button type="button" class="stu-chip plain ' + (s.ok ? 'need-ok' : 'need-ng') + '"'
+                    + ' data-qa-open="1" data-qa-cls="' + rpEsc(CLS) + '" data-qa-q="' + i
+                    + '" data-qa-exam="' + rpEsc(s.examNum) + '"'
+                    + ' title="学号 ' + rpEsc(s.examNum) + ' · ' + (s.ok ? '本题做对但仍标记（靠猜 / 没把握）' : '本题做错')
+                    + ' · 点击查看作答图片与' + (s.ok ? '评分理由' : '错因分析') + '">'
+                    + rpEsc(s.name) + '</button>';
             }).join('');
             return '<div class="li-need' + (open ? ' on' : '') + '" id="lect-stu-' + i + '">'
-                + '<div class="stu-chips">' + chips + '</div></div>';
+                + '<div class="stu-chips" data-qa-group="lect-stu-' + i + '">' + chips + '</div></div>';
         }
         /* 三线明细 × 讲评清单整合表：原「展开全部 N 题三线明细」折叠不再单独存在，
            全部题的本班 / 最优班 / 学科组三线数值与讲评判定、来源、顺序同表给出；
@@ -648,14 +653,13 @@ window.rpMountClass = function () {
             var bv = SMALL ? 0 : RP_BEST.qRates[i];
             var db = Math.round((rate - bv) * 10) / 10, dg = Math.round((rate - gr) * 10) / 10;
             var avg = Math.round(q.score * rate) / 100;
-            var stem = rpEsc(q.stem);
             return '<div class="lect-item' + (pass ? ' pass' : '') + (!SMALL && db <= -RP_CONFIG.bestGap ? ' hl' : '') + '" data-qi="' + i + '" data-no="' + q.no + '" draggable="false">'
                 + '<span class="li-ord">'
                 + '<button type="button" class="li-drag no-print" aria-label="第 ' + q.no + ' 题：按住手柄拖动调整讲评顺序；聚焦后按方向键 ↑ ↓ 移动">' + GRIP_ICO + '</button>'
                 + '<span class="li-ix" title="本节讲评顺序（拖动左侧手柄可改）">' + (ix + 1) + '</span></span>'
                 + '<span class="qno">第 ' + q.no + ' 题</span>'
                 + '<span class="li-type"><span class="q-type">' + kindOf(q) + '</span></span>'
-                + '<span class="li-stem" title="' + stem.replace(/"/g, '&quot;') + '">' + stem + '</span>'
+                + aiErrCell(q, i) + aiSolCell(q, i)
                 + '<span class="li-c num">' + avg + ' / ' + q.score + ' 分</span>'
                 + '<span class="li-c num"><b' + (rate < UI.thr ? ' class="low"' : '') + '>' + rate + '%</b></span>'
                 + (SMALL ? '' : '<span class="li-c num">' + bv + '%</span>')
@@ -667,17 +671,79 @@ window.rpMountClass = function () {
                 + (pass ? '' : stuNeedPanel(i, false))
                 + '</div>';
         }
+        /* ── 讲评清单新增两列：AI 汇总的「典型错误」与「优秀作答」──
+           数据源 RP_QAI[q.no]；仅主观题输出（客观题无作答过程可归因，占位「—」）；两列均为长文本阅读列，
+           不参与表头排序，全文挂在 title 气泡里：
+           ① 典型错误：按占本题错答人次比例降序，只展示前两条（pct + 错误点），超出给「另有 N 类」；
+              每条下附对应做错学生名单（最多 4 人，超出折叠为 +N），点姓名弹窗看作答图片与错因分析；
+           ② 优秀作答：逐行列出不同解法（解法标签 + 作答要点 + 做对学生名单，最多 2 种，超出给「另有 N 种」）；
+              学生取本班做对且非异常卷的高分段学生（rpQaiGoodStudents），点姓名弹窗看作答图片与评分理由；
+              做错 / 做对名单均与「学生名单」「错因分析」同一份花名册，不写死名单外的名字 */
+        function qaiOf(no) { return (typeof RP_QAI !== 'undefined' && RP_QAI[no]) || { err: [], sol: [] }; }
+        function aiTip(s) { return rpEsc(s).replace(/"/g, '&quot;'); }
+        /* 学生名单按钮：data-qa-group 包住同组姓名，弹窗内可上一人 / 下一人（report-data.js 的 click 委托） */
+        var AI_STU_MAX = 4;
+        function aiStuBtns(qi, gkey, list) {
+            if (!list || !list.length) return '';
+            var shown = list.slice(0, AI_STU_MAX);
+            var html = shown.map(function (s) {
+                return '<button type="button" class="ai-stu" data-qa-open="1" data-qa-cls="' + rpEsc(CLS)
+                    + '" data-qa-q="' + qi + '" data-qa-exam="' + rpEsc(s.examNum) + '"'
+                    + ' title="' + rpEsc(s.name) + ' · 点击查看作答图片与评分理由">' + rpEsc(s.name) + '</button>';
+            }).join('');
+            if (list.length > shown.length) {
+                html += '<span class="ai-stu-more" title="全部名单：' + aiTip(list.map(function (s) { return s.name; }).join('、'))
+                    + '">+' + (list.length - shown.length) + '</span>';
+            }
+            return '<span class="ai-stus" data-qa-group="' + gkey + '">' + html + '</span>';
+        }
+        function aiErrCell(q, qi) {
+            if (q.type === 'obj') return '<span class="li-ai li-ai-err"><span class="ai-empty">—</span></span>';
+            var errs = qaiOf(q.no).err || [];
+            if (!errs.length) return '<span class="li-ai li-ai-err"><span class="ai-empty">—</span></span>';
+            var groups = (typeof rpQaiWrongGroups === 'function') ? rpQaiWrongGroups(CLS, qi, errs) : [];
+            var tip = 'AI 汇总本题错答：' + errs.map(function (e) { return e.pct + '% ' + e.t; }).join('；');
+            var rows = errs.slice(0, 2).map(function (e, k) {
+                return '<span class="ai-err"><span class="ai-row"><b class="ai-pct">' + e.pct + '%</b><span class="ai-t">' + rpEsc(e.t) + '</span></span>'
+                    + aiStuBtns(qi, 'qai-err-' + qi + '-' + k, groups[k] || []) + '</span>';
+            });
+            if (errs.length > 2) rows.push('<span class="ai-more">另有 ' + (errs.length - 2) + ' 类错误</span>');
+            return '<span class="li-ai li-ai-err" title="' + aiTip(tip) + '">' + rows.join('') + '</span>';
+        }
+        function aiSolCell(q, qi) {
+            if (q.type === 'obj') return '<span class="li-ai li-ai-sol"><span class="ai-empty">—</span></span>';
+            var sols = qaiOf(q.no).sol || [];
+            if (!sols.length) return '<span class="li-ai li-ai-sol"><span class="ai-empty">—</span></span>';
+            var goods = (typeof rpQaiGoodStudents === 'function') ? rpQaiGoodStudents(CLS, qi) : [];
+            function pick(k) {
+                var out = [];
+                [k * 2, k * 2 + 1].forEach(function (ix) { if (goods[ix]) out.push(goods[ix]); });
+                if (!out.length && goods.length) out.push(goods[0]);
+                return out;
+            }
+            var tip = 'AI 汇总本班优秀作答（不同解法）：' + sols.map(function (s, k) {
+                var names = pick(k).map(function (x) { return x.name; });
+                return s.k + (names.length ? '（' + names.join('、') + '）' : '') + '：' + s.t;
+            }).join('；');
+            var rows = sols.slice(0, 2).map(function (s, k) {
+                return '<span class="ai-sol"><span class="ai-sol-hd"><span class="ai-k' + (k ? ' k2' : '') + '">' + rpEsc(s.k) + '</span>'
+                    + '<span class="ai-t">' + rpEsc(s.t) + '</span></span>'
+                    + aiStuBtns(qi, 'qai-sol-' + qi + '-' + k, pick(k)) + '</span>';
+            });
+            if (sols.length > 2) rows.push('<span class="ai-more">另有 ' + (sols.length - 2) + ' 种解法</span>');
+            return '<span class="li-ai li-ai-sol" title="' + aiTip(tip) + '">' + rows.join('') + '</span>';
+        }
         /* 表头单元格：可排序列输出 <button data-act="lect-sort">，当前排序列高亮并显 ▲ / ▼，其余列显 ⇅；
            「顺序」列不参与排序（顺序本身就是排序结果），点它回到默认顺序（得分率升序）；
-           「题干摘要」列不参与排序（长文本列只做阅读，输出纯文本表头，无按钮与排序图标） */
+           两列 AI 汇总列（典型错误 / 优秀作答）不参与排序（长文本阅读列只做阅读，输出纯文本表头，无按钮与排序图标） */
         function lectTh(key, label, cls) {
             if (!key) {
                 return '<span class="' + (cls ? cls + ' ' : '') + 'lect-th reset-pos">'
                     + '<button type="button" data-act="lect-reset" title="回到默认顺序（本班得分率升序）">' + label
                     + '<i class="sort-icon" aria-hidden="true">↺</i></button></span>';
             }
-            if (key === 'stem') {
-                return '<span class="' + (cls ? cls + ' ' : '') + 'lect-th">' + label + '</span>';
+            if (key === 'err' || key === 'sol') {
+                return '<span role="columnheader" class="' + (cls ? cls + ' ' : '') + 'lect-th ai-col">' + label + '</span>';
             }
             var s = UI.lectSort, on = !!s && s.k === key;
             var dir = on ? s.d : lectSortDefaultDir(key);
@@ -714,6 +780,7 @@ window.rpMountClass = function () {
                 + '<input type="checkbox" data-act="lect-only"' + (UI.lectOnly ? ' checked' : '') + ' aria-label="仅显示需讲解">仅显示需讲解（' + hits.length + '/' + RP_QUESTIONS.length + '）</label>'
                 + (visible.length ? '<span>先讲第 <b>' + visible.slice(0, 3).map(function (i) { return RP_QUESTIONS[i].no; }).join('、') + '</b> 题</span>' : '')
                 + (UI.lectOnly ? '' : '<span>显示全部 <b>' + RP_QUESTIONS.length + '</b> 题</span>')
+                + '<span class="lect-ai-note" title="典型错误与优秀作答仅主观题输出（AI 汇总本班作答）；点学生姓名弹窗查看作答图片与评分理由">典型错误 / 优秀作答为 AI 汇总（仅主观题）</span>'
                 + '</div>';
             if (!hits.length && UI.lectOnly) {
                 return head + bar + '<div class="gray-off">当前阈值 ' + UI.thr + '% 下无需讲评：全部题目达标，转拓展与补练。取消勾选「仅显示需讲解」可查看全部题目。</div>';
@@ -721,7 +788,9 @@ window.rpMountClass = function () {
             /* 全部可见行共用连续序号；达标题仅在取消筛选后出现，但可与需讲评行交叉排序 */
             var rows = visible.map(function (i, ix) { return lectRow(i, ix, lostAll, !inLect[i]); });
             var hdr = '<div class="lect-head">'
-                + lectTh(null, '顺序') + lectTh('no', '题号') + lectTh('type', '题型') + lectTh('stem', '题干摘要')
+                + lectTh(null, '顺序') + lectTh('no', '题号') + lectTh('type', '题型')
+                + lectTh('err', '典型错误<span class="ai-mark" aria-hidden="true">AI</span>')
+                + lectTh('sol', '优秀作答<span class="ai-mark" aria-hidden="true">AI</span>')
                 + lectTh('avg', '本班均分', 'num') + lectTh('rate', '得分率', 'num')
                 + (SMALL ? '' : lectTh('best', '最优班', 'num')) + lectTh('group', '学科组', 'num')
                 + (SMALL ? '' : lectTh('db', '与最优班', 'num')) + lectTh('dg', '与学科组', 'num')
@@ -1121,7 +1190,7 @@ window.rpMountClass = function () {
             return d || (a - b);
         }
         /* ── 表头单列排序 ──
-           除「顺序」与「题干摘要」外每列均可点表头排序（同列再点切升 / 降序）；各列首次点击的默认方向：
+           除「顺序」与两列 AI 汇总列（典型错误 / 优秀作答）外每列均可点表头排序（同列再点切升 / 降序）；各列首次点击的默认方向：
            题号 / 题型 / 得分率升序（最弱题在前，与默认口径一致），其余指标列降序（从高到低）；
            小样本不渲染的「最优班 / 与最优班」两列自动不参与 */
         var LECT_SORT_LB = { no: '题号', type: '题型', avg: '本班均分', rate: '得分率', best: '最优班', group: '学科组', db: '与最优班', dg: '与学科组', wrong: '做错人数', verdict: '判定' };
@@ -1509,11 +1578,13 @@ window.rpMountClass = function () {
                 + mod('m2', '2', '讲评清单', t6Aside(false), lectBody(), {
                     prd: 'CR-06', help: rpHelp('讲评清单来源与口径', [
                         ['一块模块两件事', '顶部图给全题得分率与阈值线（看走势），下方一张整合表把全部题三线对标与讲评清单合并（看动作）：所有可见题共用连续顺序，需讲评行另有来源与学生名单；取消勾选「仅显示需讲解」后达标题也进入同一顺序并可排序；两者同一套数据，不另设逐题明细页签与三线明细折叠'],
-                        ['整合表列', '顺序（拖动把手 + 讲评序号）/ 题号 / 题型（独立列，位于题号后）/ 题干摘要（超两行省略，悬停看全文）/ 本班均分（均分 / 满分 分）/ 得分率（本班）/ 最优班 / 学科组 / 与最优班 / 与学科组 / 做错人数 / 判定（仅学生标记 / 教师标记 / 低于讲评阈值三类标签，其余留空）；原「展开全部 N 题三线明细」折叠已并入本表，不再单独存在；失分（占比）列已取消'],
+                        ['整合表列', '顺序（拖动把手 + 讲评序号）/ 题号 / 题型（独立列，位于题号后）/ 典型错误（AI 汇总，仅主观题）/ 优秀作答（AI 汇总，仅主观题）/ 本班均分（均分 / 满分 分）/ 得分率（本班）/ 最优班 / 学科组 / 与最优班 / 与学科组 / 做错人数 / 判定（仅学生标记 / 教师标记 / 低于讲评阈值三类标签，其余留空）；原「题干摘要」列已取消；原「展开全部 N 题三线明细」折叠已并入本表，不再单独存在；失分（占比）列已取消'],
+                        ['AI 汇总两列', '仅主观题输出，客观题两列显示占位「—」：①【典型错误】按占本题错答人次比例降序展示前 2 条（红百分比 + 错误点），超出显「另有 N 类错误」；每条下附对应做错学生名单（最多 4 人，超出显「+N」，全文挂 title）；②【优秀作答】本题不同解法逐行列出（解法标签绿=解法一 / 蓝=解法二 + 作答要点），最多 2 种，超出显「另有 N 种解法」；每个解法附做对的学生名单（做对且非异常卷的高分段学生，与「学生名单」同一份花名册）；正文每条限两行省略、悬停看完整汇总；两列均为阅读列，不参与表头排序，纸面展开全文'],
+                        ['作答与评分理由弹窗', '典型错误与优秀作答里的学生姓名可点：打开弹窗左侧为作答图片（确定性演示样张），右侧为智批结论与依据——做错学生看「学生作答与错因」（得分判定 + 错因 + 错因判据 + 分析要点），做对学生看「学生作答与评分理由」（满分判定 + 评分依据 + 得分要点）；同一组名单内支持上一人 / 下一人切换，弹窗内名单与正文使用同一份花名册，不出现名单外的名字'],
                         ['仅显示需讲解', '表顶部复选框，默认勾选：只列需讲评行；取消勾选后全部题可见，需讲评行与达标题按同一顺序排列，所有题都有连续序号与拖动把手；达标题仍保留灰底、判定列留空，筛选状态随打印 / 导出输出'],
                         ['讲评来源（三源并行）', '① 学生端标记（学生自己点「没懂 / 需讲评」）② 教师端标记（批改时标记）③ 班级得分率 &lt; 讲评阈值（默认 ' + RP_CONFIG.lecture + '%）；三种来源取并集，且逐条并行显示——同一题可以既低于阈值又被教师标记，不再只留优先级最高那一条。人工标记为实线色块（学生蓝 / 教师紫），算法判定为灰色虚线块，一眼可区分是谁的判断'],
-                        ['学生标记名单', '学生标记是逐人行为，题级标记只是汇总；点「学生标记 N 人」展开本题名单，只列姓名、不附任何文字说明——本题做错为浅底，做对但仍标记为暖黄（靠猜 / 没把握，最该点名），含义见气泡；领导视角只给人数、不下钻姓名'],
-                        ['讲评顺序', '默认按本班得分率升序（低 → 高）排列，最弱题在最上，同率按题号升序；点表头可排序列（「题干摘要」列不参与排序）可按该列排序（同列再点切升 / 降序），当前排序列高亮并显 ▲ / ▼；点「顺序」列回到默认；底部整合表的顺序号即当前讲评顺序'],
+                        ['学生标记名单', '学生标记是逐人行为，题级标记只是汇总；点「学生标记 N 人」展开本题名单，只列姓名、不附任何文字说明——本题做错为浅底，做对但仍标记为暖黄（靠猜 / 没把握，最该点名），含义见气泡；点姓名打开弹窗看该生本题作答图片与评分理由（做对）/ 错因分析（做错），同题名单内可上一人 / 下一人切换；领导视角只给人数、不下钻姓名'],
+                        ['讲评顺序', '默认按本班得分率升序（低 → 高）排列，最弱题在最上，同率按题号升序；点表头可排序列（两列 AI 汇总列不参与排序）可按该列排序（同列再点切升 / 降序），当前排序列高亮并显 ▲ / ▼；点「顺序」列回到默认；底部整合表的顺序号即当前讲评顺序'],
                         ['拖动排序', '全部可见题（含无需讲答题）都可按住左侧把手上下拖，行随指针换位、顺序号实时跟着重编，松手落定（鼠标、笔、手指同一套；不可拖的区域只有把手，不影响行内选字与名单点击）。键盘等价：聚焦把手后按 ↑ ↓ 逐位移动。手动顺序只改先后，不改任何来源徽标与需讲评判定；整单存本浏览器（sessionStorage），刷新后仍生效，右上「恢复默认排序」一键回默认'],
                         ['不下钻', '清单行不做行内下钻（「看明细」已取消）：本模块只回答讲哪几题、按什么顺序；逐题错因与做错学生名单在模块 4「错因结构分析」的逐题错因卡内查看'],
                         ['阈值可调', '模块右上讲评阈值 20–95 步长 5，改完图表、清单与「一眼概况」的讲评结论实时重算'],
@@ -1714,7 +1785,8 @@ window.rpMountClass = function () {
             var s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">';
             s += '<rect width="' + w + '" height="' + h + '" fill="#fffdf8"/>';
             s += '<rect x="8" y="8" width="' + (w - 16) + '" height="' + (h - 16) + '" fill="none" stroke="#d9d2c3" stroke-width="1.5"/>';
-            s += '<text x="24" y="36" font-size="14" font-weight="700" fill="#334155" font-family="Microsoft YaHei, sans-serif">进步中学 单元检测答题卡</text>';
+            var subj = (typeof RP_HW !== 'undefined' && RP_HW && RP_HW.subject) ? rpEsc(RP_HW.subject) + ' ' : '';
+            s += '<text x="24" y="36" font-size="14" font-weight="700" fill="#334155" font-family="Microsoft YaHei, sans-serif">进步中学 ' + subj + '单元检测答题卡</text>';
             s += '<text x="24" y="56" font-size="11.5" fill="#64748b" font-family="Microsoft YaHei, sans-serif">' + rpEsc(CLS) + ' 班　姓名：' + rpEsc(stu.name) + '　学号：' + rpEsc(stu.examNum) + '</text>';
             s += '<line x1="20" y1="66" x2="' + (w - 20) + '" y2="66" stroke="#e2dccf" stroke-width="1"/>';
             s += '<text x="' + (w - 24) + '" y="34" font-size="10" fill="#c4b8a5" text-anchor="end" font-family="Microsoft YaHei, sans-serif">演示样张</text>';
@@ -1914,7 +1986,7 @@ window.rpMountClass = function () {
                 }
                 else if (act === 'lect-sort') {
                     var lk = t.dataset.k, ls = UI.lectSort;
-                    /* 仅允许 LECT_SORT_LB 内的列排序（「题干摘要」列已不输出按钮，此处兜底） */
+                    /* 仅允许 LECT_SORT_LB 内的列排序（两列 AI 汇总列不输出排序按钮，此处兜底） */
                     if (!LECT_SORT_LB[lk]) return;
                     if (ls && ls.k === lk) ls.d = ls.d === 'asc' ? 'desc' : 'asc';
                     else UI.lectSort = { k: lk, d: lectSortDefaultDir(lk) };

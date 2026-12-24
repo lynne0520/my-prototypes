@@ -3704,7 +3704,7 @@ body.qm-modal-open { overflow: hidden; }
 
 /* ═══════════ 21. 讲评课件 · 数据分析面板（还原竞品 qsa-box） ═══════════
    触发：题目卡片底部「数据分析」；工具栏提供「自动展开数据分析」Switch（默认开）。
-   左：列表/图表 + 全部/优秀作答/典型错误/全部错因(AI) + 拆分小题四态分布/高频错因；
+   左：列表/图表 + 全部/优秀作答/典型错误/全部错因(AI)/作答分析(AI) + 拆分小题四态分布/高频错因；
    右：学生姓名与得分 + 优秀/典型标记 + 放大/缩小/恢复默认/全屏 + 作答区。 */
 
 /* ── 21.1 自动展开开关（工具栏 Switch） ── */
@@ -4177,6 +4177,101 @@ body.qm-modal-open { overflow: hidden; }
     margin-right: 12px;
 }
 .error-reason-students { padding: 0 0 6px 12px; }
+
+/* ── 21.4b 作答分析页签（AI 汇总：典型错误 + 优秀作答 整合） ──
+   挂在「全部错因」之后：上段典型错误（红百分比 + 占比条 + 错误点），下段优秀作答（解法标签 + 满分学生 + 作答要点）。 */
+.qsa-analysis {
+    background: #f9fafe;
+    border: 1px solid #e2ebff;
+    border-radius: 0 0 4px 4px;
+}
+.qsa-analysis__section + .qsa-analysis__section { border-top: 1px solid #e2ebff; }
+.qsa-analysis__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 16px;
+    background: #eff4ff;
+    color: #666;
+}
+.qsa-analysis__title { font-size: 14px; }
+.qsa-analysis__hint {
+    margin-left: auto;
+    font-size: 12px;
+    color: #8a93a6;
+    white-space: nowrap;
+}
+.qsa-analysis__list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px;
+}
+.qsa-analysis__item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 21px;
+    color: #333;
+}
+.qsa-analysis__pct {
+    flex: none;
+    min-width: 34px;
+    font-weight: 600;
+    color: #de5c5c;
+    font-variant-numeric: tabular-nums;
+}
+.qsa-analysis__bar {
+    flex: none;
+    width: 72px;
+    height: 6px;
+    margin-top: 7px;
+    border-radius: 3px;
+    background: #e8eefb;
+    overflow: hidden;
+}
+.qsa-analysis__bar i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: #de5c5c;
+}
+.qsa-analysis__k {
+    flex: none;
+    margin-top: 1px;
+    padding: 0 6px;
+    border: 1px solid #a7e8c3;
+    border-radius: 3px;
+    background: #eefbf3;
+    color: #00985f;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+}
+.qsa-analysis__k.is-alt {
+    border-color: #b8ccff;
+    background: #eef4ff;
+    color: #004fff;
+}
+.qsa-analysis__who {
+    flex: none;
+    font-weight: 600;
+    color: #333;
+    white-space: nowrap;
+}
+.qsa-analysis__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    word-break: break-word;
+}
+.qsa-analysis__empty {
+    padding: 24px;
+    text-align: center;
+    color: #999;
+    font-size: 13px;
+}
 
 /* ── 21.5 图表视图 ── */
 .qsa-body--chart { display: block; }
