@@ -648,6 +648,11 @@ body.rp-body {
 .rp-scope .lect-item .li-body > .li-need { margin-top: 6px; }
 .rp-scope .lect-item .li-need.on { display: block; }
 .rp-scope .stu-chip.need-ok { color: #92400e; border-color: #fbbf24; background: var(--rp-amber-100); }
+/* 名单里的姓名是按钮（点击打开「作答图片 + 评分理由 / 错因分析」弹窗）：重置按钮字体，悬停只加底色与边框，不改两类底色语义 */
+.rp-scope .lect-item .li-need .stu-chip { font-family: inherit; font-weight: 500; line-height: 1.5; cursor: pointer; }
+.rp-scope .lect-item .li-need .stu-chip.need-ng:hover { color: var(--rp-primary); border-color: var(--rp-primary-bd); background: var(--rp-primary-bg); }
+.rp-scope .lect-item .li-need .stu-chip.need-ok:hover { color: #78350f; border-color: #f59e0b; background: #fef3c7; }
+.rp-scope .lect-item .li-need .stu-chip:focus-visible { outline: 2px solid var(--rp-primary-bd); outline-offset: 1px; }
 
 /* ③ 顺序控件已改为左侧把手（.li-drag），不再有置顶按钮 */
 .rp-scope .thr-ctl { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--rp-text2); }
@@ -786,6 +791,9 @@ body.rp-body {
 .rp-scope .tag-src.rate { color: var(--rp-text2); background: var(--rp-fill); border-color: var(--rp-border); }
 .rp-scope textarea.rp-ta { width: 100%; box-sizing: border-box; min-height: 62px; font: inherit; font-size: 13px; border: 1px solid var(--rp-border); border-radius: 8px; padding: 7px 9px; resize: vertical; }
 .rp-scope textarea.rp-ta:focus { outline: none; border-color: var(--rp-primary-bd); box-shadow: 0 0 0 2px rgba(36, 104, 242, .14); }
+/* 教师批注导出态：导出回传时 textarea 已被 report-data.js 换成只读文本块（页面内仍用 textarea.rp-ta） */
+.rp-scope .rp-note-ro { border: 1px solid var(--rp-border); border-radius: 8px; padding: 7px 9px; font-size: 13px; line-height: 1.6; background: #fbfcfe; color: var(--rp-text); white-space: pre-wrap; }
+.rp-scope .rp-note-ro.is-empty { color: var(--rp-text3); }
 
 /* ══════════ 错因结构分析（共用件 → 按题目 → 按学生） ══════════ */
 /* ① 共用件 */
@@ -836,9 +844,15 @@ body.rp-body {
 .rp-scope .m5-qcard.on > .m5-qcard-b { display: block; }
 /* 逐题错因表「做错学生」列：名单与错因同行，省掉表下按错因重复的一整组卡片 */
 .rp-scope .m5-qtab .m5-stu-th { min-width: 230px; }
+/* 逐题错因表「学科组其他班做错学生」列（匿名，仅班级报告）：虚线边框 + 弱化字色，与本班「做错学生」列一眼区分；
+   只显示「他班 N + 得分率」，不渲染任何他班班级 / 姓名 / 学号；「本班未出现」的学科组错因行补行挂载这些标签 */
+.rp-scope .m5-qtab .m5-oth-th { min-width: 160px; }
+.rp-scope .m5-oth-row > td { background: #fafbfc; }
 .rp-scope .m5-th-sub { display: block; font-weight: 400; font-size: 11px; color: var(--rp-text3); }
 .rp-scope .m5-stu-chips { gap: 4px; }
 .rp-scope .m5-stu-chips .stu-chip { padding: 1px 7px; }
+.rp-scope .m5-stu-chips .stu-chip.m5-chip-oth { border-style: dashed; color: var(--rp-text2); background: #fbfcfe; }
+.rp-scope .m5-stu-chips .stu-chip.m5-chip-oth:hover { border-style: solid; color: var(--rp-primary); border-color: var(--rp-primary-bd); background: var(--rp-primary-bg); }
 .rp-scope .m5-none { color: var(--rp-text3); }
 .rp-scope .stu-chip.m5-chip { cursor: pointer; }
 .rp-scope .stu-chip.m5-chip:hover { color: var(--rp-primary); border-color: var(--rp-primary-bd); background: var(--rp-primary-bg); }
@@ -1023,6 +1037,10 @@ html.rp-noscroll, html.rp-noscroll body { overflow: hidden; }
 .rp-scope .exp-list { overflow: auto; padding: 4px 8px; }
 .rp-scope .exp-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--rp-radius-sm); font-size: 13px; cursor: pointer; }
 .rp-scope .exp-item:hover { background: var(--rp-primary-bg); }
+/* 导出设置·模块子选项（作文报告模块 5 / 7 的「显示学生姓名」）：缩进到模块标题下，父模块未勾选时隐藏 */
+.rp-scope .exp-sub { display: flex; align-items: center; gap: 8px; margin: 0 8px 2px 52px; padding: 4px 8px; border-radius: var(--rp-radius-sm); font-size: 12px; color: var(--rp-text2); cursor: pointer; }
+.rp-scope .exp-sub:hover { background: var(--rp-primary-bg); }
+.rp-scope .exp-sub[hidden] { display: none; }
 .rp-scope .exp-no { flex: 0 0 20px; text-align: right; font-size: 12px; font-weight: 700; color: var(--rp-ink-400); font-variant-numeric: tabular-nums; }
 .rp-scope .exp-t { color: var(--rp-text); }
 .rp-scope .exp-f { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--rp-line); }

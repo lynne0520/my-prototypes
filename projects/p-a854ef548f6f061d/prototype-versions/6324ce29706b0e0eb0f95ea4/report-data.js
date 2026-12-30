@@ -359,7 +359,8 @@ function rpStudents(cls) {
         var rate = Math.round(rpClamp(c.mean + (u - 1.5) / 1.5 * c.sd * 1.4, 6, 100) * 10) / 10;
         var unanswered = r() < 0.14 ? 2 + Math.floor(r() * 2) : (r() < 0.2 ? 1 : 0);
         arr.push({
-            name: RP_SURN[i % RP_SURN.length] + RP_GIVEN[(i * 7 + c.seed) % RP_GIVEN.length],
+            /* 名池与 7 步长不互质（gcd(7,35)=7），不加 floor(i/20) 偏移时 20 号后的学生与 20 号前同姓同名 */
+            name: RP_SURN[i % RP_SURN.length] + RP_GIVEN[(i * 7 + c.seed + Math.floor(i / 20)) % RP_GIVEN.length],
             examNum: '2026' + cls + String(i + 1).padStart(2, '0'),
             scoreRate: rate,
             blankCount: unanswered,
@@ -433,7 +434,7 @@ function rpUnsubmitted(cls) {
     for (var i = 0; i < lack; i++) {
         var k = c.submitted + i;
         out.push({
-            name: RP_SURN[k % RP_SURN.length] + RP_GIVEN[(k * 7 + c.seed + 3) % RP_GIVEN.length],
+            name: RP_SURN[k % RP_SURN.length] + RP_GIVEN[(k * 7 + c.seed + 3 + Math.floor(k / 20)) % RP_GIVEN.length],
             examNum: '2026' + cls + String(k + 1).padStart(2, '0'),
             status: '未提交'
         });
@@ -522,8 +523,8 @@ var RP_CAUSES = [
     { id: 'c6', n: '要点覆盖不全·格式失范', color: '#dc2626' }
 ];
 /* ── 学科级「讲评落点」字典（错因 → 一句话判据）──
-   教师版 CR-09「向最优班学什么」、组长版 CR-14「督导建议」、年级版 GR-11/GR-13「教研落点」
-   三处引用同一份：同一个错因在三个页面必须给同一句判据，否则组长听的课与教师手上的清单对不上。
+   班级报告 CR-09「向最优班学什么」（教师版与组长版同一份）引用它：同一个错因必须给同一句判据，
+   否则组长听的课与教师手上的清单对不上。
    只给「落到哪条判据」，不产出讲评稿 / 范例 / 讲法文本 —— 原型没有生成式能力，
    学科组也只暴露匿名聚合数，取不到最优班的原始讲评材料。 */
 var RP_BEST_FOCUS = {
@@ -666,6 +667,38 @@ function rpQCauseRows(cls, i) {
 }
 function rpGroupQCauseRows(i) {
     return rpCauseRowsOf(rpGroupCauseMap(), i, RP_GROUP.valid, RP_GROUP.qRates[i] || 0);
+}
+/* 逐题错因行（本班 × 学科组对照）：本班出现的错因在前（按本班人次降序），学科组已出现但本班 0 人次的错因
+   补在后面（groupOnly=true，本班列显 0 / —）：否则这些错因的「学科组其他班做错学生」在逐题卡里无处挂载 */
+function rpQCauseRowsAll(cls, i) {
+    var rows = rpQCauseRows(cls, i);
+    rpGroupQCauseRows(i).forEach(function (g) {
+        if (!rows.some(function (r) { return r.id === g.id; })) {
+            rows = rows.concat([{ id: g.id, n: g.n, color: g.color, cnt: 0, pct: 0, main: false, groupOnly: true }]);
+        }
+    });
+    return rows;
+}
+/* 某题「学科组其他班级」做错学生（不含本班）：行序 = rpQCauseRowsAll 的错因行序，同行内得分率降序；
+   只用于匿名展示与弹窗切换，页面只按下标引用（data-qa-oth），不在 DOM 里出现他班姓名 / 学号 / 班级 */
+var RP_OTH_WRONG_CACHE = {};
+function rpOthWrongList(qIdx, cls) {
+    cls = String(cls);
+    var ck = cls + '|' + qIdx;
+    if (RP_OTH_WRONG_CACHE[ck]) return RP_OTH_WRONG_CACHE[ck];
+    var order = {};
+    rpQCauseRowsAll(cls, qIdx).forEach(function (r, k) { order[r.id] = k; });
+    var arr = rpGroupWrongStudents(qIdx).filter(function (x) { return String(x.cls) !== cls; })
+        .map(function (x, k) { return { x: x, k: k }; })
+        .sort(function (a, b) {
+            var ra = order[a.x.causeId], rb = order[b.x.causeId];
+            if (ra == null) ra = 9999;
+            if (rb == null) rb = 9999;
+            return ra - rb || b.x.scoreRate - a.x.scoreRate || a.k - b.k;
+        })
+        .map(function (o) { return o.x; });
+    RP_OTH_WRONG_CACHE[ck] = arr;
+    return arr;
 }
 /* 班级错因汇总：= 逐题人次求和（与「按题目」「按学生」两视图同源，人次可对账；错因失分统计已取消） */
 function rpCauseStats(cls) {
@@ -873,6 +906,7 @@ function rpApplyPack(key) {
     RP_QCAUSE_CACHE = {};
     RP_GCAUSE_CACHE = null;
     RP_GWRONG_CACHE = {};
+    RP_OTH_WRONG_CACHE = {};
     RP_STU_Q_CACHE = {};
     RP_CUR_PACK = key;
 }
@@ -942,19 +976,37 @@ function rpStuQDetail(cls, qIdx, examNum) {
     if (!stu) { RP_STU_Q_CACHE[ck] = null; return null; }
     var row = map.byQ[qIdx].rows.filter(function (x) { return x.stu.examNum === examNum; })[0];
     if (!row) {
-        /* 做对的学生：客观题没有作答弹窗；主观题输出「优秀作答」详情（满分 + 评分理由），
-           讲评清单「优秀作答」名单里的姓名点开即走这条（good=true） */
-        if (q.type === 'obj') { RP_STU_Q_CACHE[ck] = null; return null; }
+        /* 做对的学生：输出「优秀作答」详情（满分 + 评分理由）——
+           主观题来自优秀作答名单，客观题来自讲评清单「学生标记名单」里做对但仍标记的学生；
+           两者共用一个弹窗（good=true）：左侧作答图片，右侧「智批评分理由」 */
         var gov = RP_STU_RECORDS[cls + '|' + examNum + '|' + qIdx] || {};
-        var glines = (gov.lines || RP_MOCK_SUB[q.no] || ['（作答内容略）']).slice();
-        var gAnswer = { kind: 'sub', score: q.score, full: q.score, lines: glines, text: glines.join('\n') };
         var gWrong = map.byQ[qIdx].wrong;
         var gTotal = rpStudents(cls).length;
         var gCC = { id: 'excellent', n: '优秀作答', color: '#16a34a' };
+        var gAnswer, gDef;
+        if (q.type === 'obj') {
+            var gOk = q.correct || 'A';
+            gAnswer = { kind: 'obj', choice: gOk, correct: gOk, score: q.score, full: q.score, text: gOk };
+            gDef = {
+                verdict: '本题判定正确，得 ' + q.score + ' / ' + q.score + ' 分（满分，正确选项 ' + gOk + '）',
+                basis: '作答选择正确选项 ' + gOk + '，命中本题唯一得分点，无漏选与错选。',
+                points: ['选择正确：唯一得分点已命中，判定结果与标准答案一致',
+                    '做对但仍自行标记「没懂 / 需讲评」：讲评时重点追问选项判断依据（靠猜 / 没把握）',
+                    '本题满分 ' + q.score + ' 分，无失分']
+            };
+        } else {
+            var glines = (gov.lines || RP_MOCK_SUB[q.no] || ['（作答内容略）']).slice();
+            gAnswer = { kind: 'sub', score: q.score, full: q.score, lines: glines, text: glines.join('\n') };
+            gDef = {
+                verdict: '本题判定正确，得 ' + q.score + ' / ' + q.score + ' 分（满分）',
+                basis: '作答覆盖本题全部评分要点，过程与结论均符合题目要求。',
+                points: ['要点完整：覆盖题干要求的全部采分点，无遗漏', '过程规范：步骤清晰、依据与结论对应，书写规范', '可作为本班优秀作答样例，讲评时投影展示']
+            };
+        }
         var gAn = {
-            verdict: gov.verdict || ('本题判定正确，得 ' + q.score + ' / ' + q.score + ' 分（满分）'),
-            basis: gov.basis || '作答覆盖本题全部评分要点，过程与结论均符合题目要求。',
-            points: gov.points || ['要点完整：覆盖题干要求的全部采分点，无遗漏', '过程规范：步骤清晰、依据与结论对应，书写规范', '可作为本班优秀作答样例，讲评时投影展示'],
+            verdict: gov.verdict || gDef.verdict,
+            basis: gov.basis || gDef.basis,
+            points: gov.points || gDef.points,
             tag: '满分',
             sameTxt: '本题做对 ' + Math.max(0, gTotal - gWrong) + ' 人 · 做错 ' + gWrong + ' 人',
             source: gov.source || '大模型智批'
@@ -1012,6 +1064,37 @@ function rpStuQDetail(cls, qIdx, examNum) {
     RP_STU_Q_CACHE[ck] = detail;
     return detail;
 }
+/* 学科组其他班做错学生的匿名详情（仅班级报告逐题卡「学科组其他班做错学生」列用）：
+   复用 rpStuQDetail 的作答与错因分析，但身份信息（班级 / 姓名 / 学号）全部脱敏，
+   同因与做错人数改按学科组口径（不说「本班」），且不参与「典型错误」标记体系 */
+function rpStuQDetailAnon(cls, qIdx, examNum) {
+    var ck = 'A|' + cls + '|' + qIdx + '|' + examNum;
+    if (RP_STU_Q_CACHE[ck]) return RP_STU_Q_CACHE[ck];
+    var base = rpStuQDetail(cls, qIdx, examNum);
+    if (!base) { RP_STU_Q_CACHE[ck] = null; return null; }
+    var grows = rpGroupQCauseRows(qIdx);
+    var gMain = grows.filter(function (r) { return r.main; })[0] || grows[0];
+    var gSame = grows.filter(function (r) { return r.id === base.cause.id; })[0];
+    var gWrong = (rpGroupCauseMap().byQ[qIdx] || {}).wrong || 0;
+    var anon = {
+        cls: '', qIdx: base.qIdx, q: base.q, anon: true,
+        stu: { examNum: '', name: '匿名学生', scoreRate: base.stu.scoreRate },
+        cause: base.cause, isMain: !!(gMain && gMain.id === base.cause.id), sameCnt: gSame ? gSame.cnt : 0,
+        wrong: gWrong, good: !!base.good, answer: base.answer,
+        analysis: {
+            verdict: base.analysis.verdict,
+            basis: base.analysis.basis,
+            points: base.analysis.points,
+            tag: base.good ? base.analysis.tag : ((gMain && gMain.id === base.cause.id) ? '学科组主错因' : '个别错因'),
+            sameTxt: '学科组同因 ' + (gSame ? gSame.cnt : 0) + ' 人 · 本题学科组做错 ' + gWrong + ' 人',
+            source: base.analysis.source
+        },
+        imageUrl: base.imageUrl || '', imageSvg: ''
+    };
+    if (!anon.imageUrl) anon.imageSvg = rpAnswerSheetSvg(anon);
+    RP_STU_Q_CACHE[ck] = anon;
+    return anon;
+}
 /* 模拟作答样张（确定性 SVG）：客观题为填涂卡，主观题为横线手写作答 + 红笔批改标记 */
 function rpAnswerSheetSvg(d) {
     var q = d.q, a = d.answer, w = 560, h = 420;
@@ -1021,7 +1104,8 @@ function rpAnswerSheetSvg(d) {
     s += '<rect x="8" y="8" width="' + (w - 16) + '" height="' + (h - 16) + '" fill="none" stroke="#d9d2c3" stroke-width="1.5"/>';
     var subj = (typeof RP_HW !== 'undefined' && RP_HW && RP_HW.subject) ? rpEsc(RP_HW.subject) + ' ' : '';
     s += '<text x="24" y="36" font-size="14" font-weight="700" fill="#334155" font-family="Microsoft YaHei, sans-serif">进步中学 ' + subj + '单元检测答题卡</text>';
-    s += '<text x="24" y="56" font-size="11.5" fill="#64748b" font-family="Microsoft YaHei, sans-serif">' + d.cls + ' 班　姓名：' + rpEsc(d.stu.name) + '　学号：' + rpEsc(d.stu.examNum) + '</text>';
+    /* 匿名详情（学科组其他班学生）：抬头不出现班级 / 姓名 / 学号 */
+    s += '<text x="24" y="56" font-size="11.5" fill="#64748b" font-family="Microsoft YaHei, sans-serif">' + (d.anon ? '学科组其他班级　姓名：已匿名　学号：已隐藏' : (d.cls + ' 班　姓名：' + rpEsc(d.stu.name) + '　学号：' + rpEsc(d.stu.examNum))) + '</text>';
     s += '<line x1="20" y1="66" x2="' + (w - 20) + '" y2="66" stroke="#e2dccf" stroke-width="1"/>';
     s += '<text x="' + (w - 24) + '" y="34" font-size="10" fill="#c4b8a5" text-anchor="end" font-family="Microsoft YaHei, sans-serif">演示样张</text>';
     s += '<text x="24" y="88" font-size="12" font-weight="700" fill="#1e293b" font-family="Microsoft YaHei, sans-serif">第 ' + q.no + ' 题 · ' + (q.type === 'obj' ? '客观题' : '主观题') + ' · ' + q.score + ' 分</text>';
@@ -1036,10 +1120,10 @@ function rpAnswerSheetSvg(d) {
             s += '<circle cx="' + (x + 52) + '" cy="' + (y + 15) + '" r="5" fill="' + (chosen ? '#2468f2' : 'none') + '" stroke="' + (chosen ? '#2468f2' : '#94a3b8') + '" stroke-width="1.3"/>';
             if (correct) s += '<text x="' + (x + 70) + '" y="' + (y + 20) + '" font-size="11" fill="#16a34a" font-family="Arial, sans-serif">✓</text>';
         });
-        s += '<text x="' + (w - 34) + '" y="158" font-size="26" fill="#dc2626" text-anchor="end" font-family="Arial, sans-serif">✗</text>';
+        s += '<text x="' + (w - 34) + '" y="158" font-size="26" fill="' + (d.good ? '#16a34a' : '#dc2626') + '" text-anchor="end" font-family="Arial, sans-serif">' + (d.good ? '✓' : '✗') + '</text>';
         s += '<line x1="40" y1="190" x2="' + (w - 40) + '" y2="190" stroke="#e5e7eb" stroke-width="1"/>';
         s += '<text x="40" y="214" font-size="11" fill="#64748b" font-family="Microsoft YaHei, sans-serif">批改批注：' + rpEsc(d.cause.n) + '（' + rpEsc(d.analysis.basis.slice(0, 22)) + '…）</text>';
-        s += '<text x="' + (w - 40) + '" y="248" font-size="22" font-weight="700" fill="#dc2626" text-anchor="end" font-family="Arial, sans-serif">0 / ' + q.score + '</text>';
+        s += '<text x="' + (w - 40) + '" y="248" font-size="22" font-weight="700" fill="' + (d.good ? '#16a34a' : '#dc2626') + '" text-anchor="end" font-family="Arial, sans-serif">' + a.score + ' / ' + q.score + '</text>';
     } else {
         var lines = a.lines || String(a.text || '').split('\n');
         var ink = d.good ? '#16a34a' : '#dc2626';   /* 优秀作答绿笔，未达标红笔 */
@@ -1113,10 +1197,10 @@ function rpStuQaRender() {
     var isGood = !!d.good;
     var imgSrc = d.imageUrl || ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.imageSvg || rpAnswerSheetSvg(d)));
     var pts = (an.points || []).map(function (p) { return '<li>' + rpEsc(p) + '</li>'; }).join('');
-    var isTyp = !!RP_QA.markable && !isGood && rpTypicalHas(d.q, d.stu.name);
+    var isTyp = !!RP_QA.markable && !isGood && !d.anon && rpTypicalHas(d.q, d.stu.name);
     /* 典型错误标记仅在班级报告（m4 做错学生标签带红标）的上下文显示，年级错误名单与优秀作答不加这项 */
     var nav = '<span class="qa-nav">'
-        + (RP_QA.markable && !isGood
+        + (RP_QA.markable && !isGood && !d.anon
             ? '<button type="button" class="qa-typ-btn' + (isTyp ? ' on' : '') + '" data-qa="mark-typical" aria-pressed="' + isTyp
                 + '" title="标记 / 取消该生本题为「典型错误」，做错学生名单将显示红色小图标">典型错误</button>'
             : '')
@@ -1128,12 +1212,12 @@ function rpStuQaRender() {
     box.className = 'qa-mask rp-scope';
     box.innerHTML = '<div class="qa-panel rp-scope" role="dialog" aria-modal="true" aria-label="' + (isGood ? '学生作答与评分理由' : '学生作答与错因分析') + '">'
         + '<div class="qa-h"><b>' + (isGood ? '学生作答与评分理由' : '学生作答与错因') + '</b>'
-        + '<span class="qa-sub">' + d.cls + ' 班 · ' + rpEsc(d.stu.name) + ' · ' + rpEsc(d.stu.examNum) + ' · 第 ' + d.q.no + ' 题</span>'
+        + '<span class="qa-sub">' + (d.anon ? '学科组其他班级 · 匿名学生' : (d.cls + ' 班 · ' + rpEsc(d.stu.name) + ' · ' + rpEsc(d.stu.examNum))) + ' · 第 ' + d.q.no + ' 题</span>'
         + nav + '<button type="button" class="qa-x" data-qa="close" aria-label="关闭">✕</button></div>'
         + '<div class="qa-b">'
         + '<div class="qa-col qa-img-col"><div class="qa-col-h">作答图片<span class="tag-flag gray">演示样张</span></div>'
-        + '<div class="qa-img"><img alt="' + rpEsc(d.stu.name + ' 第' + d.q.no + '题作答样张') + '" src="' + imgSrc + '"></div>'
-        + '<div class="qa-img-meta">学号 ' + rpEsc(d.stu.examNum) + ' · 得分率 ' + d.stu.scoreRate + '% · 本题满分 ' + d.q.score + ' 分</div></div>'
+        + '<div class="qa-img"><img alt="' + rpEsc((d.anon ? '匿名学生' : d.stu.name) + ' 第' + d.q.no + '题作答样张') + '" src="' + imgSrc + '"></div>'
+        + '<div class="qa-img-meta">' + (d.anon ? '姓名、班级与学号已隐藏' : ('学号 ' + rpEsc(d.stu.examNum))) + ' · 得分率 ' + d.stu.scoreRate + '% · 本题满分 ' + d.q.score + ' 分</div></div>'
         + '<div class="qa-col qa-an-col"><div class="qa-col-h">' + (isGood ? '智批评分理由' : '智批错因分析') + '<span class="tag-flag gray">' + rpEsc(an.source) + '</span></div>'
         + '<div class="qa-verdict"><b>' + rpEsc(an.verdict) + '</b></div>'
         + '<div class="qa-cause"><span class="m5-dot" style="background:' + cc.color + '"></span><b>' + rpEsc(cc.n) + '</b>'
@@ -1150,7 +1234,7 @@ function rpStuQaRender() {
 function rpStuQaOpen(list, idx, markable) {
     var details = [];
     (list || []).forEach(function (x) {
-        var d = rpStuQDetail(x.cls, x.qIdx, x.examNum);
+        var d = x.anon ? rpStuQDetailAnon(x.cls, x.qIdx, x.examNum) : rpStuQDetail(x.cls, x.qIdx, x.examNum);
         if (d) details.push(d);
     });
     if (!details.length) return;
@@ -1910,7 +1994,18 @@ function rpInitShell(anchorItems, anchorActions) {
         if (d.type === 'rp-mask-ask') { rpMaskSync(); return; }
         if (d.type !== 'rp-export-req' || !e.source) return;
         document.querySelectorAll('details').forEach(function (x) { x.open = true; });
-        document.querySelectorAll('textarea').forEach(function (t) { t.textContent = t.value; });
+        document.querySelectorAll('textarea').forEach(function (t) {
+            t.textContent = t.value;
+            /* 教师批注输入框带 no-print（纸面不输出控件本身），导出稿改为只读文本块随报告输出，
+               否则「教师批注（随导出一起输出）」一栏在导出页只剩标题；空批注给占位句 */
+            if (t.id === 'rp-note' && t.parentNode) {
+                var ro = document.createElement('div');
+                ro.id = 'rp-note';
+                ro.className = 'rp-note-ro' + (t.value.trim() ? '' : ' is-empty');
+                ro.textContent = t.value.trim() ? t.value : '（未填写教师批注）';
+                t.parentNode.replaceChild(ro, t);
+            }
+        });
         var main = document.getElementById('rp-main');
         var styles = [].map.call(document.querySelectorAll('head style'), function (s) { return s.textContent; });
         try {
@@ -1959,14 +2054,18 @@ function rpExportMeta() {
         reviewedAt: (isHw || !es) ? RP_HW.reviewedAt : ''
     };
 }
-/* 当前页可导出模块（按 DOM 顺序；模块号 + 标题直接读页头，不再维护第二份清单） */
+/* 当前页可导出模块（按 DOM 顺序；模块号 + 标题直接读页头，不再维护第二份清单）
+   nameOpt：模块内有「显示学生姓名」开关（作文报告英语模块 5 / 7）时，导出设置为它增加同名子选项 */
 function rpExportItems() {
     return [].map.call(document.querySelectorAll('#rp-main section.mod'), function (sec, i) {
         var noEl = sec.querySelector('.mod-no'), tiEl = sec.querySelector('.mod-title');
+        var chk = sec.querySelector('.es-name-chk');
         return {
             id: sec.id,
             no: noEl ? noEl.textContent.trim() : String(i + 1),
-            title: tiEl ? tiEl.textContent.replace(/\s+/g, ' ').trim() : (sec.id || '')
+            title: tiEl ? tiEl.textContent.replace(/\s+/g, ' ').trim() : (sec.id || ''),
+            nameOpt: !!chk,
+            nameOn: !!(chk && chk.checked)
         };
     });
 }
@@ -2000,7 +2099,10 @@ function rpExportSettings(page, preset) {
     var list = items.map(function (it) {
         var on = !pre || pre.indexOf(it.id) > -1;
         return '<label class="exp-item"><input type="checkbox" data-mod="' + it.id + '"' + (on ? ' checked' : '') + '>'
-            + '<span class="exp-no">' + rpEsc(it.no) + '</span><span class="exp-t">' + rpEsc(it.title) + '</span></label>';
+            + '<span class="exp-no">' + rpEsc(it.no) + '</span><span class="exp-t">' + rpEsc(it.title) + '</span></label>'
+            /* 模块子选项（显示学生姓名）：分模块独立设置，默认跟随当前页模块开关（默认不勾选），父模块未勾选时隐藏 */
+            + (it.nameOpt ? '<label class="exp-sub" data-name-for="' + it.id + '"><input type="checkbox" data-name-show="' + it.id + '"'
+                + (it.nameOn ? ' checked' : '') + '><span>显示学生姓名</span></label>' : '');
     }).join('');
     var box = document.createElement('div');
     box.id = 'rp-expset';
@@ -2028,6 +2130,11 @@ function rpExpSync() {
     var allBox = document.getElementById('exp-all'), cnt = document.getElementById('exp-cnt');
     if (allBox) { allBox.checked = all.length > 0 && on.length === all.length; allBox.indeterminate = on.length > 0 && on.length < all.length; }
     if (cnt) cnt.textContent = '已选 ' + on.length + ' / ' + all.length + ' 个模块';
+    /* 姓名子选项：所属模块勾选时才出现 */
+    [].forEach.call(box.querySelectorAll('.exp-sub[data-name-for]'), function (sub) {
+        var m = box.querySelector('input[data-mod="' + sub.getAttribute('data-name-for') + '"]');
+        sub.hidden = !(m && m.checked);
+    });
 }
 function rpExpClose(silent) {
     var box = document.getElementById('rp-expset');
@@ -2178,9 +2285,17 @@ document.addEventListener('click', function (e) {
         var on = [].filter.call(all, function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-mod'); });
         if (!on.length) { rpToast('至少勾选一个模块', true); return; }
         var page = RP_EXP_PAGE;
+        /* 姓名子选项：仅已勾选模块里勾了「显示学生姓名」的，拼 names=m5,m7（源页未列出的模块默认隐藏姓名） */
+        var names = [];
+        [].forEach.call(box.querySelectorAll('input[data-name-show]'), function (x) {
+            var id = x.getAttribute('data-name-show');
+            if (x.checked && on.indexOf(id) > -1) names.push(id);
+        });
+        var extra = [];
+        if (on.length !== all.length) extra.push('only=' + on.join(','));
+        if (names.length) extra.push('names=' + names.join(','));
         rpExpClose();
-        if (on.length === all.length) rpOpenExport(page);
-        else rpOpenExport(page, 'only=' + on.join(','));
+        rpOpenExport(page, extra.join('&'));
         return;
     }
     /* 学生作答与错因弹窗：关闭 / 上一人 / 下一人 / 点遮罩关闭 */
@@ -2191,10 +2306,13 @@ document.addEventListener('click', function (e) {
         if (qact === 'mark-typical') {
             if (RP_QA && RP_QA.markable) {
                 var cur = RP_QA.details[RP_QA.idx];
-                var added = rpTypicalToggle(cur.q, cur.stu.name);
-                rpStuQaRender();
-                rpToast(added ? '已标记「典型错误」：做错学生名单同步显示红色小图标' : '已取消「典型错误」标记');
-                try { document.dispatchEvent(new CustomEvent('rp-typical-change')); } catch (e3) { }
+                /* 匿名（学科组其他班）学生不参与「典型错误」标记：标记按「题号 + 姓名」记，匿名学生不能落名 */
+                if (cur && !cur.anon) {
+                    var added = rpTypicalToggle(cur.q, cur.stu.name);
+                    rpStuQaRender();
+                    rpToast(added ? '已标记「典型错误」：做错学生名单同步显示红色小图标' : '已取消「典型错误」标记');
+                    try { document.dispatchEvent(new CustomEvent('rp-typical-change')); } catch (e3) { }
+                }
             }
             return;
         }
@@ -2209,8 +2327,28 @@ document.addEventListener('click', function (e) {
     var qaBtn = e.target.closest && e.target.closest('[data-qa-open]');
     if (qaBtn) {
         e.preventDefault();
+        /* 学科组其他班做错学生（匿名题卡）：按 data-qa-set 收集本题全部匿名按钮，弹窗内逐人切换；
+           按钮只带下标（data-qa-oth），他班班级 / 学号 / 姓名不进 DOM、不进弹窗 */
+        var setKey = qaBtn.getAttribute('data-qa-set');
+        if (setKey) {
+            var qOth = parseInt(qaBtn.getAttribute('data-qa-q'), 10);
+            var othAll = rpOthWrongList(qOth, (typeof RP_PARAMS !== 'undefined' && RP_PARAMS.cls) || '');
+            var othNodes = [].slice.call(document.querySelectorAll('[data-qa-open][data-qa-set="' + setKey + '"]'));
+            var othList = [], othIdx = 0;
+            othNodes.forEach(function (n) {
+                if (n === qaBtn) othIdx = othList.length;
+                var o = othAll[parseInt(n.getAttribute('data-qa-oth'), 10)];
+                if (!o) return;
+                othList.push({ cls: o.cls, qIdx: qOth, examNum: o.examNum, anon: true });
+            });
+            rpStuQaOpen(othList, othIdx, false);
+            return;
+        }
         var grpEl = qaBtn.closest('[data-qa-group]');
-        var nodes = grpEl ? [].slice.call(grpEl.querySelectorAll('[data-qa-open]')) : [qaBtn];
+        /* 本班按钮组：排除卡片里学科组其他班的匿名按钮（它们走 data-qa-set 自己的切换序列） */
+        var nodes = grpEl ? [].slice.call(grpEl.querySelectorAll('[data-qa-open]')).filter(function (n) {
+            return !n.getAttribute('data-qa-set');
+        }) : [qaBtn];
         var list = [], idx = 0;
         nodes.forEach(function (n) {
             if (n === qaBtn) idx = list.length;
@@ -2247,28 +2385,254 @@ var RP_ESSAY_HW = {
     'HW-0910-U1': [
         { qid: 'q12', no: '12', subject: 'en', qtype: 'practical_writing', genre: '应用文写作 · 建议信',
           title: '假定你是李华，英国朋友 Peter 来信说难以适应高中生活，请给他回信提出建议。',
-          full: 25, wordReq: '80 词左右', wcBase: 90, baseRate: null /* null → 取 RP_QUESTIONS 第 12 题的班级得分率 */ }
+          full: 25, wordReq: '80 词左右', wcBase: 90, baseRate: null /* null → 取 RP_QUESTIONS 第 12 题的班级得分率 */,
+          /* 结构化评分标准（参考答题卡「应用文 · 内容要点」：每条要点给分值 + 完整 / 部分 / 缺失三档判定；
+             展开题干时与字数要求一并展示，不展开完整分析文本；纯只读，无编辑控件） */
+          rubric: {
+              rows: [
+                  { k: '题型', v: '应用文 · 建议信 · 满分 25 分' },
+                  { k: '交际目的', v: '回应英国朋友 Peter 关于难以适应高中生活的来信，给出具体可行的建议并表达关心与鼓励。' },
+                  { k: '内容要点', total: 6, points: [
+                      { t: '表达理解与关心，点明写信目的', s: 1,
+                        full: '写明已收到来信，理解 Peter 的处境并表达关心，点明回信是为了给出建议',
+                        partial: '只有问候或安慰，未点明写信目的，或相关表述含糊',
+                        none: '未提及 Peter 的来信与写信目的' },
+                      { t: '建议一：合理安排学习与作息，并说明理由', s: 1.5,
+                        full: '给出具体可操作的学习与作息安排（如制定计划、劳逸结合），并说明这样做的理由或好处',
+                        partial: '只给建议未说明理由，或建议过于笼统（如 just study hard）',
+                        none: '未提及学习或作息方面的建议' },
+                      { t: '建议二：主动参加社团或集体活动，并说明理由', s: 1.5,
+                        full: '建议参加社团或集体活动以融入新环境，并说明能结交朋友、缓解压力等理由',
+                        partial: '只提建议未说明理由，或只泛泛说多交朋友',
+                        none: '未提及社团或集体活动方面的建议' },
+                      { t: '建议三：遇到困难及时向老师或同学求助', s: 1,
+                        full: '建议遇到困难主动向老师、同学或家长求助，表述明确',
+                        partial: '提及求助但对象或时机含糊（如 ask others for help）',
+                        none: '未提及求助方面的建议' },
+                      { t: '表达祝愿并期待回信', s: 1,
+                        full: '结尾表达祝愿（希望建议有用 / 祝尽快适应）并期待对方回信',
+                        partial: '只有祝愿或只有期待回信之一',
+                        none: '结尾无祝愿与期待' }
+                  ] },
+                  { k: '文体要素', v: '书信：称呼 Dear Peter、正文分段、结束语 Yours, Li Hua（格式项不计入要点分值）' }
+              ]
+          } }
     ],
     'HW-0820-EN': [
         { qid: 'q1', no: '第一节', subject: 'en', qtype: 'continuation', genre: '读后续写',
           title: '阅读下面短文，根据所给情节与两段开头语续写，使之构成一篇完整的短文（乐于助人主题）。',
-          full: 25, wordReq: '150 词左右', wcBase: 150, baseRate: 62 },
+          full: 25, wordReq: '150 词左右', wcBase: 150, baseRate: 62,
+          /* 结构化评分标准（参考答题卡「续写 · 续写结构」8 要素：主要人物 / 核心冲突 / 情感基调 /
+             关键意象·词汇 / 题材要素 / 因果锚点 / 段首句1 / 段首句2），只读展示 */
+          rubric: {
+              rows: [
+                  { k: '题型', v: '续写 · 满分 25 分' },
+                  { sep: '续写结构' },
+                  { k: '主要人物', v: 'Mr. Li（学校老师，热心助人），雨中搬重箱的男孩（为村里孩子送书的少年），学校师生（后来加入 "Warm Hands" 活动的学生）' },
+                  { k: '核心冲突', v: '男孩独自在雨中搬着沉重书箱、没有雨伞，难以把书按时送到公交站；Mr. Li 是否停下脚步伸出援手，一次小小的善举能否扩散为全校的风尚' },
+                  { k: '情感基调', v: '焦急无助 → 温暖感激 → 感动与传递（温情、励志、正能量）' },
+                  { k: '关键意象·词汇', v: 'heavy box, pouring rain, no umbrella, river, bridge, bus stop, letter, "Warm Hands", seed' },
+                  { k: '题材要素', v: '场景为河边桥头，恰逢大雨；男孩搬着装满书的沉重箱子却没有伞；箱里是送给村里贫困孩子的书；Mr. Li 主动上前帮忙抬箱，两人冒雨把箱子送到公交站' },
+                  { k: '因果锚点', v: 'Mr. Li 看见男孩雨中搬箱而主动相助 → 男孩深受感动，几周后写信到学校表扬 Mr. Li → 更多学生加入 "Warm Hands" 活动；善意如种子般生根发芽' },
+                  { k: '段首句1', v: 'Mr. Li walked over at once and helped the boy hold the box.' },
+                  { k: '段首句2', v: 'A few weeks later the boy wrote a letter to the school and praised Mr. Li for his kindness.' }
+              ]
+          } },
         { qid: 'q2', no: '第二节', subject: 'en', qtype: 'practical_writing', genre: '应用文写作 · 邀请信',
           title: '假定你是李华，请给外教 Chris 写封邮件，邀请他参加本周五的班级英语角活动。',
-          full: 15, wordReq: '80 词左右', wcBase: 85, baseRate: 71 }
+          full: 15, wordReq: '80 词左右', wcBase: 85, baseRate: 71,
+          rubric: {
+              rows: [
+                  { k: '题型', v: '应用文 · 邀请信 · 满分 15 分' },
+                  { k: '交际目的', v: '给外教 Chris 写邮件，邀请他参加本周五的班级英语角活动并说明活动安排。' },
+                  { k: '内容要点', total: 6, points: [
+                      { t: '说明活动时间（本周五）与地点', s: 1.5,
+                        full: '写明英语角于本周五下午四点在学校阅览室举行，时间与地点完整准确',
+                        partial: '只写时间或地点之一，或时间、地点表述含糊',
+                        none: '未说明活动时间与地点' },
+                      { t: '介绍英语角的活动内容与主题', s: 1.5,
+                        full: '写明围绕旅行话题展开交流、分享各自的故事，活动内容具体',
+                        partial: '只笼统说 English Corner 活动，未写话题或内容',
+                        none: '未介绍活动内容' },
+                      { t: '说明邀请原因，表达期待对方参加', s: 1.5,
+                        full: '说明邀请 Chris 的原因（如上次他高度评价英语角 / 希望他做 short talk），并明确表达期待他参加或回复',
+                        partial: '只发出邀请或只写原因，未明确表达期待',
+                        none: '未发出邀请' },
+                      { t: '补充参与准备或联系方式等细节', s: 1.5,
+                        full: '补充具体细节，如请 Chris 准备简短的英语学习分享（short talk）或回复确认能否参加',
+                        partial: '有补充细节但表述含糊或与活动关联不紧',
+                        none: '无任何补充细节' }
+                  ] },
+                  { k: '文体要素', v: '邮件：称呼 Dear Chris、正文分段、结束语 Yours sincerely, Li Hua（格式项不计入要点分值）' }
+              ]
+          } }
     ],
     'HW-0818-CN': [
-        { qid: 'q1', no: '23', subject: 'cn', qtype: 'cn_essay', genre: '议论文',
-          title: '阅读材料「青春因奋斗而精彩」，明确立意，自拟题目，写一篇不少于 800 字的议论文。',
-          full: 60, wordReq: '不少于 800 字', wcBase: 850, baseRate: 66 }
+        { qid: 'q1', no: '23', subject: 'cn', qtype: 'cn_essay', genre: '材料作文',
+          title: '阅读下面的材料，根据要求写作。古人制陶，一坯之成，必经七十二手：揉泥、拉坯、修坯、施釉、入窑……每一道工序都不能省。今天，用 3D 打印制作一件形制相近的瓷器，只需几十分钟。有人说，这是效率的胜利；也有人说，被省略的那些工序里，藏着某种不可替代的东西。以上材料引发了你怎样的联想与思考？请写一篇文章。要求：选准角度，确定立意，明确文体，自拟标题；不要套作，不得抄袭；不得泄露个人信息；不少于 800 字。',
+          full: 60, wordReq: '不少于 800 字', wcBase: 850, baseRate: 66,
+          /* 结构化评分标准（语文作文，对齐答题卡示例题「制陶材料」：材料核心 / 立意分层 / 亮点方向 / 失误情形 / 论据参考），只读展示；按需求不显示「评分维度」行 */
+          rubric: {
+              rows: [
+                  { k: '题型', v: '材料作文 · 满分 60 分' },
+                  { k: '材料核心', v: '核心不是泛谈效率高低或慢工细活，而是辨析：被效率省略的那些工序里，哪些是可替代的重复劳动，哪些是塑造人的不可替代之物，进而回答人在加速时代应当守住什么。' },
+                  { k: '立意分层', hint: '分数区间按满分 60 分折算，仅作审题立意参照', bands: [
+                      { name: '一类立意', range: '51-60 分', tier: '优秀 · 一类文水平',
+                        judge: '能区分「可省略的重复环节」与「不可省略的磨砺过程」，给出判断标准，并回应人在加速时代的位置。',
+                        points: [
+                            '效率压缩的是冗余环节，不应压缩人与事之间的深度联结',
+                            '过程的价值在于塑造人：亲身经历的磨砺不可外包与代劳',
+                            '进步的尺度不在快慢，而在是否知道什么必须亲历'
+                        ] },
+                      { name: '二类立意', range: '42-50 分', tier: '良好 · 二类文水平',
+                        judge: '准确围绕「效率与过程」立论，观点成立，但角度较常规、分析深度一般。',
+                        points: [
+                            '效率与匠心并重，快慢各有其用',
+                            '不可一味求快，要珍视过程本身的价值',
+                            '技术带来便利，也应保留必要的「慢」'
+                        ] },
+                      { name: '三类立意', range: '30-41 分', tier: '中等 · 三类文水平',
+                        judge: '与材料有实质关联，但只抓局部或只谈一端，未回应效率与过程的关系。',
+                        points: [
+                            '泛谈「慢工出细活」，效率语境基本退场',
+                            '只赞科技便利，未触及「被省略」的代价',
+                            '把材料压缩为「坚持」「专注」的励志话题'
+                        ] },
+                      { name: '四类立意', range: '0-29 分', tier: '较差 · 四类文水平',
+                        judge: '主体内容与材料核心无实质关联，仅贴关键词或另起炉灶。',
+                        points: [
+                            '通篇泛写传统文化传承，与制陶材料脱节',
+                            '只叙述某项技术的发明过程',
+                            '套作「勤奋铸就成功」一类常规模板'
+                        ] }
+                  ] },
+                  { k: '亮点方向', hint: '向上校准的可观察证据', ul: [
+                      '能界定「可省略的重复」与「不可省略的锤炼」，为效率划出边界',
+                      '由制陶延伸至技艺、教育、AI 创作，分析省略过程的具体后果',
+                      '能落到「人如何在加速中不被取代」，收束人的主体性',
+                      '能用对照结构展开论证，并在结尾形成观点呼应'
+                  ] },
+                  { k: '失误情形', hint: '本题特异性的失分问题', ul: [
+                      '只写「慢下来」，把效率当反面素材，未回应材料两面',
+                      '把「被省略的过程」偷换为「传统文化 / 匠心」，泛化套作',
+                      '例证只述不议，罗列工匠、非遗事例却不论省略的得失',
+                      '换角度后另起话题，主体段与制陶材料失去关联'
+                  ] },
+                  { k: '论据参考', hint: '素材方向及其论证用途', ul: [
+                      '3D 打印与手工榫卯、手抄经卷的对照，用于论证省略与不可省略的边界',
+                      'AI 一键生成与反复修改写作的对照，用于论证过程对创造者的塑造',
+                      '运动员枯燥重复训练、围棋复盘，用于说明「看似冗余」的环节如何内化为能力',
+                      '工业化预制菜与家常手工烹饪的对照，用于论证效率之外的情感与人际价值'
+                  ] }
+              ]
+          } }
     ],
     'HW-0822-MIX': [
-        { qid: 'q1', no: '21', subject: 'cn', qtype: 'cn_mini', genre: '微写作 · 推介语',
-          title: '班级拟举办「家乡文化名片」推介活动，请写一段 150 字左右的推介语。',
-          full: 10, wordReq: '150 字左右', wcBase: 160, baseRate: 72 },
+        { qid: 'q1', no: '21', subject: 'cn', qtype: 'cn_essay', genre: '材料作文',
+          title: '阅读下面的材料，根据要求写作。古人制陶，一坯之成，必经七十二手：揉泥、拉坯、修坯、施釉、入窑……每一道工序都不能省。今天，用 3D 打印制作一件形制相近的瓷器，只需几十分钟。有人说，这是效率的胜利；也有人说，被省略的那些工序里，藏着某种不可替代的东西。以上材料引发了你怎样的联想与思考？请写一篇文章。要求：选准角度，确定立意，明确文体，自拟标题；不要套作，不得抄袭；不得泄露个人信息；不少于 800 字。',
+          full: 60, wordReq: '不少于 800 字', wcBase: 850, baseRate: 68,
+          /* 结构化评分标准（语文作文，对齐答题卡示例题「制陶材料」：材料核心 / 立意分层 / 亮点方向 / 失误情形 / 论据参考），只读展示；按需求不显示「评分维度」行 */
+          rubric: {
+              rows: [
+                  { k: '题型', v: '材料作文 · 满分 60 分' },
+                  { k: '材料核心', v: '核心不是泛谈效率高低或慢工细活，而是辨析：被效率省略的那些工序里，哪些是可替代的重复劳动，哪些是塑造人的不可替代之物，进而回答人在加速时代应当守住什么。' },
+                  { k: '立意分层', hint: '分数区间按满分 60 分折算，仅作审题立意参照', bands: [
+                      { name: '一类立意', range: '51-60 分', tier: '优秀 · 一类文水平',
+                        judge: '能区分「可省略的重复环节」与「不可省略的磨砺过程」，给出判断标准，并回应人在加速时代的位置。',
+                        points: [
+                            '效率压缩的是冗余环节，不应压缩人与事之间的深度联结',
+                            '过程的价值在于塑造人：亲身经历的磨砺不可外包与代劳',
+                            '进步的尺度不在快慢，而在是否知道什么必须亲历'
+                        ] },
+                      { name: '二类立意', range: '42-50 分', tier: '良好 · 二类文水平',
+                        judge: '准确围绕「效率与过程」立论，观点成立，但角度较常规、分析深度一般。',
+                        points: [
+                            '效率与匠心并重，快慢各有其用',
+                            '不可一味求快，要珍视过程本身的价值',
+                            '技术带来便利，也应保留必要的「慢」'
+                        ] },
+                      { name: '三类立意', range: '30-41 分', tier: '中等 · 三类文水平',
+                        judge: '与材料有实质关联，但只抓局部或只谈一端，未回应效率与过程的关系。',
+                        points: [
+                            '泛谈「慢工出细活」，效率语境基本退场',
+                            '只赞科技便利，未触及「被省略」的代价',
+                            '把材料压缩为「坚持」「专注」的励志话题'
+                        ] },
+                      { name: '四类立意', range: '0-29 分', tier: '较差 · 四类文水平',
+                        judge: '主体内容与材料核心无实质关联，仅贴关键词或另起炉灶。',
+                        points: [
+                            '通篇泛写传统文化传承，与制陶材料脱节',
+                            '只叙述某项技术的发明过程',
+                            '套作「勤奋铸就成功」一类常规模板'
+                        ] }
+                  ] },
+                  { k: '亮点方向', hint: '向上校准的可观察证据', ul: [
+                      '能界定「可省略的重复」与「不可省略的锤炼」，为效率划出边界',
+                      '由制陶延伸至技艺、教育、AI 创作，分析省略过程的具体后果',
+                      '能落到「人如何在加速中不被取代」，收束人的主体性',
+                      '能用对照结构展开论证，并在结尾形成观点呼应'
+                  ] },
+                  { k: '失误情形', hint: '本题特异性的失分问题', ul: [
+                      '只写「慢下来」，把效率当反面素材，未回应材料两面',
+                      '把「被省略的过程」偷换为「传统文化 / 匠心」，泛化套作',
+                      '例证只述不议，罗列工匠、非遗事例却不论省略的得失',
+                      '换角度后另起话题，主体段与制陶材料失去关联'
+                  ] },
+                  { k: '论据参考', hint: '素材方向及其论证用途', ul: [
+                      '3D 打印与手工榫卯、手抄经卷的对照，用于论证省略与不可省略的边界',
+                      'AI 一键生成与反复修改写作的对照，用于论证过程对创造者的塑造',
+                      '运动员枯燥重复训练、围棋复盘，用于说明「看似冗余」的环节如何内化为能力',
+                      '工业化预制菜与家常手工烹饪的对照，用于论证效率之外的情感与人际价值'
+                  ] }
+              ]
+          } },
         { qid: 'q2', no: '22', subject: 'en', qtype: 'practical_writing', genre: '应用文写作 · 通知',
           title: '假定你是学生会主席李华，请写一则英语通知，邀请留学生代表参加中秋节文化体验活动。',
-          full: 15, wordReq: '80 词左右', wcBase: 85, baseRate: 69 }
+          full: 15, wordReq: '80 词左右', wcBase: 85, baseRate: 69,
+          rubric: {
+              rows: [
+                  { k: '题型', v: '应用文 · 通知 · 满分 15 分' },
+                  { k: '交际目的', v: '以学生会主席身份写一则英语通知，邀请留学生代表参加中秋节文化体验活动。' },
+                  { k: '内容要点', total: 6, points: [
+                      { t: '说明活动时间、地点与主题', s: 1.5,
+                        full: '写明活动的时间、地点及「中秋节文化体验」主题，信息完整准确',
+                        partial: '时间、地点、主题缺一项或表述含糊',
+                        none: '未说明活动的时间、地点与主题' },
+                      { t: '介绍活动内容（赏月、做月饼、中秋故事等）', s: 2,
+                        full: '具体介绍两项以上活动内容（如赏月、做月饼、讲中秋故事），细节清楚',
+                        partial: '只写一项活动，或只笼统说文化体验活动',
+                        none: '未介绍活动内容' },
+                      { t: '说明报名方式与参加要求', s: 1.5,
+                        full: '写明报名方式（如到学生会报名 / 短信报名）及截止时间或参加要求',
+                        partial: '只写报名方式或只写要求之一，或表述含糊',
+                        none: '未说明报名方式与参加要求' },
+                      { t: '表达欢迎并期待留学生代表参加', s: 1,
+                        full: '明确表达对留学生代表的欢迎，并期待他们积极参加',
+                        partial: '只有欢迎或只有期待之一',
+                        none: '未表达欢迎与期待' }
+                  ] },
+                  { k: '文体要素', v: '通知：标题 Notice、称呼 Dear international students、正文分段、落款 Student Union（格式项不计入要点分值）' }
+              ]
+          } },
+        { qid: 'q3', no: '23', subject: 'en', qtype: 'continuation', genre: '读后续写',
+          title: '阅读下面短文，根据所给情节与两段开头语续写，使之构成一篇完整的短文（突破自我主题）。',
+          full: 25, wordReq: '150 词左右', wcBase: 150, baseRate: 64,
+          /* 结构化评分标准（参考答题卡「续写 · 续写结构」8 要素：主要人物 / 核心冲突 / 情感基调 /
+             关键意象·词汇 / 题材要素 / 因果锚点 / 段首句1 / 段首句2），只读展示 */
+          rubric: {
+              rows: [
+                  { k: '题型', v: '续写 · 满分 25 分' },
+                  { sep: '续写结构' },
+                  { k: '主要人物', v: '小语（内向胆怯、学琴三年的学生），陈老师（音乐老师，耐心鼓励学生），校艺术节台下的同学与评委' },
+                  { k: '核心冲突', v: '校艺术节独奏前小语因紧张想放弃，候场时琴弦又突然绷断一根；她能否克服胆怯、重新拿起琴走上舞台完成演出' },
+                  { k: '情感基调', v: '紧张胆怯 → 被鼓励后的坚定 → 突破自我的感动与释然（温情、励志）' },
+                  { k: '关键意象·词汇', v: 'violin, broken string, backstage, deep breath, spotlight, applause, smiling eyes, courage' },
+                  { k: '题材要素', v: '校艺术节独奏候场；小语紧张到迈不开腿，练过数百遍的曲子却忘了第一个音；琴弦绷断，陈老师递上备用弦并轻声鼓励；她换好弦，深吸一口气走入聚光灯' },
+                  { k: '因果锚点', v: '小语紧张想放弃且琴弦绷断 → 陈老师递上备用弦、以「为你自己演奏」鼓励 → 小语想起老师的陪伴，深吸一口气登台 → 曲终全场掌声，她明白勇气不是不害怕，而是害怕时仍向前走' },
+                  { k: '段首句1', v: 'Standing backstage, Xiaoyu held the violin tightly and could not move her legs.' },
+                  { k: '段首句2', v: 'When the last note died away, the whole hall was silent for a moment, and then warm applause broke out.' }
+              ]
+          } }
     ]
 };
 function rpEssayQuestions(hwId) { return RP_ESSAY_HW[hwId] || []; }
@@ -2444,14 +2808,25 @@ var RP_EN_SYNTAX_POOL = [
         'Only in this way can we solve the problem.',
         'Only when we listen carefully can we learn fast.',
         'Only with clear goals can we keep moving forward.',
-        'Only after the rain stopped did the match begin.'] },
+        'Only after the rain stopped did the match begin.'],
+      notes: ['Only + 状语前置，can 提前构成部分倒装，突出实现目标的条件',
+        'Only + 方式状语前置，主句倒装强调解决问题的方式',
+        'Only when 从句置首，主句倒装凸显倾听与学习的关系',
+        'Only + with 短语置首倒装，突出清晰目标的作用',
+        'Only after 从句置首，主句用 did 倒装交代时间先后'] },
     { syntax_type: '主语从句',
       sents: ['It is universally acknowledged that perseverance leads to success.',
         'What we learn today will shape our tomorrow.',
         'That he finished the race alone impressed us all.',
         'Whatever we decide, we should stick to it.',
         'Whether he will come remains unknown to us.',
-        'Who made such a long speech remained a mystery.'] },
+        'Who made such a long speech remained a mystery.'],
+      notes: ['It 作形式主语，that 从句作真实主语，客观正式',
+        'what 引导主语从句，以从句作主语表达简洁有力',
+        'that 从句作主语，主语完整庄重',
+        'whatever 引导让步状语从句，强调无论决定如何都坚持',
+        'whether 引导主语从句，客观陈述不确定之事',
+        'who 引导主语从句，用陈述语序表达疑问内容'] },
     { syntax_type: 'not only 倒装',
       sents: ['Not only did he finish his homework, but he also helped his classmates.',
         'Not only does reading widen our view, but it also trains our mind.',
@@ -2460,7 +2835,15 @@ var RP_EN_SYNTAX_POOL = [
         'Not only did the students plant trees, but they also cleaned the river.',
         'Not only does exercise keep us fit, but it also relieves pressure.',
         'Not only had we waited, but we had also prepared well.',
-        'Not only will the course widen our choices, but it will also build skills.'] },
+        'Not only will the course widen our choices, but it will also build skills.'],
+      notes: ['Not only 置句首，前分句 did 倒装，递进强调两件事都做到',
+        'Not only 置句首引起部分倒装，递进说明阅读的双重益处',
+        'Not only 置首倒装，递进呈现雨造成的双重影响',
+        '情态动词 can 提前倒装，递进突出才艺全面',
+        'Not only 置首用 did 倒装，递进列举两项志愿行动',
+        'Not only 置首倒装，递进强调锻炼的双重作用',
+        'Not only 置首用 had 倒装，过去完成时递进表达先行准备',
+        'Not only 置首，will 提前倒装，递进展望课程收获'] },
     { syntax_type: '时间状语从句',
       sents: ['The moment I saw the result, I could not help crying.',
         'Whenever I feel lost, I turn to my diary.',
@@ -2469,13 +2852,26 @@ var RP_EN_SYNTAX_POOL = [
         'After the ceremony ended, we walked back together.',
         'While the rain was pouring, the class kept reading aloud.',
         'Since the project began, our team has met every Friday.',
-        'Until we finish the last question, we will not leave.'] },
+        'Until we finish the last question, we will not leave.'],
+      notes: ['the moment 引导时间状语从句，把情绪爆发点定在看到结果那一刻',
+        'whenever 引导时间状语从句，表达习惯性的情绪出口',
+        'as soon as 引导时间状语从句，紧接动作表现急切',
+        'Before I knew it 固定表达，配过去完成时突出时光飞逝',
+        'after 引导时间状语从句，交代事件先后顺序',
+        'while 引导时间状语从句，用进行时营造同时发生的场景',
+        'since 引导时间状语从句，主句用现在完成时表现持续至今',
+        'until 引导时间状语从句，强调坚持到最后一题'] },
     { syntax_type: '定语从句',
       sents: ['The teacher who taught me English is now working in Beijing.',
         'Those who persist will finally succeed.',
         'The book that changed my mind is still on my desk.',
         'A friend who listens is worth a hundred who advise.',
-        'The letters that he wrote reveal his true feelings.'] },
+        'The letters that he wrote reveal his true feelings.'],
+      notes: ['who 引导限制性定语从句，补充先行词 teacher 的身份',
+        'those who 结构用定语从句泛指坚持的人，格言式表达简洁有力',
+        'that 引导定语从句修饰 book，交代该书带来的影响',
+        '两个 who 定语从句形成对比，突出倾听比说教更可贵',
+        'that 引导定语从句修饰 letters，把信件与情感联系起来'] },
     { syntax_type: '让步倒装',
       sents: ['Hard as it was, we managed to get through it.',
         'Tired as we were, we finished the task on time.',
@@ -2485,7 +2881,16 @@ var RP_EN_SYNTAX_POOL = [
         'Cold as the water was, we jumped in together.',
         'Difficult as the task was, no one gave up.',
         'Late as it was, the library stayed open for us.',
-        'Simple as the plan looks, it works wonders.'] },
+        'Simple as the plan looks, it works wonders.'],
+      notes: ['形容词 Hard 提前，as 引导让步状语从句构成倒装',
+        '形容词 Tired 提前，as 倒装表达让步，突出坚持',
+        '表语 Young 提前，as 倒装让步，以年龄反衬沉稳',
+        '表语 Quiet 提前，as 倒装让步，形成静与欢呼的对照',
+        '表语 Busy 提前，as 倒装让步，突出仍来帮忙的情谊',
+        '表语 Cold 提前，as 倒装让步，表现不怕吃苦',
+        '表语 Difficult 提前，as 倒装让步，强调无人放弃',
+        '表语 Late 提前，as 倒装让步，凸显图书馆的暖心安排',
+        '表语 Simple 提前，as 倒装让步，以简单反衬效果'] },
     { syntax_type: '强调句',
       sents: ['It was my teacher\'s encouragement that lit up my confidence.',
         'It is the team that finally solved the problem.',
@@ -2493,13 +2898,25 @@ var RP_EN_SYNTAX_POOL = [
         'It is not talent but persistence that carries us far.',
         'It was in the library that I first read that book.',
         'It is our parents who deserve our deepest thanks.',
-        'It was a long night that changed my plan.'] },
+        'It was a long night that changed my plan.'],
+      notes: ['It was … that 强调句，突出老师鼓励的作用',
+        'It is … that 强调句，把功劳归于团队',
+        'It was … that 强调句，强调小细节成就特别的一天',
+        'It is … that 强调句叠加 not … but 结构，强调坚持而非天赋',
+        'It was … that 强调句，强调首次读到该书的地点',
+        'It is … who 强调句，把感谢的对象指向父母',
+        'It was … that 强调句，突出那个长夜带来的转折'] },
     { syntax_type: 'so 倒装',
       sents: ['So meaningful was the activity that everyone wanted to join again.',
         'So confident was she that she answered at once.',
         'So cold was the morning that we could hardly see the road.',
         'So excited were the children that they shouted at the top of their lungs.',
-        'So patient is our teacher that we never feel afraid to ask.'] },
+        'So patient is our teacher that we never feel afraid to ask.'],
+      notes: ['So + 表语提前，主句倒装并接 that 结果从句，强调活动意义',
+        'So + 表语提前构成倒装，so…that 突出自信与果断',
+        'So + 表语提前倒装，so…that 夸张呈现清晨的严寒',
+        'So + 表语提前倒装，so…that 强调孩子的兴奋',
+        'So + 表语提前倒装，so…that 表现老师的耐心'] },
     { syntax_type: '宾语从句',
       sents: ['I firmly believe that our efforts will pay off.',
         'She admitted that she had made a mistake.',
@@ -2507,13 +2924,25 @@ var RP_EN_SYNTAX_POOL = [
         'I wonder whether the plan will work in practice.',
         'Our monitor told us that the deadline had been moved.',
         'The teacher explained that the rule applied to everyone.',
-        'I remember that my grandmother told a similar story.'] },
+        'I remember that my grandmother told a similar story.'],
+      notes: ['that 引导宾语从句，内容完整，语气坚定',
+        '宾语从句用过去完成时，准确交代错误发生在承认之前',
+        'said 后接宾语从句，would 体现间接引语的时态呼应',
+        'whether 引导宾语从句，表达不确定的探究语气',
+        'told 接双宾语 + that 从句，过去完成时交代时限已变动',
+        'explained 后接 that 宾语从句，完整说明规则适用范围',
+        'remember 后接 that 从句，自然引出回忆内容'] },
     { syntax_type: '被动语态',
       sents: ['The task was finished ahead of schedule.',
         'Our suggestions were warmly received by the teachers.',
         'The classroom was cleaned by the duty group before lunch.',
         'The prize was presented to her by the headmaster.',
-        'The old bridge was repaired last winter.'] }
+        'The old bridge was repaired last winter.'],
+      notes: ['一般过去时的被动语态，强调任务被提前完成',
+        '被动语态 + by 短语，突出建议受到重视',
+        '被动语态交代教室被打扫的结果与施动者',
+        '被动语态 + 双介词，准确交代颁奖者与领奖者',
+        '被动语态陈述旧桥被修缮，突出动作承受者'] }
 ];
 /* ── 英语素材池：生动描写 ──
    description_type 为受控枚举：action 动作 / psychology 心理 / environment 环境 / dialogue 对话，
@@ -2531,7 +2960,19 @@ var RP_EN_DESC_POOL = [
         'She tore the paper into small pieces.',
         'He jumped onto the bike and rode away.',
         'She pressed the button and waited for the lift.',
-        'He dropped his bag and ran towards the classroom.'] },
+        'He dropped his bag and ran towards the classroom.'],
+      notes: ['dashed / seized 连续动词，动作迅捷有画面感',
+        'leapt 与 waved 连用，动作轻快连贯',
+        'bent down / tied … slowly 细写老人缓慢的动作',
+        'pushed open 与 stepped into 连写一连串动作',
+        'clenched / raised 动作有力，写出激昂情绪',
+        'picked up 与 hurried 表现轻快节奏',
+        'held tight / pulled up 具体呈现升旗动作',
+        'grabbed / swept 动作利落，人物形象鲜明',
+        'tore … into 具体动作，交代情绪与举动',
+        'jumped / rode away 两个动作写出离场情形',
+        'pressed / waited 日常动作真实自然',
+        'dropped / ran towards 写出急切进教室的动作'] },
     { description_type: 'psychology',
       sents: ['My heart hammered as I stepped onto the stage.',
         'A wave of relief washed over me at last.',
@@ -2546,7 +2987,21 @@ var RP_EN_DESC_POOL = [
         'Shame burned in my cheeks before I could say a word.',
         'A deep calm settled over me after the storm.',
         'I was torn between joy and disbelief.',
-        'Confidence warmed me from the inside that morning.'] },
+        'Confidence warmed me from the inside that morning.'],
+      notes: ['heart hammered 以心跳写紧张，配合 as 时间点',
+        'a wave of relief 比喻写如释重负',
+        'cold doubt / crept into 拟人化写疑虑悄然袭来',
+        'hope bloomed 以花开喻希望，形象温暖',
+        'a knot of worry 具象化写焦虑感',
+        'a rush of pride 写出骄傲瞬间涌起',
+        'fear seized 拟人写恐惧攫住自己',
+        'spirits lifted 写出情绪随雨停转好',
+        'bitter taste of failure 通感写失败滋味',
+        'curiosity tickled 拟人化写好奇心的撩拨',
+        'shame burned in my cheeks 以脸颊发烫写羞惭',
+        'calm settled over 写出风暴后内心安定',
+        'torn between 写两种情绪拉扯的矛盾',
+        'confidence warmed 以暖意写内心重拾自信'] },
     { description_type: 'environment',
       sents: ['Golden sunlight spilled across the quiet playground.',
         'Autumn wind rustled through the maple-lined path.',
@@ -2559,7 +3014,19 @@ var RP_EN_DESC_POOL = [
         'Fresh grass bent under the evening breeze.',
         'The classroom was flooded with pale winter light.',
         'Chimneys smoked quietly against the grey sky.',
-        'Cicadas sang loudly in the summer woods.'] },
+        'Cicadas sang loudly in the summer woods.'],
+      notes: ['sunlight spilled 写出阳光铺洒的静景',
+        'rustled through 拟声写秋风穿林',
+        'dawn light crept 拟人写晨光渐起',
+        'hummed with 以声写市集热闹',
+        'thin mist / drifted 写出湖面静谧氛围',
+        'drummed against 拟声写雨打窗',
+        'smelled of 以嗅觉写旧图书馆的年代感',
+        'flickered on 写路灯次第亮起，画面有动感',
+        'bent under 以草写晚风轻柔',
+        'flooded with 写阳光倾泻，空间明亮',
+        'smoked quietly / against 灰天写冬日炊烟',
+        'cicadas sang 以蝉鸣写夏日林间'] },
     { description_type: 'dialogue',
       sents: ['She said softly, "I would rather try again tomorrow."',
         'He shouted laughingly, "You made it!"',
@@ -2571,17 +3038,87 @@ var RP_EN_DESC_POOL = [
         '"We are almost there," grandpa said with a laugh.',
         '"Nobody is perfect," she said to comfort me.',
         '"Look at the stars!" cried the little boy excitedly.',
-        '"Who is willing to go first?" the teacher asked.'] }
+        '"Who is willing to go first?" the teacher asked.'],
+      notes: ['said softly 配直接引语，语气温柔可感',
+        'shouted laughingly 写欢呼语气，人物鲜活',
+        'smiled and said 动作 + 引语，写出老师的鼓励',
+        'whispered in my ear 写母亲耳语，画面亲近',
+        'replied at once 写脱口回应，语气干脆',
+        'promised with a smile 承诺配微笑，语气真诚',
+        'asked kindly 写班长温和劝说',
+        'said with a laugh 笑声配对话，氛围轻松',
+        'said to comfort me 交代说话目的，突出安慰',
+        'cried excitedly 写孩子惊喜的呼喊',
+        'asked 引出课堂提问，推动情节'] }
 ];
+/* ── 英语素材池：润色提升三类（对照学生智批报告 report.html 三个板块，字段对齐）──
+   ① 更多表达 polished（polished_sentences 五字段：original / basic_improvement / basic_note /
+      advanced_expression / advanced_note，basic / advanced 用 <b> 标改动，note 20 字内）
+   ② 内容提升 contentUp（content_improvements：type / original / improved / reason，type 为受控枚举）
+   ③ 逻辑提升 logicUp（logic_improvements：type / original / improved / reason，type 为受控枚举）
+   更多表达池给 35 条：与每班 35 人一一对应，rpEnEssayStu 按考号错位取条目，
+   保证同班学生的「原句 / 基础提升 / 高级表达」互不重复（对应真实数据中各生句子不同） */
 var RP_EN_POLISH_POOL = [
-    { original: 'I think it is good for us.', improved: 'From my perspective, it is undoubtedly beneficial to us.' },
-    { original: 'We should try our best to study.', improved: 'We are supposed to spare no effort to devote ourselves to study.' },
-    { original: 'I hope you can come.', improved: 'I would appreciate it if you could come.' },
-    { original: 'The activity was very interesting.', improved: 'The activity turned out to be fascinating and rewarding.' },
-    { original: 'Reading is useful.', improved: 'Reading is of great benefit to us.' },
-    { original: 'I was very nervous.', improved: 'I was overwhelmed by nervousness.' },
-    { original: 'We had a good time.', improved: 'We had a truly wonderful and unforgettable time.' },
-    { original: 'Thank you for your help.', improved: 'I am sincerely grateful for your generous help.' }
+    { original: 'I think it is good for us.', basic_improvement: 'I think it is <b>beneficial</b> to us.', basic_note: 'good 换为 beneficial', advanced_expression: 'From my perspective, it is <b>undoubtedly beneficial</b> to us.', advanced_note: 'think 换为高级表达，语气更正式' },
+    { original: 'We should try our best to study.', basic_improvement: 'We should <b>make every effort</b> to study.', basic_note: 'try our best 换为 make every effort', advanced_expression: 'We <b>are supposed to spare no effort</b> to study.', advanced_note: 'spare no effort 更凝练有力' },
+    { original: 'I hope you can come.', basic_improvement: 'I <b>hope that</b> you can come.', basic_note: '补出宾语从句引导词 that', advanced_expression: 'I would <b>appreciate it if you could</b> come.', advanced_note: '委婉表达期待，更正式' },
+    { original: 'The activity was very interesting.', basic_improvement: 'The activity was <b>quite interesting</b>.', basic_note: 'very 换为 quite，语气更书面', advanced_expression: 'The activity <b>turned out to be fascinating and rewarding</b>.', advanced_note: '具体评价替代笼统 interesting' },
+    { original: 'Reading is useful.', basic_improvement: 'Reading is <b>helpful</b> to us.', basic_note: 'useful 换为 helpful', advanced_expression: 'Reading is <b>of great benefit</b> to us.', advanced_note: 'be of + 名词结构更书面' },
+    { original: 'I was very nervous.', basic_improvement: 'I was <b>very anxious</b>.', basic_note: 'nervous 换为 anxious', advanced_expression: 'I was <b>overwhelmed by nervousness</b>.', advanced_note: 'very + 形容词改为动词短语' },
+    { original: 'We had a good time.', basic_improvement: 'We had a <b>wonderful time</b>.', basic_note: 'good 换为 wonderful', advanced_expression: 'We had a <b>truly memorable time</b>.', advanced_note: '具体化评价，记忆点更强' },
+    { original: 'Thank you for your help.', basic_improvement: 'Thank you for <b>helping me</b>.', basic_note: '名词改动名词，表达更直接', advanced_expression: 'I am <b>sincerely grateful</b> for your <b>generous help</b>.', advanced_note: '加入副词与形容词，态度更诚恳' },
+    { original: 'I am writing to tell you something.', basic_improvement: 'I am writing to <b>share some advice with</b> you.', basic_note: '笼统开头改为明确目的', advanced_expression: 'I am writing to <b>offer some practical suggestions</b>, which I hope will be of use to you.', advanced_note: '补出目的与作用，开头更完整' },
+    { original: 'The activity will begin at 9 a.m.', basic_improvement: 'The activity will <b>take place</b> at 9 a.m.', basic_note: 'begin 换为 take place，更地道', advanced_expression: 'The activity will <b>take place from 9 a.m. to 11 a.m.</b>', advanced_note: '补全时间区间，信息更完整' },
+    { original: 'There will be many activities.', basic_improvement: 'There will be <b>various</b> activities.', basic_note: 'many 换为 various', advanced_expression: 'There will be <b>a wide variety of activities</b>, ranging from games to performances.', advanced_note: '升级表达并补充举例' },
+    { original: 'You can join our club.', basic_improvement: 'You can <b>join our club as a member</b>.', basic_note: '补 as a member，身份更明确', advanced_expression: 'You are <b>welcome to sign up for</b> our club.', advanced_note: '改为邀请句式，语气更热情' },
+    { original: 'Please come on time.', basic_improvement: 'Please come on time <b>as required</b>.', basic_note: '补出要求，语气更明确', advanced_expression: 'Please <b>make sure</b> you arrive on time, <b>or we will miss the opening part</b>.', advanced_note: '补入后果，要求更清楚' },
+    { original: 'I am looking forward to your reply.', basic_improvement: 'I am looking forward to <b>hearing from you</b>.', basic_note: 'reply 换为 hearing from you', advanced_expression: 'I would <b>appreciate it if</b> you could reply soon, and I am looking forward to hearing from you.', advanced_note: '融合感谢句式，收束更礼貌' },
+    { original: 'The teacher gave me a lot of help.', basic_improvement: 'The teacher gave me <b>a great deal of help</b>.', basic_note: 'a lot of 换为 a great deal of', advanced_expression: 'The teacher <b>was of great help to me</b>.', advanced_note: 'be of + 名词表达受益' },
+    { original: 'We should protect the environment.', basic_improvement: 'We should protect <b>our environment</b>.', basic_note: '补 our，范围更具体', advanced_expression: 'It is our duty to <b>take action to protect</b> the environment.', advanced_note: '用 It is our duty 强调责任' },
+    { original: 'He was very tired.', basic_improvement: 'He was <b>completely exhausted</b>.', basic_note: 'very tired 换为 exhausted', advanced_expression: '<b>So exhausted was he that</b> he fell asleep at once.', advanced_note: '倒装结构，突出疲惫程度' },
+    { original: 'She was very happy.', basic_improvement: 'She was <b>really delighted</b>.', basic_note: 'very happy 换为 delighted', advanced_expression: '<b>A warm wave of joy swept over her</b>, and she could hardly hold back her smile.', advanced_note: '以具体感受写高兴，更生动' },
+    { original: 'The room was very noisy.', basic_improvement: 'The room was <b>quite noisy</b>.', basic_note: 'very 换为 quite', advanced_expression: '<b>Laughter and footsteps filled the room</b>, warm and lively.', advanced_note: '用听觉细节替代笼统评价' },
+    { original: 'I didn\'t know what to do.', basic_improvement: 'I <b>had no idea</b> what to do.', basic_note: 'didn\'t know 换为 had no idea', advanced_expression: 'I <b>stood there frozen</b>, not knowing what to do next.', advanced_note: '补入动作细节，情境更真实' },
+    { original: 'Then I saw a little boy.', basic_improvement: 'Then I <b>noticed</b> a little boy.', basic_note: 'saw 换为 noticed，更精准', advanced_expression: 'Then <b>out of the corner of my eye</b>, I noticed a little boy.', advanced_note: '补入视角描写，画面更生动' },
+    { original: 'He helped me a lot.', basic_improvement: 'He <b>offered me great help</b>.', basic_note: 'helped me a lot 改写更正式', advanced_expression: 'He <b>spared no effort to help me out of trouble</b>.', advanced_note: 'spare no effort 语气更强' },
+    { original: 'I was very thankful to him.', basic_improvement: 'I was <b>truly grateful</b> to him.', basic_note: 'very thankful 换为 truly grateful', advanced_expression: '<b>Tears of gratitude welled up in my eyes</b> as I thanked him.', advanced_note: '以神态描写表达感激' },
+    { original: 'We should work together.', basic_improvement: 'We should work together <b>as a team</b>.', basic_note: '补 as a team，语义更具体', advanced_expression: 'We should <b>join hands and make joint efforts</b> to solve the problem.', advanced_note: '并列短语更有号召力' },
+    { original: 'I learned a lot from this activity.', basic_improvement: 'I <b>gained a lot</b> from this activity.', basic_note: 'learned 换为 gained，搭配更准', advanced_expression: 'This activity <b>left a deep impression on me</b> and taught me a lesson I will never forget.', advanced_note: '改物作主语，表达更有回味' },
+    { original: 'The story was very moving.', basic_improvement: 'The story was <b>deeply moving</b>.', basic_note: 'very 换为 deeply，搭配更地道', advanced_expression: '<b>So moving was the story that</b> tears rolled down my cheeks.', advanced_note: '倒装加细节，感染力更强' },
+    { original: 'It was a rainy day.', basic_improvement: 'It was a <b>heavy rainy day</b>.', basic_note: '补 heavy，强化雨势', advanced_expression: '<b>The rain poured down</b>, drumming on the roof like a hurried song.', advanced_note: '拟声拟态，环境描写更生动' },
+    { original: 'I decided to help him.', basic_improvement: 'I <b>made up my mind</b> to help him.', basic_note: 'decided 换为 made up my mind', advanced_expression: '<b>Without hesitation</b>, I <b>stepped forward</b> to give him a hand.', advanced_note: '补入动作与态度，更果敢' },
+    { original: 'We finally finished the work.', basic_improvement: 'We <b>finally managed to finish</b> the work.', basic_note: 'finished 换为 managed to finish', advanced_expression: '<b>It was with great relief that</b> we finally finished the work.', advanced_note: '强调句突出如释重负' },
+    { original: 'He smiled and said thanks.', basic_improvement: 'He <b>smiled warmly and thanked me</b>.', basic_note: 'said thanks 换为 thanked me', advanced_expression: 'He <b>grinned from ear to ear</b> and thanked me again and again.', advanced_note: '表情描写更生动' },
+    { original: 'We arrived at the school gate at 8.', basic_improvement: 'We arrived at the school gate at <b>8 o\'clock</b>.', basic_note: '补全 o\'clock，表达更规范', advanced_expression: 'We <b>gathered at the school gate at 8 o\'clock sharp</b>, ready to set off.', advanced_note: '补入集合动作与状态' },
+    { original: 'I think this activity is meaningful.', basic_improvement: 'I think this activity is <b>very meaningful</b>.', basic_note: '补 very，强化评价', advanced_expression: '<b>In my view</b>, this activity is <b>of great significance</b>.', advanced_note: 'be of + 名词，评价更高级' },
+    { original: 'At last, we took a photo together.', basic_improvement: 'At last, we took a <b>group photo</b> together.', basic_note: 'a photo 换为 a group photo', advanced_expression: '<b>Before leaving</b>, we <b>gathered together for a group photo</b> to record the unforgettable day.', advanced_note: '补时间与目的，收尾更有画面' },
+    { original: 'You should take part in more activities.', basic_improvement: 'You should take part in more <b>school activities</b>.', basic_note: '补 school，范围更明确', advanced_expression: 'You <b>are supposed to get actively involved in</b> more school activities.', advanced_note: 'get involved in 更地道' },
+    { original: 'The party was very successful.', basic_improvement: 'The party was <b>a great success</b>.', basic_note: 'very successful 换为 a great success', advanced_expression: 'The party <b>turned out to be a great success</b>, <b>leaving everyone a lasting memory</b>.', advanced_note: '补结果状语，评价更完整' }
+];
+/* 内容提升素材池（续写类 content_improvements）：type 为受控枚举，按固定顺序展示 */
+var RP_EN_CONTENT_POOL = [
+    { type: '细节丰富', original: 'We did many things together.', improved: 'We worked out the plan, shared the tasks and sorted the materials together.', reason: '把概括动作拆成具体步骤，画面更清晰' },
+    { type: '细节丰富', original: 'The place was very lively.', improved: 'Laughter, footsteps and a warm burst of applause filled the hall.', reason: '用听觉细节写热闹，避免空泛评价' },
+    { type: '细节丰富', original: 'She was very kind.', improved: 'She knelt down, patted my shoulder and told me not to worry.', reason: '以动作代替直接评价，人物更真实' },
+    { type: '情感深化', original: 'I was very moved.', improved: 'My eyes stung with tears, and for the first time I truly understood what it meant to be cared for.', reason: '写出情绪层次与内心感悟，感染力更强' },
+    { type: '情感深化', original: 'I felt very happy.', improved: 'A warm wave of joy swept over me, and I could hardly hold back my smile.', reason: '用具体感受写高兴，避免直接贴情绪标签' },
+    { type: '情感深化', original: 'He was afraid.', improved: 'Fear tightened around his heart, and his fingers trembled on the cold handle.', reason: '身体反应与动作结合，情绪更可感' },
+    { type: '结尾升华', original: 'Then we went home happily.', improved: 'On the way home, the evening light lay on the street, and I realized that a small kindness can light up a whole day.', reason: '由事件落到感悟，结尾与主题呼应' },
+    { type: '结尾升华', original: 'Finally, the activity ended.', improved: 'When the activity finally ended, the room was tidier than before, but each of us carried something warmer away.', reason: '以画面收束并点明主题，留有回味' },
+    { type: '情节推进', original: 'Then something happened.', improved: 'Just as I was about to give up, a faint sound behind the door drew my eyes back.', reason: '用悬念引出转折，推动情节向前' },
+    { type: '情节推进', original: 'We talked for a long time.', improved: 'The more we talked, the clearer the plan became, until we finally agreed to start the next morning.', reason: '对话转化为行动承诺，推进到下一步' }
+];
+/* 逻辑提升素材池（应用文类 logic_improvements）：type 为受控枚举，按固定顺序展示 */
+var RP_EN_LOGIC_POOL = [
+    { type: '逻辑衔接词', original: 'We should read more books. We can improve our writing.', improved: 'We should read more books; in this way, we can gradually improve our writing.', reason: '补入 in this way，点明因果推进关系' },
+    { type: '逻辑衔接词', original: 'The activity was tiring. We all thought it was meaningful.', improved: 'The activity was tiring; nevertheless, we all thought it was meaningful.', reason: '用 nevertheless 明确转折，前后对比更清楚' },
+    { type: '逻辑衔接词', original: 'We can take a bus. We can also walk there.', improved: 'We can take a bus; besides, walking there is another option.', reason: '用 besides 引出并列补充，层次分明' },
+    { type: '逻辑衔接词', original: 'Please come on time. We will have no time to wait.', improved: 'Please come on time; otherwise, we will miss the opening part.', reason: '用 otherwise 交代后果，要求更明确' },
+    { type: '逻辑衔接词', original: 'First, we will listen to a talk. Second, we will work in groups. Third, we will give a report.', improved: 'To begin with, we will listen to a talk; then we will work in groups; finally, we will give a report.', reason: '衔接词多样化并合并对等短句，行文更连贯' },
+    { type: '句意衔接', original: 'I am looking forward to your reply.', improved: 'Knowing what you think would mean a lot to me, so I am looking forward to your reply.', reason: '承接上文并回应对方，句意过渡自然' },
+    { type: '句意衔接', original: 'This is my advice. I hope it is helpful.', improved: 'That is what I have learned from my own experience; I do hope it will be of some help to you.', reason: '补出建议的来源与态度，上下文衔接更紧' },
+    { type: '句意衔接', original: 'The activity will help you a lot.', improved: 'As mentioned above, the activity will offer you a chance to learn more, which will help you a lot.', reason: '回指前文要点并交代原因，句间逻辑更完整' },
+    { type: '句意衔接', original: 'I am writing to tell you something.', improved: 'I am writing to share some advice with you, and I hope it will be of practical use.', reason: '把笼统开头改为明确的交际目的，直接关联正文' }
 ];
 /* ── 英语素材池：整篇范文（原稿段 → 润色后段 成对）
    每题给「开头 / 主体 / 结尾」三组段落素材：o = 该生原稿句，p = 润色后句。
@@ -2636,6 +3173,32 @@ var RP_EN_ESSAY_POOL = {
               p: 'Please let me know at your earliest convenience if you are available, for I am looking forward to your early reply.' },
             { o: 'Looking forward to your coming, and thank you for your support.',
               p: 'I am looking forward to your presence, and thank you in advance for your support.' }
+        ]
+    },
+    q3: {
+        title: 'A Brave Note on the Stage',
+        bodyN: 3,
+        open: [
+            { o: 'Xiaoyu was a quiet girl who had played the violin for three years. She always practised alone in the music room after school and had never played for more than three people.',
+              p: 'Xiaoyu was a quiet girl who had been playing the violin for three years. She always practised alone in the music room after school and had never performed before more than three people.' },
+            { o: 'The school art festival was coming, and Ms. Chen, her music teacher, chose Xiaoyu to play a solo in the school hall. Xiaoyu agreed, but her hands began to shake as soon as she thought of the big stage.',
+              p: 'With the school art festival approaching, Ms. Chen, her music teacher, chose Xiaoyu to give a solo performance in the school hall. Xiaoyu agreed, yet her hands began to tremble at the very thought of the big stage.' }
+        ],
+        body: [
+            { o: 'She had practised the piece hundreds of times, but now she could not remember the first note. Tears came to her eyes.',
+              p: 'She had practised the piece hundreds of times, yet now she could not even recall the first note. Tears welled up in her eyes.' },
+            { o: 'Ms. Chen walked over quietly and put a new string into her hand. "Take a deep breath. Just play for yourself," she said softly.',
+              p: 'Ms. Chen came over quietly and put a new string into her hand. "Take a deep breath and just play for yourself," she said softly.' },
+            { o: 'Xiaoyu looked into her teacher\'s smiling eyes and remembered the many afternoons they had spent together in the music room.',
+              p: 'Looking into her teacher\'s smiling eyes, Xiaoyu recalled the many afternoons they had spent together in the music room.' },
+            { o: 'She changed the string with trembling fingers, put the violin on her shoulder and walked slowly onto the stage under the bright spotlight.',
+              p: 'With trembling fingers she changed the string, rested the violin on her shoulder and walked slowly onto the stage into the bright spotlight.' }
+        ],
+        end: [
+            { o: 'Xiaoyu bowed to the audience, and Ms. Chen gave her a thumbs-up from the side of the stage. Since that day, she has never been afraid of the stage again.',
+              p: 'Xiaoyu bowed to the audience while Ms. Chen gave her a thumbs-up from the side of the stage. Ever since that day, she has never been afraid of the stage again.' },
+            { o: 'She knew that courage is not the absence of fear, but moving forward even when you are afraid. The violin in her hands felt warm.',
+              p: 'She came to understand that courage is not the absence of fear, but the decision to move forward despite it. The violin in her hands felt warm.' }
         ]
     },
     q12: {
@@ -2735,14 +3298,14 @@ var RP_CN_ANNO_POOL = [
     { type: 'structure_issue', text: '结构问题：分论点顺序混乱，递进关系不成立' },
     { type: 'structure_issue', text: '结构问题：开头与结尾观点不一致，首尾脱节' },
     { type: 'structure_issue', text: '结构问题：中间论证段落忽长忽短，节奏失衡' },
-    { type: 'shallow_theme', text: '立意肤浅：止步于个人得失，未升华至青年责任' },
-    { type: 'shallow_theme', text: '立意肤浅：结尾空喊口号，缺少真情实感' },
-    { type: 'shallow_theme', text: '立意肤浅：仅罗列现象，未挖掘背后原因' },
-    { type: 'shallow_theme', text: '立意肤浅：对「躺平」现象一味否定，缺乏辩证思考' },
+    { type: 'shallow_theme', text: '立意肤浅：只写「慢下来」，把效率当反面素材，未回应材料两面' },
+    { type: 'shallow_theme', text: '立意肤浅：把「被省略的工序」偷换为「传统文化 / 匠心」，泛化套作' },
+    { type: 'shallow_theme', text: '立意肤浅：只贴「匠心」标签，未辨析哪些工序可省、哪些不可省' },
+    { type: 'shallow_theme', text: '立意肤浅：结尾空喊「守住匠心」口号，缺少现实观照' },
+    { type: 'shallow_theme', text: '立意肤浅：仅罗列工匠事迹，未讨论省略与保留的边界' },
+    { type: 'shallow_theme', text: '立意肤浅：对效率一味否定，缺乏辩证思考' },
     { type: 'shallow_theme', text: '立意肤浅：立意停留在「坚持很重要」的表层' },
-    { type: 'shallow_theme', text: '立意肤浅：未联系青年身份与时代背景展开' },
-    { type: 'shallow_theme', text: '立意肤浅：把「个性」简单等同于「标新立异」' },
-    { type: 'shallow_theme', text: '立意肤浅：仅停留在道德说教，缺少现实观照' },
+    { type: 'shallow_theme', text: '立意肤浅：未回应「人在加速时代应当守住什么」的核心追问' },
     { type: 'weak_argument', text: '论据不足：第二分论点仅一例且素材较陈旧' },
     { type: 'weak_argument', text: '论据不足：论据与分论点脱节，无法支撑观点' },
     { type: 'weak_argument', text: '论据不足：反复使用爱迪生、牛顿等陈旧素材' },
@@ -2754,30 +3317,66 @@ var RP_CN_ANNO_POOL = [
     /* 亮点带 label：与个人报告 annotations 中 highlight 的「标签 + 评语」结构一致。
        班级汇总只按 label 分类型标签（如「排比起势」），标签内逐条列出，
        每条评语各挂一位来源学生，不做跨学生归并 */
-    { type: 'highlight', label: '排比起势', text: '开篇以四首单元诗歌的核心意象构成排比，紧扣单元要求，入题迅速' },
-    { type: 'highlight', label: '立意扣题', text: '中心论点紧扣「青春的力量」，全文无游离段落' },
-    { type: 'highlight', label: '首尾呼应', text: '结尾回扣「青春之力，磅礴强劲」，结构闭合' },
-    { type: 'highlight', label: '引用贴切', text: '化用《沁园春·长沙》「挥斥方遒」，贴合青年意气' },
-    { type: 'highlight', label: '素材鲜活', text: '由「东方红一号」串到当代航天，素材有时代感' },
-    { type: 'highlight', label: '语言典雅', text: '「披荆斩棘」「勇立潮头」等成语使用得当，书面语色彩浓' },
-    { type: 'highlight', label: '论证有力', text: '以五四革新为据，事例与分论点咬合紧密' },
-    { type: 'highlight', label: '细节传神', text: '写青年科研团队连夜攻关，画面可感' },
-    { type: 'highlight', label: '思辨见长', text: '辨析「外放锋芒」与「内守定力」，不止于并列罗列' },
+    { type: 'highlight', label: '对照开篇', text: '以制陶七十二手与 3D 打印对照开篇，材料两面回应完整' },
+    { type: 'highlight', label: '立意扣题', text: '中心论点紧扣「被省略的工序里藏着不可替代之物」，全文无游离段落' },
+    { type: 'highlight', label: '首尾呼应', text: '结尾回扣「工序背后是人的成长」，结构闭合' },
+    { type: 'highlight', label: '引用贴切', text: '化用「玉不琢，不成器」，贴合磨砺塑造人的论点' },
+    { type: 'highlight', label: '素材鲜活', text: '由手工榫卯写到 AI 一键生成，素材贴近当下' },
+    { type: 'highlight', label: '语言典雅', text: '「删繁就简」「千锤百炼」等成语使用得当，书面语色彩浓' },
+    { type: 'highlight', label: '论证有力', text: '以手抄经卷与印刷本对照为据，事例与分论点咬合紧密' },
+    { type: 'highlight', label: '细节传神', text: '写拉坯、修坯的工序细节，画面可感' },
+    { type: 'highlight', label: '思辨见长', text: '辨析「可省略的重复」与「不可省略的磨砺」，不止于并列罗列' },
     { type: 'highlight', label: '结构清晰', text: '分论点独立成段，段首句式整齐，脉络一目了然' }
 ];
 var RP_CN_POLISH_POOL = [
-    { original: '青春很美好，我们要珍惜。', polished: '青春如朝露，转瞬即逝，唯有珍视方能不负韶华。', method: '比喻润色' },
-    { original: '坚持就是胜利。', polished: '滴水穿石，非一日之功；绳锯木断，乃恒久之力。', method: '化用名言' },
-    { original: '他学习很努力。', polished: '他焚膏继晷、手不释卷，于书山学海中笃行不怠。', method: '成语叠加' },
-    { original: '家乡的变化很大。', polished: '家乡旧貌换新颜：青砖黛瓦间，尽是时代跃动的脉搏。', method: '形象描写' },
-    { original: '我们要勇敢面对困难。', polished: '惟其艰难，方显勇毅；惟其磨砺，始得玉成。', method: '整句对仗' },
-    { original: '这件事让我很难忘。', polished: '那幕情景如烙印般镌刻心底，历久弥新。', method: '比喻润色' }
+    { original: '制陶的工序很多，每一步都很重要。', polished: '一坯之成，必经七十二手：揉泥、拉坯、修坯、施釉、入窑，缺一则器不成。', method: '铺陈细节' },
+    { original: '效率高不一定好。', polished: '效率压缩了时间，却未必压缩得了人与事之间的深度联结。', method: '转折思辨' },
+    { original: '我们要认真做事。', polished: '凡成器者，皆于细处下笨功夫；凡成事者，皆于难处见真章。', method: '整句对仗' },
+    { original: '技术很方便。', polished: '技术一步跨过了数十道工序，却也悄然带走了手感、耐心与那一缕窑火的温度。', method: '形象描写' },
+    { original: '省略的工序很重要。', polished: '被省略的从来不是工序本身，而是工序沉淀在人身上的一切。', method: '层层递进' },
+    { original: '我们要守住自己的东西。', polished: '流水线可以复制器形，却复制不了一个人在千百次重复中被塑造的眼与手。', method: '比喻润色' }
 ];
 /* 语文个人报告「写作素材库 · 素材推荐」池（title ≤10 字、description 20-50 字，须真实准确），
    班级报告模块 6「作文素材推荐」由各生该字段汇总去重得到 */
 /* 语文个人报告「写作素材库」的成语与名言池（与学生报告 idioms / quotes 字段同形），
-   班级报告模块 6「作文素材推荐」按成语 / 名言 / 素材三类分别汇总去重 */
+   班级报告模块 6「作文素材推荐」按推荐标题 / 成语 / 名言 / 素材四类分别汇总去重 */
 var RP_CN_IDIOM_POOL = ['持之以恒', '水滴石穿', '厚积薄发', '砥砺前行', '不负韶华', '自强不息', '脚踏实地', '矢志不渝', '精益求精', '迎难而上', '笃行不怠', '百折不挠', '锲而不舍', '乘风破浪', '奋发图强', '玉汝于成'];
+/* 成语释义与例句（个人报告 idioms 字段只存词条文本，班级报告「作文素材推荐」按词条补齐释义与例句；
+   例句须含该成语本身，便于学生看清用法语境；值为 [释义, 例句]） */
+var RP_CN_IDIOM_INFO = {
+    '持之以恒': ['长久地坚持下去。', '学习如逆水行舟，唯有持之以恒，方能积跬步以至千里。'],
+    '水滴石穿': ['水不断滴落能穿透岩石，比喻力量虽小，只要坚持不懈就能取得成功。', '科研攻关没有捷径，唯有水滴石穿的韧劲，才能啃下硬骨头。'],
+    '厚积薄发': ['大量积累、少量释放，形容基础深厚方能有所作为。', '张桂梅数十年扎根山区的坚守，正是厚积薄发的生动注脚。'],
+    '砥砺前行': ['在磨炼中奋勇前进。', '面对未知的挑战，新时代青年当以奋斗之姿砥砺前行。'],
+    '不负韶华': ['不辜负美好的青春年华。', '唯有把个人理想融入时代洪流，方能不负韶华、不负时代。'],
+    '自强不息': ['自己努力向上，永不懈怠。', '从两弹一星到载人航天，一代代科研人自强不息，铸就大国重器。'],
+    '脚踏实地': ['形容做事认真踏实，一步一个脚印。', '仰望星空的同时更要脚踏实地，把每一个目标落到日常行动中。'],
+    '矢志不渝': ['立下志向就坚定不移，绝不改变。', '南仁东矢志不渝地奔走二十二年，终让中国天眼傲立群山。'],
+    '精益求精': ['已经很好了还要求更好。', '大国工匠对每个零件都精益求精，于毫厘之间见真章。'],
+    '迎难而上': ['面对困难主动挑战，不逃避。', '青年科研团队迎难而上，在一次次失败中逼近真相。'],
+    '笃行不怠': ['踏踏实实地践行，毫不懈怠。', '从课堂到田野，青年学子笃行不怠，把论文写在祖国大地上。'],
+    '百折不挠': ['无论受到多少挫折都不退缩。', '司马迁百折不挠，于逆境中写就史家绝唱《史记》。'],
+    '锲而不舍': ['不停地雕刻，比喻有恒心、有毅力。', '钟扬锲而不舍地行走高原十六年，为人类留下千万粒种子。'],
+    '乘风破浪': ['比喻不畏艰险，奋勇向前。', '站在新的历史起点，吾辈当乘风破浪，直挂云帆济沧海。'],
+    '奋发图强': ['振作精神，努力谋求强盛。', '落后就要挨打的历史警示我们：唯有奋发图强，方能立于不败之地。'],
+    '玉汝于成': ['像打磨玉石那样，在艰难中助你成功。', '艰难困苦，玉汝于成，挫折恰是磨砺意志的最好课堂。']
+};
+/* 语文个人报告「写作素材库 · 标题优化建议」池（title ≤16 字含书名号、note ≤15 字），
+   班级报告模块 6「作文素材推荐」按标题正文去重汇总推荐人数 */
+var RP_CN_TITLE_REC_POOL = [
+    { title: '《被省略的工序》', note: '凝练核心，直指材料' },
+    { title: '《效率之外》', note: '言简意赅，引人深思' },
+    { title: '《不可省略的磨砺》', note: '观点鲜明，紧扣材料' },
+    { title: '《快与慢之间》', note: '对照设题，留有余地' },
+    { title: '《器以载道，人以成器》', note: '对仗工整，寓意深远' },
+    { title: '《被压缩的与被保住的》', note: '对举结构，指向清晰' },
+    { title: '《有些路，机器替不了》', note: '口语入题，亲切有力' },
+    { title: '《让工艺回到「一双手」》', note: '意象具体，画面感强' },
+    { title: '《工序背后是人》', note: '短句凝练，落点明确' },
+    { title: '《以过程塑人》', note: '思辨色彩，观点独到' },
+    { title: '《效率时代，守住亲历》', note: '扣住时代，指向担当' },
+    { title: '《慢工与快器》', note: '对比鲜明，简洁有力' }
+];
 var RP_CN_QUOTE_POOL = [
     { content: '天行健，君子以自强不息。', author: '《周易》' },
     { content: '路漫漫其修远兮，吾将上下而求索。', author: '屈原' },
@@ -2789,28 +3388,28 @@ var RP_CN_QUOTE_POOL = [
     { content: '宝剑锋从磨砺出，梅花香自苦寒来。', author: '《警世贤文》' }
 ];
 var RP_CN_MAT_REC_POOL = [
-    { title: '愚公移山', description: '愚公带领家人持续开山移土，以长期行动追逐遥远目标，说明理想与坚持的关系。' },
-    { title: '滴水穿石', description: '水滴靠长期持续作用穿透岩石，说明远大目标需要稳定持久的日常行动。' },
-    { title: '苏炳添', description: '苏炳添年过三十仍突破亚洲百米纪录，以科学训练与高度自律诠释坚持的力量。' },
-    { title: '樊锦诗', description: '樊锦诗扎根敦煌五十余年，守护莫高窟并推动数字敦煌建设，体现坚守与担当。' },
-    { title: '黄文秀', description: '黄文秀研究生毕业后回乡驻村，把青春献给脱贫攻坚一线，诠释青年担当。' },
-    { title: '钟扬', description: '钟扬在青藏高原收集上千万粒种子，为生物多样性保护默默奔走近十六年。' },
-    { title: '南仁东', description: '南仁东用二十二年主持「中国天眼」建设，从选址到落成，诠释执着与专注。' },
-    { title: '张桂梅', description: '张桂梅扎根山区创办免费女子高中，帮助近两千名女孩走出大山，用坚守改变命运。' },
-    { title: '屠呦呦', description: '屠呦呦团队翻阅古籍、反复实验提取青蒿素，体现传统智慧与现代科研的结合。' },
-    { title: '钱学森', description: '钱学森放弃国外优厚条件毅然归国，投身国防科研事业，彰显深厚的家国情怀。' },
-    { title: '司马迁', description: '司马迁忍辱负重发愤著书，终成《史记》，以坚韧意志铸就史家之绝唱。' },
-    { title: '苏轼', description: '苏轼屡遭贬谪仍旷达自适，在黄州写下《赤壁赋》，展现逆境中的精神超越。' }
+    { title: '景德镇制瓷', description: '景德镇手工制瓷须经拉坯、利坯、施釉、画坯、烧窑数十道工序，一件成品常需数月等待。' },
+    { title: '王津修钟表', description: '故宫钟表修复师王津修复古钟表数十年，一座旧钟常需数月，逐个零件清洗校正方能重新走动。' },
+    { title: '榫卯结构', description: '传统木构以榫卯咬合，不靠一钉一铁；手工凿卯的功夫，恰是机器标准件难以替代的部分。' },
+    { title: '屠呦呦', description: '屠呦呦团队筛选两千多个方药、历经一百九十次失败才提取出青蒿素，试错的每一环都不可跳过。' },
+    { title: '苏炳添', description: '苏炳添把起跑动作拆成几十个细节，日复一日重复练习，枯燥的动作最终内化为赛场上的爆发。' },
+    { title: '钟扬', description: '钟扬在青藏高原采集上千万粒种子，十六年如一日，看似重复的采集托起了生物多样性保护的根基。' },
+    { title: '樊锦诗', description: '樊锦诗守护莫高窟五十余年，从亲手测绘到推动「数字敦煌」，她始终守在洞窟现场。' },
+    { title: '故宫文物修复', description: '故宫文物修复师修复一件器物常需数月，清洗、拼接、补配、做旧，每一步都讲「修旧如旧」。' },
+    { title: 'AI 一键生成', description: 'AI 可在数秒内生成一幅画或一篇文章，而反复修改、推翻重来的过程，恰是创作者能力生长的路径。' },
+    { title: '手抄经卷', description: '敦煌遗存的唐代写经，抄手一笔一画写下数万言，笔迹里留下的是印刷无法复制的心手定力。' },
+    { title: '围棋复盘', description: '职业棋手每日打谱复盘，把同一局棋拆解重摆数十遍，重复之中长出的正是临局的判断力。' },
+    { title: '预制菜与家常菜', description: '预制菜几分钟即可上桌，而家常灶台上洗切翻炒的慢，煮的是家人的口味记忆与围桌光阴。' }
 ];
-var RP_CN_STRENGTH_POOL = ['立意深刻，能由个人体验升华至时代青年责任', '结构严谨，递进式论证层层深入', '语言典雅，名言化用自然', '事例新颖，贴近时代热点', '开头以场景切入，画面感强', '论证方法多样，比喻与对比并用'];
-var RP_CN_WEAK_POOL = ['论据较陈旧，建议补充时事素材', '部分段落详略失衡，入题偏慢', '错别字与标点问题影响文面', '结尾升华稍显突兀，铺垫不足', '分论点之间有交叉，逻辑线可更清晰', '书写卷面有待加强'];
+var RP_CN_STRENGTH_POOL = ['立意深刻，能由制陶材料延伸到技艺、教育与 AI 创作', '思辨鲜明，为效率划出「可省」与「不可省」的边界', '结构严谨，对照式论证层层深入', '素材鲜活，手工榫卯与 AI 一键生成对照有力', '开头由制陶工序切入，画面感强', '结尾回扣材料，收束人的主体性'];
+var RP_CN_WEAK_POOL = ['只写「慢下来」，把效率当反面素材', '把「被省略的工序」泛化为「传统文化 / 匠心」，套作痕迹明显', '例证只述不议，罗列工匠事例却不分析省略的得失', '主体段与制陶材料失去关联，另起话题', '分论点有交叉，逻辑线可更清晰', '错别字与标点问题影响文面'];
 /* 语文学生作文定性画像（对应班级作文报告《定性分析》明细表的字段：题目 / 立意 / 选材 / 结构 / 核心要素） */
-var RP_CN_TITLE_POOL = ['以奋斗书写青春', '青春正当时', '奋斗成就精彩', '让青春在奋斗中闪光', '青春之歌', '燃青春之火，赴时代之约', '奋斗的青春最美丽', '青春无悔，奋斗有我'];
-var RP_CN_STANCE_POOL = ['青春因奋斗而精彩', '奋斗是青春最亮丽的底色', '以奋斗之我担时代之责', '青春之力，磅礴强劲', '驭青春之志，赴时代之约', '在奋斗中定义青春', '以青春之我，建青春之国', '奋斗不止，青春常新'];
+var RP_CN_TITLE_POOL = ['被省略的工序', '效率之外', '不可省略的磨砺', '快与慢之间', '器以载道，人以成器', '有些路，机器替不了', '让工艺回到「一双手」', '以过程塑人'];
+var RP_CN_STANCE_POOL = ['被省略的工序里，藏着不可替代的东西', '效率可压缩时间，不可压缩亲历', '可省的是冗余，不可省的是磨砺', '过程的背后是人，人的成长不可外包', '在加速时代，守住该亲历的那一段', '进步的尺度不在快慢，而在守住什么', '机器可复制器形，复制不了工夫', '让效率为手段，让过程为根基'];
 var RP_CN_MATERIAL_POOL = ['古今结合型', '时代热点型', '宏大叙事型', '泛化说理型', '自我反思型', '情境生活型', '哲理思辨型'];
 var RP_CN_STRUCT_POOL = ['并列式', '递进式', '对照式', '总分式', '叙议结合式', '其他'];
-var RP_CN_STRUCT_POINT_POOL = ['个人-社会-时代', '是什么-为什么-怎么办', '引论-本论-结论', '现象-原因-对策', '青春-奋斗-担当', '汲取-砥砺-传承'];
-var RP_CN_CORE_POOL = ['排比起势，例证与分析咬合', '引用《沁园春·长沙》，切合青年意气', '以航天人为例，素材有时代感', '分论点独立成段，脉络清晰', '对比论证鲜明，收束略显仓促', '例证偏堆砌，缺少分析回扣', '首尾意象照应，结构闭合', '比喻论证生动，分析稍显单薄'];
+var RP_CN_STRUCT_POINT_POOL = ['个人-社会-时代', '是什么-为什么-怎么办', '引论-本论-结论', '现象-原因-对策', '可省-不可省-守住', '对照-辨析-收束'];
+var RP_CN_CORE_POOL = ['以制陶工序对照 3D 打印开篇，入题迅速', '为效率划出「可省」与「不可省」的边界，思辨有力', '手工榫卯与 AI 生成对照，素材有时代感', '分论点独立成段，脉络清晰', '对照论证鲜明，收束略显仓促', '例证偏堆砌，缺少对「省略得失」的分析', '首尾照应制陶材料，结构闭合', '比喻论证生动，分析稍显单薄'];
 /* 语文维度子项（与学生报告 score_detail.*.items 的 key 一致）：内容 5 + 表达 4 + 发展 4 */
 var RP_CN_DIM_ITEMS = {
     content: ['relevance', 'focus', 'substance', 'thought', 'emotion'],
@@ -2887,13 +3486,26 @@ function rpEnEssayStu(r, q, s, rate) {
     var vocab = (realRate >= 60 ? rpPickN(r, RP_EN_VOCAB_POOL, realRate >= 85 ? 2 + Math.floor(r() * 2) : Math.floor(r() * 2)) : []).map(function (v) {
         return { word: rpEnWordForm(rb, v.word), note: v.note, sent: v.sents[Math.floor(rb() * v.sents.length)] };
     });
+    /* 句子与理由（note）成对取自同一素材条目：先定例句下标，再按同一下标取对应理由，
+       保证学生级「原句 + 理由」永远对得上（rb() 调用次数不变，其它 mock 数据不漂移） */
     var syntax = (realRate >= 70 ? rpPickN(r, RP_EN_SYNTAX_POOL, realRate >= 88 ? 2 : 1) : []).map(function (y) {
-        return { sentence: y.sents[Math.floor(rb() * y.sents.length)], syntax_type: y.syntax_type };
+        var si = Math.floor(rb() * y.sents.length);
+        return { sentence: y.sents[si], note: (y.notes || [])[si] || '', syntax_type: y.syntax_type };
     });
     var descriptions = realRate >= 65 ? rpPickN(rb, RP_EN_DESC_POOL, realRate >= 85 ? 2 : 1).map(function (d) {
-        return { sentence: d.sents[Math.floor(rb() * d.sents.length)], description_type: d.description_type };
+        var di = Math.floor(rb() * d.sents.length);
+        return { sentence: d.sents[di], note: (d.notes || [])[di] || '', description_type: d.description_type };
     }) : [];
-    var polished = rpPickN(r, RP_EN_POLISH_POOL, 1 + Math.floor(r() * 2));
+    /* 更多表达：真实报告里各生被润色的原句互不相同，班级汇总不合并；mock 按考号错位从池中取 1 条
+       （池 35 条 = 每班 35 人，学号 01/35 → 下标 0/34，同班学生条目不重复）。
+       先按原式消费一次 r()（结果弃用），保证后续建议 / 词数的取数序列不漂移 */
+    rpPickN(r, RP_EN_POLISH_POOL, 1 + Math.floor(r() * 2));
+    var polished = [RP_EN_POLISH_POOL[(parseInt(s.examNum.slice(-2), 10) - 1) % RP_EN_POLISH_POOL.length]];
+    /* 润色提升另两类（内容提升 / 逻辑提升）用独立随机流，不插入既有 r() 取数序列，既有 mock 数据不漂移 */
+    var rc = rpRand(rpEssaySeed('CONTENT-v1', s.examNum, q.qid));
+    var contentUp = rpPickN(rc, RP_EN_CONTENT_POOL, 1 + Math.floor(rc() * 2));
+    var rl = rpRand(rpEssaySeed('LOGIC-v1', s.examNum, q.qid));
+    var logicUp = rpPickN(rl, RP_EN_LOGIC_POOL, 1 + Math.floor(rl() * 2));
     var weakDim = ['content', 'language', 'structure'].sort(function (a, b) { return dimRates[a] - dimRates[b]; })[0];
     var sugg = [{ category: weakDim, content: rpPickN(r, RP_EN_SUGG_POOL[weakDim], 1)[0] }];
     var other = weakDim === 'language' ? 'structure' : 'language';
@@ -2906,6 +3518,7 @@ function rpEnEssayStu(r, q, s, rate) {
         dims: dims, dimFull: dimFull,
         wordCount: Math.round(q.wcBase * (0.85 + r() * 0.4)),
         errors: errors, vocab: vocab, syntax: syntax, descriptions: descriptions, polished: polished, suggestions: sugg,
+        contentUp: contentUp, logicUp: logicUp,
         essay: rpEnEssay(q.qid, s.examNum)
     };
 }
@@ -2983,15 +3596,17 @@ function rpEnAssignSents(stus) {
         s.syntax.forEach(function (y) {
             var e = rpEnSyntaxEntry(y.syntax_type);
             if (!e) return;
-            var c = cs[y.syntax_type] || 0;
-            y.sentence = e.sents[c % e.sents.length];
+            var c = cs[y.syntax_type] || 0, si = c % e.sents.length;
+            y.sentence = e.sents[si];
+            y.note = (e.notes || [])[si] || '';
             cs[y.syntax_type] = c + 1;
         });
         (s.descriptions || []).forEach(function (d) {
             var e = rpEnDescEntry(d.description_type);
             if (!e) return;
-            var c = cd[d.description_type] || 0;
-            d.sentence = e.sents[c % e.sents.length];
+            var c = cd[d.description_type] || 0, di = c % e.sents.length;
+            d.sentence = e.sents[di];
+            d.note = (e.notes || [])[di] || '';
             cd[d.description_type] = c + 1;
         });
     });
@@ -3066,6 +3681,12 @@ function rpCnEssayStu(r, q, s, rate) {
             var rm = rpRand(rpEssaySeed('CNQUOTE-v1', s.examNum, q.qid));
             return rpPickN(rm, RP_CN_QUOTE_POOL, 1 + Math.floor(rm() * 2)).map(function (x) {
                 return { content: x.content, author: x.author };
+            });
+        })(),
+        title_recommendations: (function () {
+            var rm = rpRand(rpEssaySeed('CNTITLE-v1', s.examNum, q.qid));
+            return rpPickN(rm, RP_CN_TITLE_REC_POOL, 2 + Math.floor(rm() * 2)).map(function (x) {
+                return { title: x.title, note: x.note };
             });
         })(),
         strengths: rpPickN(r, RP_CN_STRENGTH_POOL, realRate >= 70 ? 1 + Math.floor(r() * 2) : Math.floor(r() * 2)),

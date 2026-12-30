@@ -75,6 +75,8 @@
         Array.prototype.forEach.call(tmp.querySelectorAll('.es-q-info.collapsed'), function (x) { x.classList.remove('collapsed'); });
         /* 行内下钻属屏幕交互态：导出稿只保留题目清单，不带 .drill-row（源页新加载时通常也未展开，此处作防御性剔除） */
         Array.prototype.forEach.call(tmp.querySelectorAll('.drill-row'), function (x) { x.parentNode.removeChild(x); });
+        /* 作文页模块 5 / 7 的「显示学生姓名」开关属屏幕控件：导出稿不输出（姓名状态已由源页 names 参数渲染到 es-names-on 类） */
+        Array.prototype.forEach.call(tmp.querySelectorAll('.es-name-tog'), function (x) { x.parentNode.removeChild(x); });
 
         var role = d.role ? (ROLE_NAME[d.role] || d.role) : '';
         var m = d.meta || {};

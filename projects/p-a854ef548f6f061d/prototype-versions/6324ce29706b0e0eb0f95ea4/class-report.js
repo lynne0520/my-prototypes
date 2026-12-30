@@ -74,7 +74,7 @@ window.rpMountClass = function () {
                模块头直接带操作区（aside），正文始终可见 */
             var head = '<div class="mod-h"><span class="mod-no">' + no + '</span>'
                 + '<span class="mod-title">' + rpEsc(title) + '</span>'
-                + (opt.help ? opt.help : '')
+                /* 模块标题旁「?」口径说明已按需求取消显示：opt.help 不再注入（调用处传参保留，便于后续恢复） */
                 + (aside ? '<div class="mod-aside">' + aside + '</div>' : '')
                 + '</div>';
             var bodyHtml = '<div class="mod-b' + (opt.tight ? ' tight' : '') + '">' + body + '</div>';
@@ -255,7 +255,7 @@ window.rpMountClass = function () {
            注：原「分组讲评」（把学生拆成做错组 / 其余组）已下线——报告不提供分组名单与分组动作，
            50%–阈值的题改为全班统一的错因短讲（3 分钟主错因 + 1 题变式），不再出现任何分组语义
            现状（2026-12）：逐题错因卡尾的【建议讲法】已下线，本函数当前无渲染出口；
-           规则留作讲评清单 / 教学建议后续接入，不要在页面里重新挂上去（PRD CR-03 已标下线） */
+           规则留作讲评清单 / 教学建议后续接入，不要在页面里重新挂上去（口径见 PRD CR-06 / CR-09） */
         function suggestHow(i) {
             var q = RP_QUESTIONS[i], rate = C.qRates[i];
             var kp = kpOf(q.kps[0]);
@@ -597,6 +597,7 @@ window.rpMountClass = function () {
              三种来源并行列出（同一题可能既被教师标记又低于阈值），不再只取一条而掩盖另一条；
            ② 学生标记名单——只有学生标记题才有，展开后只列姓名：做对但仍标记的用暖黄底色标出（靠猜、最该点名），
               不写汇总说明行、也不在人名旁贴「做对 / 做错」标签，语义只留在气泡里；
+              姓名可点：打开「作答图片 + 评分理由（做对）/ 错因分析（做错）」弹窗，同一题名单成组、弹窗内可上一人 / 下一人；
            ③ 拖动排序——这节课先讲谁：左侧手柄上下拖即改课堂顺序，序号随之变；不做「置顶」按钮，
              因为顺序本来就该整单可调，而不是只有一题能跳到最前 */
         var GRIP_ICO = '<svg class="li-grip" viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" fill="currentColor">'
@@ -629,14 +630,18 @@ window.rpMountClass = function () {
             if (!need.n || readonly) return '';
             var open = UI.lectStu.indexOf(i) > -1;
             /* 名单只给姓名：不写「几人对错」汇总、不逐人贴标签；两类人靠底色区分（做对＝暖黄，优先点名），
-               含义挂在 title 气泡里，纸面与屏幕上都不再出现说明文字 */
+               含义挂在 title 气泡里；姓名可点开弹窗（report-data.js 的 data-qa-open 委托）：
+               做对看「作答图片 + 评分理由」，做错看「作答图片 + 错因分析」，同一题名单成组、弹窗内可上一人 / 下一人 */
             var chips = need.list.map(function (s) {
-                return '<span class="stu-chip plain ' + (s.ok ? 'need-ok' : 'need-ng') + '" title="学号 ' + rpEsc(s.examNum)
-                    + ' · ' + (s.ok ? '本题做对但仍标记（靠猜 / 没把握）' : '本题做错') + '">'
-                    + rpEsc(s.name) + '</span>';
+                return '<button type="button" class="stu-chip plain ' + (s.ok ? 'need-ok' : 'need-ng') + '"'
+                    + ' data-qa-open="1" data-qa-cls="' + rpEsc(CLS) + '" data-qa-q="' + i
+                    + '" data-qa-exam="' + rpEsc(s.examNum) + '"'
+                    + ' title="学号 ' + rpEsc(s.examNum) + ' · ' + (s.ok ? '本题做对但仍标记（靠猜 / 没把握）' : '本题做错')
+                    + ' · 点击查看作答图片与' + (s.ok ? '评分理由' : '错因分析') + '">'
+                    + rpEsc(s.name) + '</button>';
             }).join('');
             return '<div class="li-need' + (open ? ' on' : '') + '" id="lect-stu-' + i + '">'
-                + '<div class="stu-chips">' + chips + '</div></div>';
+                + '<div class="stu-chips" data-qa-group="lect-stu-' + i + '">' + chips + '</div></div>';
         }
         /* 三线明细 × 讲评清单整合表：原「展开全部 N 题三线明细」折叠不再单独存在，
            全部题的本班 / 最优班 / 学科组三线数值与讲评判定、来源、顺序同表给出；
@@ -1034,11 +1039,15 @@ window.rpMountClass = function () {
         function t5QCard(i, map, readonly) {
             var q = RP_QUESTIONS[i], rate = C.qRates[i], gr = RP_GROUP.qRates[i];
             var d = Math.round((rate - gr) * 10) / 10;
-            var rows = rpQCauseRows(CLS, i), grows = rpGroupQCauseRows(i);
+            /* 本班错因行（myRows）用于卡体构成条；表格行（rows）额外补上「本班未出现、学科组内其他班出现」的错因，
+               否则这些错因的学科组其他班做错学生在本表无处挂载；othAll = 学科组其他班做错学生（匿名，按本题） */
+            var myRows = rpQCauseRows(CLS, i);
+            var rows = rpQCauseRowsAll(CLS, i), grows = rpGroupQCauseRows(i);
+            var othAll = rpOthWrongList(i, CLS);
             var gTotal = grows.reduce(function (a, o) { return a + o.cnt; }, 0) || 1;
             var open = UI.m5Open.indexOf(i) > -1;
             var need = rpNeedLect(rate, i, UI.thr);
-            var bar = rows.length ? '<div class="m5-bar">' + rows.map(function (r) {
+            var bar = myRows.length ? '<div class="m5-bar">' + myRows.map(function (r) {
                 return '<i style="width:' + r.pct + '%;background:' + r.color + '" title="' + rpEsc(r.n) + '：' + r.cnt + ' 人次 / ' + r.pct + '%"></i>';
             }).join('') + '</div>' : '';
             /* 做错学生名单并进错因行：一行错因 = 该错因的人数/占比/年级对照 + 具体做错学生，
@@ -1056,24 +1065,38 @@ window.rpMountClass = function () {
                         + '<span class="m5-chip-r">' + x.stu.scoreRate + '%</span></button>';
                 }).join('') + '</div>';
             };
+            /* 学科组其他班做错学生（匿名）：按错因行挂对应学生标签，标签只给「他班 N + 得分率」，
+               不出现姓名、学号、班级；点击走独立切换序列（data-qa-set），不混入本班名单 */
+            var othCell = function (r) {
+                var list = [];
+                othAll.forEach(function (x, k) { if (x.causeId === r.id) list.push({ x: x, k: k }); });
+                if (!list.length) return '<span class="m5-none">—</span>';
+                return '<div class="stu-chips m5-stu-chips">' + list.map(function (o) {
+                    return '<button type="button" class="stu-chip m5-chip m5-chip-oth" data-qa-open="1" data-qa-q="' + i
+                        + '" data-qa-oth="' + o.k + '" data-qa-set="q-' + i + '-oth" title="学科组其他班学生（匿名） · 查看本题作答与错因">'
+                        + '他班 ' + (o.k + 1) + '<span class="m5-chip-r">' + o.x.scoreRate + '%</span></button>';
+                }).join('') + '</div>';
+            };
             var trs = rows.map(function (r) {
                 var g = grows.find(function (o) { return o.id === r.id; });
                 var gp = g ? Math.round(g.cnt / gTotal * 100) : 0, dd = r.pct - gp;
-                return '<tr><td><span class="m5-dot" style="background:' + r.color + '"></span><b>' + rpEsc(r.n) + '</b>'
-                    + (r.main ? ' <span class="tag-flag">本题主错因</span>' : '') + '</td>'
+                return '<tr' + (r.groupOnly ? ' class="m5-oth-row"' : '') + '><td><span class="m5-dot" style="background:' + r.color + '"></span><b>' + rpEsc(r.n) + '</b>'
+                    + (r.main ? ' <span class="tag-flag">本题主错因</span>' : '')
+                    + (r.groupOnly ? ' <span class="tag-flag gray">本班未出现</span>' : '') + '</td>'
                     + '<td class="num">' + r.cnt + '</td>'
                     + '<td class="num">' + r.pct + '%</td>'
                     + '<td class="num">' + (g ? g.cnt : 0) + '</td>'
                     + '<td class="num">' + gp + '%</td>'
                     + '<td class="num">' + (dd ? '<span class="' + diffCls(dd, true) + '">' + rpPp(dd) + '</span>' : '0%') + '</td>'
                     + (readonly ? '' : '<td class="m5-stu-td">' + stuCell(r) + '</td>')
+                    + (readonly ? '' : '<td class="m5-stu-td m5-oth-td">' + othCell(r) + '</td>')
                     + '</tr>';
             }).join('');
             var body = bar
                 + '<div class="tbl-wrap rp-mt"><table class="tbl m5-qtab"><thead><tr><th>错因</th><th class="num">人次</th>'
                 + '<th class="num">占比</th><th class="num">学科组人次</th>'
                 + '<th class="num">学科组占比</th><th class="num">差值</th>'
-                + (readonly ? '' : '<th class="m5-stu-th">做错学生</th>')
+                + (readonly ? '' : '<th class="m5-stu-th">本班错误名单</th><th class="m5-stu-th m5-oth-th">他班错误名单<span class="m5-th-sub">匿名 · 不显示班级与姓名</span></th>')
                 + '</tr></thead><tbody>' + trs + '</tbody></table></div>';
             /* 卡头一行读完：题号 / 题干 / 本班得分率 / 本题规模与学科组对照。
                原来卡头下的统计条整条并入卡头，卡体直接从错因构成条开始，少一层横条；
@@ -1452,7 +1475,7 @@ window.rpMountClass = function () {
            输出逐题一卡、逐条分行：标题行（题号 + 档位标签 + 题型载体）+ 主错因 / 讲评落点 / 课堂动作（含当堂检测）各占一行，
            全部取自下表，无自由生成文本；不再用「；」把四条数据拼成一段长句。
            入选门槛：d = 最优班 − 本班 ≥ RP_CONFIG.bestGap(8pp)，按 d 降序最多 3 题；
-           不足 3 题按实际条数给、0 题给空态，不凑数、不降门槛（8pp 与 CR-08 / QT-01 同一阈值）；
+           不足 3 题按实际条数给、0 题给空态，不凑数、不降门槛（8pp 与 QT-01 同一阈值）；
            不重列 pp 差——数值已在模块 2 的图与模块 1 的结论句里给过，这里再贴一遍就是第三份同值数据 */
         /* 错因 → 讲评落点：字典本体在 report-data.js（RP_BEST_FOCUS），本页（错因结构分析 / 向最优班学什么）
            引用同一份——同一错因必须是同一句判据，否则组长进班听的课与教师手上的清单对不上；
@@ -1578,7 +1601,7 @@ window.rpMountClass = function () {
                         ['作答与评分理由弹窗', '典型错误与优秀作答里的学生姓名可点：打开弹窗左侧为作答图片（确定性演示样张），右侧为智批结论与依据——做错学生看「学生作答与错因」（得分判定 + 错因 + 错因判据 + 分析要点），做对学生看「学生作答与评分理由」（满分判定 + 评分依据 + 得分要点）；同一组名单内支持上一人 / 下一人切换，弹窗内名单与正文使用同一份花名册，不出现名单外的名字'],
                         ['仅显示需讲解', '表顶部复选框，默认勾选：只列需讲评行；取消勾选后全部题可见，需讲评行与达标题按同一顺序排列，所有题都有连续序号与拖动把手；达标题仍保留灰底、判定列留空，筛选状态随打印 / 导出输出'],
                         ['讲评来源（三源并行）', '① 学生端标记（学生自己点「没懂 / 需讲评」）② 教师端标记（批改时标记）③ 班级得分率 &lt; 讲评阈值（默认 ' + RP_CONFIG.lecture + '%）；三种来源取并集，且逐条并行显示——同一题可以既低于阈值又被教师标记，不再只留优先级最高那一条。人工标记为实线色块（学生蓝 / 教师紫），算法判定为灰色虚线块，一眼可区分是谁的判断'],
-                        ['学生标记名单', '学生标记是逐人行为，题级标记只是汇总；点「学生标记 N 人」展开本题名单，只列姓名、不附任何文字说明——本题做错为浅底，做对但仍标记为暖黄（靠猜 / 没把握，最该点名），含义见气泡；领导视角只给人数、不下钻姓名'],
+                        ['学生标记名单', '学生标记是逐人行为，题级标记只是汇总；点「学生标记 N 人」展开本题名单，只列姓名、不附任何文字说明——本题做错为浅底，做对但仍标记为暖黄（靠猜 / 没把握，最该点名），含义见气泡；点姓名打开弹窗看该生本题作答图片与评分理由（做对）/ 错因分析（做错），同题名单内可上一人 / 下一人切换；领导视角只给人数、不下钻姓名'],
                         ['讲评顺序', '默认按本班得分率升序（低 → 高）排列，最弱题在最上，同率按题号升序；点表头可排序列（两列 AI 汇总列不参与排序）可按该列排序（同列再点切升 / 降序），当前排序列高亮并显 ▲ / ▼；点「顺序」列回到默认；底部整合表的顺序号即当前讲评顺序'],
                         ['拖动排序', '全部可见题（含无需讲答题）都可按住左侧把手上下拖，行随指针换位、顺序号实时跟着重编，松手落定（鼠标、笔、手指同一套；不可拖的区域只有把手，不影响行内选字与名单点击）。键盘等价：聚焦把手后按 ↑ ↓ 逐位移动。手动顺序只改先后，不改任何来源徽标与需讲评判定；整单存本浏览器（sessionStorage），刷新后仍生效，右上「恢复默认排序」一键回默认'],
                         ['不下钻', '清单行不做行内下钻（「看明细」已取消）：本模块只回答讲哪几题、按什么顺序；逐题错因与做错学生名单在模块 4「错因结构分析」的逐题错因卡内查看'],
@@ -1607,7 +1630,7 @@ window.rpMountClass = function () {
                         ['表头排序', '① 错因对照表除「错因」外六列（本班人次占比 / 学科组人次占比 / 差值 / 人次 / 人数 / 涉及题数）表头可点做单列排序：首次点击降序，同列再点切升 / 降序；当前排序列高亮并显 ▲ / ▼，其余列显 ⇅；默认按人次降序（首要错因在上）；排序只改①表行顺序，环形图、矩阵与逐题错因卡不变'],
                         ['题号联动', '模块 3 知识点明细表中的关联题号、本模块错因对照表中的涉及题号与矩阵人次数字，都会展开并定位到对应题目的错因卡'],
                         ['错因归属', '错因先落到题（每题一组错因权重），再落到做错该题的学生；人次 = 学生 × 题目；只统计人次与占比，不做错因失分拆分'],
-                        ['学生作答与错因', '逐题错因卡「做错学生」列点学生姓名，打开学生作答与错因弹窗：左侧为该生本题作答样张图，右侧为智批判定、错因、判据与分析要点，可上一人 / 下一人切换；弹窗右上「典型错误」可标记 / 取消该生（按「题号 + 学生」记在本机，与讲评课件的典型错误标记同一份存储），已标记学生的做错学生标签在姓名旁显示红色警示小图标；作答图为演示样张（确定性生成），非真实扫描件'],
+                        ['学生作答与错因', '逐题错因卡「本班错误名单」列点学生姓名，打开学生作答与错因弹窗：左侧为该生本题作答样张图，右侧为智批判定、错因、判据与分析要点，可上一人 / 下一人切换；弹窗右上「典型错误」可标记 / 取消该生（按「题号 + 学生」记在本机，与讲评课件的典型错误标记同一份存储），已标记学生的做错学生标签在姓名旁显示红色警示小图标；作答图为演示样张（确定性生成），非真实扫描件'],
                         ['对账', '错因归属同一份结果：Σ 各生错题数 = Σ 各题做错人次 = 班级错因人次；人次占比 = 该错因人次 ÷ 全部错因人次（本班、学科组各自归一）'],
                         ['学科组口径', '学科组为各已批阅班同一模型叠加；人数 = 做错该题且归为该错因的学生数；人次与人数为演示派生值【演示】'],
                         ['按学生视图', '在学生维度看错因已移入模块 5：点「学生名单」里的姓名或【学生分析】，右侧抽屉给该生逐题错因与「共性 / 个别」判定'],
@@ -1966,7 +1989,12 @@ window.rpMountClass = function () {
                     if (window.__RP_INLINE && typeof window.__wbGo === 'function') { e.preventDefault(); window.__wbGo('grade'); }
                     return;
                 }
-                if (act === 'print') rpExportSettings('export-class.html');
+                if (act === 'print') {
+                    /* 导出壳页在新标签页重载本页、从 sessionStorage 取批注：先落一次再进导出设置，避免未手动保存的输入丢失 */
+                    var taNote = document.getElementById('rp-note');
+                    if (taNote) { try { sessionStorage.setItem('rp-note-' + RP_PARAMS.hw + '-' + CLS, taNote.value); } catch (e3) { } }
+                    rpExportSettings('export-class.html');
+                }
                 else if (act === 'unsub') { e.preventDefault(); openUnsub(); }
                 else if (act === 'close-drill') { UI.drill = null; paint(); }
                 else if (act === 'lect-stu') {

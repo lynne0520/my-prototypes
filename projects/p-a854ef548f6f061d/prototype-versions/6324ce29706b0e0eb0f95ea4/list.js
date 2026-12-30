@@ -316,13 +316,13 @@
       ]
     },
     {
-      id: 'HW-0818-CN', name: '2026年08月18日语文作文 · 议论文', type: '校本作业', subject: '语文', module: '作文',
+      id: 'HW-0818-CN', name: '2026年08月18日语文作文 · 材料作文', type: '校本作业', subject: '语文', module: '作文',
       classes: [
         { cls: '71', submitted: 34, total: 35, accuracy: 78.2, time: '2026-08-18 10:20', status: 'reviewed', ebook: true },
       ]
     },
     {
-      /* 学科混排样例：同一份作业含语文微写作 + 英语应用文两道智批作文题，
+      /* 学科混排样例：同一份作业含语文材料作文 + 英语应用文 + 英语读后续写三道智批作文题，
          讲评页「作文报告」入口按题切换，模块集随当前题的学科整体变化 */
       id: 'HW-0822-MIX', name: '2026年08月22日周末综合作业', type: '校本作业', subject: '语文 + 英语', module: '作文',
       classes: [
@@ -529,10 +529,10 @@
     const rows = (open || !needToggle) ? cls : cls.slice(0, VISIBLE_ROWS);
     const pendingHtml = sum.pending
       ? '<span class="pending-badge"><span class="dot"></span>' + sum.pending + ' 班待批阅</span>' : '';
-    /* 年级入口仅组长渲染：年级对照信息已拆解进班级报告 m2 / m3 / m4 / m6（CR-08），教师不设列表级入口。
+    /* 年级入口仅组长渲染：年级对照信息已拆解进班级报告各模块（见 PRD CR-01 / CR-04 / CR-05 / CR-06 / CR-09），教师不设列表级入口。
        用独立变量装配，不再在三元表达式里拼串（旧写法会把数字当成 HTML 注入） */
     const leaderEntry = state.role === 'leader'
-      ? '<button class="act" onclick="LP.actOn(\'' + hw.id + '\',null,\'年级报告\')" title="组长视角：本学科全年级 R4 报告（含共性薄弱、教研落点）">年级报告</button>'
+      ? '<button class="act" onclick="LP.actOn(\'' + hw.id + '\',null,\'年级报告\')" title="组长视角：本学科全年级 R4 报告（含共性薄弱、结论汇总）">年级报告</button>'
       : '';
     const accMeta = sum.avgAcc === null
       ? '<b class="lv-none">—</b>'
