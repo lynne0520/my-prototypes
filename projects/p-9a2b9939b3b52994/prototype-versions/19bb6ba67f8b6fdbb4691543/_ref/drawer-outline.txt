@@ -1,0 +1,7 @@
+div.ant-drawer.ant-drawer-right.ant-drawer-open
+  div.ant-drawer-mask
+  div.ant-drawer-content-wrapper
+    div.ant-drawer-content
+      div.ant-drawer-wrapper-body
+        div.ant-drawer-header.jby-drawer-header
+        div.ant-drawer-body
